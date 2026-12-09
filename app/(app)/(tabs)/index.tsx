@@ -28,23 +28,19 @@ import {
 
 export default function HomeScreen() {
   const isDark = useColorScheme() === "dark";
-  const { data: profile, isLoading: profileLoading, isError: profileError, refetch: refetchProfile } = useMyProfile();
+  const { data: profile, isLoading: profileLoading, isError: profileError, refetch: refetchProfile, isRefetching: profileRefreshing } = useMyProfile();
   const { data: progress, refetch: refetchProgress } = useMyProgress();
   const { data: advisor, isError: advisorError, refetch: refetchAdvisor } = useMyAdvisor();
   const { data: notifications, refetch: refetchNotifs } = useNotifications();
   const { data: unreadCount = 0, refetch: refetchUnread } = useUnreadCount();
   const { data: coursesData, refetch: refetchCourses } = useCourses({ size: 6 });
-  const { data: appointments = [] } = useMyAppointments();
+  const appointmentsQuery = useMyAppointments();
+  const { data: appointments = [] } = appointmentsQuery;
   const courses = useMemo(() => coursesData?.pages.flatMap((p) => p) ?? [], [coursesData]);
 
-  const refreshing = profileLoading;
+  const refreshing = profileRefreshing || appointmentsQuery.isRefetching;
   const onRefresh = () => {
-    refetchProfile();
-    refetchProgress();
-    refetchAdvisor();
-    refetchNotifs();
-    refetchUnread();
-    refetchCourses();
+    void Promise.all([refetchProfile(), refetchProgress(), refetchAdvisor(), refetchNotifs(), refetchUnread(), refetchCourses(), appointmentsQuery.refetch()]);
   };
 
   const stats = useMemo(() => {
@@ -55,7 +51,7 @@ export default function HomeScreen() {
     return { earned, total, pct, left: Math.max(0, total - earned) };
   }, [progress]);
 
-  if (profileLoading || !profile || !stats) {
+  if (profileLoading && !profile) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
@@ -65,14 +61,14 @@ export default function HomeScreen() {
     );
   }
 
-  if (profileError) {
+  if (profileError || !profile) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
         <View className="flex-1 px-5 pt-10">
           <ErrorBlock
             title="Could not load your record"
             message="Check your connection and pull down to try again."
-            onRetry={() => refetchProfile()}
+            onRetry={() => void refetchProfile()}
           />
         </View>
       </SafeAreaView>
@@ -80,6 +76,9 @@ export default function HomeScreen() {
   }
 
   const gpa = profile.currentGpa ?? progress?.currentGpa ?? null;
+  const earnedCredits = progress?.earnedCredits ?? profile.totalCreditsEarned ?? 0;
+  const requiredCredits = progress?.requiredCredits ?? 0;
+  const safeStats = stats ?? { earned: earnedCredits, total: requiredCredits, pct: requiredCredits ? Math.min(100, Math.round((earnedCredits / requiredCredits) * 100)) : 0, left: Math.max(0, requiredCredits - earnedCredits) };
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
@@ -90,8 +89,8 @@ export default function HomeScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ORANGE} />}
       >
         <DashboardTopBar unreadCount={unreadCount} onNotif={() => router.push("/(app)/(tabs)/notifications")} />
-        <DashboardHero profile={profile} gpa={gpa} stats={stats} />
-        <KpiGrid profile={profile} gpa={gpa} stats={stats} />
+        <DashboardHero profile={profile} gpa={gpa} stats={safeStats} />
+        <KpiGrid profile={profile} gpa={gpa} stats={safeStats} />
         <UpcomingSection appointments={appointments} advisor={advisor} />
         <QuickLinks
           links={[
@@ -108,7 +107,7 @@ export default function HomeScreen() {
         <AdvisorSection advisor={advisor} advisorError={advisorError} isDark={isDark} onRetry={() => refetchAdvisor()} />
         <RemindersSection notifications={notifications} unreadCount={unreadCount} />
         <CatalogPreview courses={courses} />
-        <StudyMetaFooter profile={profile} progress={progress} stats={stats} />
+        <StudyMetaFooter profile={profile} progress={progress} stats={safeStats} />
 
         <View className="mt-4 flex-row items-center justify-center gap-1.5 px-5">
           <MaterialCommunityIcons name="shield-check-outline" size={12} color={isDark ? "#7D746C" : "#6B7280"} />
