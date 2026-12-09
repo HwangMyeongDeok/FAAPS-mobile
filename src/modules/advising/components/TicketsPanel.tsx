@@ -113,7 +113,7 @@ export function TicketsPanel({ header, conversation, onClearConversation }: Tick
         setAssignmentErrorText(
           error instanceof Error
             ? error.message
-            : "Không thể gửi yêu cầu. Vui lòng thử lại.",
+            : "Couldn't send the request. Please try again.",
         );
         refetchAssignment();
       },
@@ -157,13 +157,13 @@ export function TicketsPanel({ header, conversation, onClearConversation }: Tick
 
       {isLoading ? (
         <View className="flex-1 px-5 pt-6">
-          <LoadingBlock message="Đang tải hội thoại…" />
+          <LoadingBlock message="Loading conversations…" />
         </View>
       ) : isError ? (
         <View className="flex-1 px-5 pt-6">
           <ErrorBlock
-            title="Không tải được hội thoại"
-            message="Kiểm tra kết nối rồi kéo xuống để thử lại."
+            title="Couldn't load conversations"
+            message="Check your connection, then pull down to try again."
             onRetry={() => refetch()}
           />
         </View>
@@ -196,9 +196,9 @@ export function TicketsPanel({ header, conversation, onClearConversation }: Tick
                 <EmptyState
                   muted
                   icon={<MessageCircle size={26} color="#9CA3AF" />}
-                  title="Chưa có hội thoại nào"
-                  message="Khi cố vấn trả lời câu hỏi của bạn, cuộc trò chuyện sẽ xuất hiện ở đây."
-                  actionLabel="Tạo yêu cầu"
+                  title="No conversations yet"
+                  message="When your advisor replies to your questions, the conversation will appear here."
+                  actionLabel="New request"
                   onAction={() => {
                     setFormError(null);
                     setComposing(true);

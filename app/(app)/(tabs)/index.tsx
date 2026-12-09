@@ -88,13 +88,13 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ORANGE} />}
       >
-        <DashboardTopBar unreadCount={unreadCount} onNotif={() => router.push("/(app)/(tabs)/notifications")} />
+        <DashboardTopBar unreadCount={unreadCount} onNotif={() => router.push("/(app)/notifications")} />
         <DashboardHero profile={profile} gpa={gpa} stats={safeStats} />
         <KpiGrid profile={profile} gpa={gpa} stats={safeStats} />
         <UpcomingSection appointments={appointments} advisor={advisor} />
         <QuickLinks
           links={[
-            { icon: "book-open-page-variant", title: "Curriculum", onPress: () => router.push("/(app)/(tabs)/curriculum") },
+            { icon: "book-open-page-variant", title: "Curriculum", onPress: () => router.push("/(app)/curriculum") },
             { icon: "clipboard-check-outline", title: "Learning plans", onPress: () => router.push("/(app)/learning-plans") },
             { icon: "clipboard-text-clock-outline", title: "Study plan", onPress: () => router.push("/(app)/study-plan") },
             { icon: "file-document-outline", title: "Transcript", onPress: () => router.push("/(app)/transcript") },

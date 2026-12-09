@@ -54,6 +54,12 @@ import { ConversationDrawer } from "./ConversationDrawer";
 const FPT_ORANGE = "#F37021";
 const INK = "#1A1A1A";
 const MUTED = "#6B7280";
+/**
+ * Stable fallback while no conversation is open. A fresh `[]` on every
+ * render would never equal `syncedThread`, so the sync below would set
+ * state on every render ("Too many re-renders").
+ */
+const NO_MESSAGES: AiChatMessage[] = [];
 
 /** Ask before a destructive action; `Alert` buttons do not work on web. */
 function confirmAction(title: string, message: string, confirmLabel: string): Promise<boolean> {
@@ -106,7 +112,7 @@ export function AiChatView({ onBack }: AiChatViewProps) {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const { data: serverMessages = [], isLoading } = useAiMessages(conversationId);
+  const { data: serverMessages = NO_MESSAGES, isLoading } = useAiMessages(conversationId);
   const send = useSendAiMessage();
   const rate = useRateAiMessage();
   const decide = useDecideAiProposal();

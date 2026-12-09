@@ -252,11 +252,11 @@ export function ProposalCard({
 
       {pending && proposal.warnings && proposal.warnings.length > 0 ? (
         <View className="mt-2 rounded-xl px-3 py-2" style={{ backgroundColor: isDark ? "#3A2A0B" : "#FFFBEB" }}>
-          <Text className="text-[11px] font-bold" style={{ color: "#B45309" }}>
+          <Text className="text-[11px] font-bold text-brand-ink dark:text-brand-ink-dark">
             Check before applying
           </Text>
           {proposal.warnings.map((warning, i) => (
-            <Text key={i} className="mt-0.5 text-[11px] leading-4" style={{ color: "#B45309" }}>
+            <Text key={i} className="mt-0.5 text-[11px] leading-4 text-brand-ink dark:text-brand-ink-dark">
               • {warning}
             </Text>
           ))}

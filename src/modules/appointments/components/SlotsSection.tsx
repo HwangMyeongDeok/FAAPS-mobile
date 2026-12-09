@@ -24,7 +24,6 @@ interface SlotsSectionProps {
   onRetrySlots: () => void;
 }
 
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 const ORANGE = "#F37021";
 
@@ -45,23 +44,23 @@ export function SlotsSection({
 }: SlotsSectionProps) {
   const headerCount =
     advisorLoading || slotsLoading
-      ? "Đang tải…"
+      ? "Loading…"
       : advisorError || hasNoAdvisor
-        ? "Không khả dụng"
-        : `${slots.length} slot trống`;
+        ? "Unavailable"
+        : `${slots.length} open slots`;
 
   return (
     <View className="px-5 pt-5">
       <View className="flex-row items-end justify-between">
-        <Text className="text-[15px]" style={{ color: INK, fontWeight: "700" }}>
-          Khung giờ trống
+        <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+          Available slots
         </Text>
         <Text className="text-[12px]" style={{ color: ORANGE, fontWeight: "700" }}>
           {headerCount}
         </Text>
       </View>
-      <Text className="mt-1 text-[12px]" style={{ color: MUTED }}>
-        Mỗi buổi kéo dài 30 phút · chạm vào giờ để chọn
+      <Text className="mt-1 text-[12px] text-ink-muted dark:text-ink-muted-dark">
+        Each session lasts 30 min · tap a time to select
       </Text>
 
       {advisorLoading || slotsLoading ? (
@@ -81,16 +80,16 @@ export function SlotsSection({
       ) : advisorError ? (
         <View className="mt-3">
           <ErrorBlock
-            title="Không tải được lịch rảnh"
-            message="Kiểm tra kết nối và thử lại."
+            title="Couldn't load availability"
+            message="Check your connection and try again."
             onRetry={onRetryAdvisor}
           />
         </View>
       ) : slotsError ? (
         <View className="mt-3">
           <ErrorBlock
-            title="Không tải được lịch rảnh"
-            message="Không thể xem giờ rảnh của ngày này."
+            title="Couldn't load availability"
+            message="Unable to view availability for this day."
             onRetry={onRetrySlots}
           />
         </View>
@@ -99,8 +98,8 @@ export function SlotsSection({
           <EmptyState
             muted
             icon={<UserX size={24} color={MUTED} />}
-            title="Chưa có cố vấn"
-            message="Bạn chưa được phân công cố vấn. Vui lòng liên hệ quản trị viên."
+            title="No advisor yet"
+            message="You haven't been assigned an advisor yet. Please contact an administrator."
           />
         </AppCard>
       ) : slots.length === 0 ? (
@@ -108,20 +107,20 @@ export function SlotsSection({
           <EmptyState
             muted
             icon={<CalendarX2 size={24} color={MUTED} />}
-            title="Hôm nay không còn giờ trống"
-            message="Chọn một ngày trong tuần khác để xem các khung giờ trống."
+            title="No open slots left today"
+            message="Pick another day to see available slots."
           />
         </AppCard>
       ) : (
         <AppCard className="mt-3">
           <View className="flex-row items-center gap-1.5">
             <Clock size={13} color={MUTED} />
-            <Text className="text-[11px]" style={{ color: MUTED, fontWeight: "600" }}>
-              Chọn một khung giờ bên dưới
+            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
+              Pick a time slot below
             </Text>
           </View>
           <SlotGroup
-            title="Buổi sáng"
+            title="Morning"
             icon="sun"
             slots={morning}
             selectedStart={selectedStart}
@@ -129,7 +128,7 @@ export function SlotsSection({
             isDark={false}
           />
           <SlotGroup
-            title="Buổi chiều"
+            title="Afternoon"
             icon="cloud"
             slots={afternoon}
             selectedStart={selectedStart}

@@ -11,11 +11,8 @@ import { useAuthStore } from "@/stores/auth";
  * visible tab trigger (see `useVisibleTabsWithRedirect`). Pushing to a
  * `href: null` tab would bounce the user straight back to the first tab.
  * A Stack sibling keeps these routes pushable and keeps the bottom bar to
- * the four destinations that earn a permanent place.
- *
- * `notifications` is the exception: it is a real tab (it carries the
- * unread badge), and this stack entry is only the compatibility shim that
- * forwards the old `/(app)/notifications` deep link to the tab.
+ * the five destinations that earn a permanent place. Curriculum, courses
+ * and notifications live here for the same reason.
  */
 export default function AppLayout() {
   const status = useAuthStore((s) => s.status);
@@ -42,6 +39,8 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="curriculum" />
+      <Stack.Screen name="courses" />
       <Stack.Screen name="study-plan" />
       <Stack.Screen name="learning-plans" />
       <Stack.Screen name="transcript" />

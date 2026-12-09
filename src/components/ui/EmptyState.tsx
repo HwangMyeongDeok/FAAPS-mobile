@@ -1,15 +1,13 @@
 /**
- * EmptyState — the standard "nothing here yet" block.
+ * EmptyState — "nothing here yet" content for use *inside* an existing card.
  *
- * DESIGN:
- * - Icon trong vòng tròn nền xám #F3F4F6, màu #6B7280.
- * - Tiêu đề #1A1A1A đậm, mô tả #6B7280.
- * - CTA cam tuỳ chọn.
+ * Same type scale and CTA as the framed `EmptyBlock` in
+ * `src/components/feedback.tsx`; use that one when the state stands alone.
  */
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import { FPT_ORANGE } from "./AppButton";
+import { useThemeColors } from "@/theme/colors";
 
 interface EmptyStateProps {
   icon: ReactNode;
@@ -17,7 +15,7 @@ interface EmptyStateProps {
   message?: string;
   actionLabel?: string;
   onAction?: () => void;
-  /** Icon nhạt hơn — dùng cho empty state không cần nhấn mạnh. */
+  /** Neutral icon circle, for states that need no emphasis. */
   muted?: boolean;
 }
 
@@ -29,22 +27,20 @@ export function EmptyState({
   onAction,
   muted = false,
 }: EmptyStateProps) {
+  const c = useThemeColors();
   return (
-    <View className="items-center px-6 py-10">
+    <View className="items-center px-6 py-8">
       <View
-        className="h-14 w-14 items-center justify-center rounded-full"
-        style={{ backgroundColor: muted ? "#F3F4F6" : "#FFF1E7" }}
+        className="h-12 w-12 items-center justify-center rounded-full"
+        style={{ backgroundColor: muted ? c.neutralTint : c.brandTint }}
       >
         {icon}
       </View>
-      <Text className="mt-4 text-center text-[15px]" style={{ color: "#1A1A1A", fontWeight: "700" }}>
+      <Text className="mt-3 text-center text-sm font-bold text-ink dark:text-ink-dark">
         {title}
       </Text>
       {message ? (
-        <Text
-          className="mt-1.5 text-center text-[13px] leading-5"
-          style={{ color: "#6B7280" }}
-        >
+        <Text className="mt-1 text-center text-xs leading-4 text-ink-muted dark:text-ink-muted-dark">
           {message}
         </Text>
       ) : null}
@@ -53,16 +49,10 @@ export function EmptyState({
           onPress={onAction}
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
-          className="mt-4 flex-row items-center justify-center gap-2 px-5 active:opacity-80"
-          style={{
-            height: 48,
-            borderRadius: 12,
-            backgroundColor: FPT_ORANGE,
-          }}
+          className="mt-4 rounded-full px-5 py-2.5 active:opacity-85"
+          style={{ backgroundColor: c.brand }}
         >
-          <Text className="text-[15px]" style={{ color: "#FFFFFF", fontWeight: "600" }}>
-            {actionLabel}
-          </Text>
+          <Text className="text-xs font-bold text-white">{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>

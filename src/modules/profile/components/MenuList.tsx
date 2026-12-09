@@ -3,6 +3,7 @@ import { ChevronRight, type LucideIcon } from "lucide-react-native";
 
 import { AppCard } from "@/components/ui/AppCard";
 
+import { useThemeColors } from "@/theme/colors";
 export const INK = "#1A1A1A";
 export const MUTED = "#6B7280";
 export const DANGER = "#EF4444";
@@ -20,6 +21,7 @@ interface MenuRowProps {
 
 /** A menu row: tinted icon square, title, optional subtitle, chevron. */
 export function MenuRow({ icon: Icon, title, subtitle, onPress, destructive, isLast }: MenuRowProps) {
+  const c = useThemeColors();
   const tint = destructive ? "#FEF2F2" : "#FFF1E7";
   const fg = destructive ? DANGER : ORANGE;
   return (
@@ -37,11 +39,11 @@ export function MenuRow({ icon: Icon, title, subtitle, onPress, destructive, isL
         <Icon size={17} color={fg} />
       </View>
       <View className="flex-1">
-        <Text className="text-[14px]" style={{ color: destructive ? DANGER : INK, fontWeight: "600" }}>
+        <Text className="text-[14px]" style={{ color: destructive ? DANGER : c.ink, fontWeight: "600" }}>
           {title}
         </Text>
         {subtitle ? (
-          <Text className="mt-0.5 text-[11px]" style={{ color: MUTED }} numberOfLines={1}>
+          <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}

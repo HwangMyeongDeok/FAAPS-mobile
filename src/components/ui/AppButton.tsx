@@ -1,17 +1,19 @@
 /**
  * AppButton — the standard action button.
  *
- * DESIGN:
- * - Bo góc 12px, height 48px, font weight 600.
- * - Primary: cam FPT #F37021 nền, text trắng.
- * - Outline: nền trắng, viền #E5E7EB (hoặc cam khi `accent`).
- * - Ghost: không nền.
+ * 48px tall, 12px radius, semibold label.
+ * · primary       — brand fill, white label
+ * · outline       — surface fill, hairline border
+ * · accentOutline — surface fill, brand border and label
+ * · danger        — surface fill, red border and label
+ * · ghost         — no fill, brand label
  */
 import { cn } from "@/lib/utils";
+import { BRAND, useThemeColors } from "@/theme/colors";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
-export const FPT_ORANGE = "#F37021";
+export const FPT_ORANGE = BRAND;
 export const BUTTON_RADIUS = 12;
 export const BUTTON_HEIGHT = 48;
 
@@ -38,20 +40,21 @@ export function AppButton({
   fullWidth = true,
   className,
 }: AppButtonProps) {
+  const c = useThemeColors();
   const isDisabled = disabled || loading;
 
   const surface = (() => {
     switch (variant) {
       case "primary":
-        return { backgroundColor: FPT_ORANGE, borderColor: FPT_ORANGE, textColor: "#FFFFFF" };
+        return { backgroundColor: c.brand, borderColor: c.brand, textColor: c.onBrand };
       case "accentOutline":
-        return { backgroundColor: "#FFFFFF", borderColor: FPT_ORANGE, textColor: FPT_ORANGE };
+        return { backgroundColor: c.surface, borderColor: c.brand, textColor: c.brand };
       case "danger":
-        return { backgroundColor: "#FFFFFF", borderColor: "#EF4444", textColor: "#EF4444" };
+        return { backgroundColor: c.surface, borderColor: c.danger, textColor: c.danger };
       case "outline":
-        return { backgroundColor: "#FFFFFF", borderColor: "#E5E7EB", textColor: "#1A1A1A" };
+        return { backgroundColor: c.surface, borderColor: c.line, textColor: c.ink };
       default:
-        return { backgroundColor: "transparent", borderColor: "transparent", textColor: FPT_ORANGE };
+        return { backgroundColor: "transparent", borderColor: "transparent", textColor: c.brand };
     }
   })();
 

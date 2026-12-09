@@ -4,6 +4,7 @@ import { Sun, CloudSun } from "lucide-react-native";
 import type { AvailableSlot } from "@/types";
 import { timeOf } from "../format";
 
+import { useThemeColors } from "@/theme/colors";
 interface SlotGroupProps {
   title: string;
   icon: "sun" | "cloud";
@@ -14,18 +15,18 @@ interface SlotGroupProps {
 }
 
 const ORANGE = "#F37021";
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 
 /** Morning / afternoon 30-minute slot chips. */
 export function SlotGroup({ title, icon, slots, selectedStart, onPick }: SlotGroupProps) {
+  const c = useThemeColors();
   if (slots.length === 0) return null;
   const Icon = icon === "sun" ? Sun : CloudSun;
   return (
     <View className="mt-3">
       <View className="mb-2 flex-row items-center gap-1.5">
         <Icon size={14} color={MUTED} />
-        <Text className="text-[12px]" style={{ color: MUTED, fontWeight: "600" }}>
+        <Text className="text-[12px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
           {title} ({slots.length})
         </Text>
       </View>
@@ -38,7 +39,7 @@ export function SlotGroup({ title, icon, slots, selectedStart, onPick }: SlotGro
               key={s.startTime}
               onPress={() => onPick(s)}
               accessibilityRole="button"
-              accessibilityLabel={`${label} đến ${timeOf(s.endTime)}`}
+              accessibilityLabel={`${label} to ${timeOf(s.endTime)}`}
               className="items-center justify-center rounded-xl py-3 active:opacity-70"
               style={{
                 width: "31%",
@@ -49,7 +50,7 @@ export function SlotGroup({ title, icon, slots, selectedStart, onPick }: SlotGro
             >
               <Text
                 className="text-[15px] tabular-nums"
-                style={{ color: selected ? "#FFFFFF" : INK, fontWeight: "700" }}
+                style={{ color: selected ? "#FFFFFF" : c.ink, fontWeight: "700" }}
               >
                 {label}
               </Text>
@@ -60,7 +61,7 @@ export function SlotGroup({ title, icon, slots, selectedStart, onPick }: SlotGro
                   fontWeight: "600",
                 }}
               >
-                30 phút
+                30 min
               </Text>
             </Pressable>
           );

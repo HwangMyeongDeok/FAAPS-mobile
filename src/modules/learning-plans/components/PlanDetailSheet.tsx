@@ -68,7 +68,7 @@ export function PlanDetailSheet({ planId, onClose }: PlanDetailSheetProps) {
           </View>
 
           {plan.header.learningGoal ? (
-            <View className="mt-3 rounded-2xl px-3.5 py-3" style={{ backgroundColor: "#FFF1E7" }}>
+            <View className="mt-3 rounded-2xl px-3.5 py-3 bg-brand-tint dark:bg-brand-tint-dark">
               <Text className="text-[10px] font-bold uppercase" style={{ color: ORANGE_DEEP }}>
                 Learning goal
               </Text>

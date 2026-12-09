@@ -2,6 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { Check, ChevronDown, ChevronUp, Star } from "lucide-react-native";
 
 import { AppBadge } from "@/components/ui/AppBadge";
+import { useThemeColors } from "@/theme/colors";
 import type { AiRoadmapSemester } from "@/types/ai";
 import { RoadmapCourseChip } from "./RoadmapCourseChip";
 
@@ -14,9 +15,6 @@ interface TermNodeProps {
   onCoursePress: () => void;
 }
 
-const ORANGE = "#F37021";
-const INK = "#1A1A1A";
-const MUTED = "#6B7280";
 
 /** One semester on the vertical timeline: rail node + card + course chips. */
 export function TermNode({
@@ -28,6 +26,10 @@ export function TermNode({
 }: TermNodeProps) {
   // The backend may omit `courses` entirely for a semester it has not
   // planned yet — never assume the array exists.
+  const c = useThemeColors();
+  const ORANGE = c.brand;
+  const INK = c.ink;
+  const MUTED = c.inkMuted;
   const courses = semester.courses ?? [];
   const credits = courses.reduce((s, c) => s + (c.credits ?? 0), 0);
   const isCurrent = semester.status === "IN_PROGRESS";
@@ -42,9 +44,9 @@ export function TermNode({
           style={{
             width: 24,
             height: 24,
-            backgroundColor: isCurrent ? ORANGE : isCompleted ? "#10B981" : "#FFFFFF",
+            backgroundColor: isCurrent ? ORANGE : isCompleted ? "#10B981" : c.surface,
             borderWidth: isCurrent || isCompleted ? 0 : 2,
-            borderColor: "#E5E7EB",
+            borderColor: c.line,
           }}
         >
           {isCurrent ? (
@@ -52,7 +54,7 @@ export function TermNode({
           ) : isCompleted ? (
             <Check size={13} color="#FFFFFF" />
           ) : (
-            <Text className="text-[10px] tabular-nums" style={{ color: MUTED, fontWeight: "700" }}>
+            <Text className="text-[10px] tabular-nums text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "700" }}>
               {semester.semesterNumber}
             </Text>
           )}
@@ -60,7 +62,7 @@ export function TermNode({
         {!isLast ? (
           <View
             className="w-[2px] flex-1"
-            style={{ backgroundColor: "#E5E7EB", minHeight: 20, marginVertical: 4 }}
+            style={{ backgroundColor: c.line, minHeight: 20, marginVertical: 4 }}
           />
         ) : null}
       </View>
@@ -71,9 +73,9 @@ export function TermNode({
           accessibilityRole="button"
           accessibilityLabel={`${semester.title} · ${semester.semesterCode}`}
           accessibilityState={{ expanded: open }}
-          className="rounded-2xl border bg-white px-4 py-3.5 active:opacity-80"
+          className="rounded-2xl border bg-surface dark:bg-surface-dark px-4 py-3.5 active:opacity-80"
           style={{
-            borderColor: isCurrent ? ORANGE : "#E5E7EB",
+            borderColor: isCurrent ? ORANGE : c.line,
             borderWidth: isCurrent ? 1.5 : 1,
             shadowColor: "#000",
             shadowOpacity: 0.05,
@@ -85,22 +87,22 @@ export function TermNode({
           <View className="flex-row items-start gap-2">
             <View className="flex-1">
               <View className="flex-row flex-wrap items-center gap-1.5">
-                <Text className="text-[15px]" style={{ color: INK, fontWeight: "700" }}>
+                <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
                   {semester.title}
                 </Text>
-                {isCurrent ? <AppBadge label="Hiện tại" tone="primary" /> : null}
-                {semester.status === "PLANNED" ? <AppBadge label="AI đề xuất" tone="neutral" /> : null}
-                {isCompleted ? <AppBadge label="Hoàn thành" tone="success" /> : null}
+                {isCurrent ? <AppBadge label="Current" tone="primary" /> : null}
+                {semester.status === "PLANNED" ? <AppBadge label="AI suggested" tone="neutral" /> : null}
+                {isCompleted ? <AppBadge label="Completed" tone="success" /> : null}
               </View>
-              <Text className="mt-1 text-[11px] tabular-nums" style={{ color: MUTED }}>
-                {semester.semesterCode} · {courses.length} môn · {credits} tín chỉ
+              <Text className="mt-1 text-[11px] tabular-nums text-ink-muted dark:text-ink-muted-dark">
+                {semester.semesterCode} · {courses.length} courses · {credits} credits
               </Text>
             </View>
             {open ? <ChevronUp size={18} color={MUTED} /> : <ChevronDown size={18} color={MUTED} />}
           </View>
 
           {semester.note ? (
-            <Text className="mt-2 text-[12px] leading-[17px]" style={{ color: MUTED }}>
+            <Text className="mt-2 text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">
               {semester.note}
             </Text>
           ) : null}
@@ -111,10 +113,10 @@ export function TermNode({
             {courses.length === 0 ? (
               <View
                 className="rounded-xl border border-dashed px-4 py-4"
-                style={{ borderColor: "#E5E7EB" }}
+                style={{ borderColor: c.line }}
               >
-                <Text className="text-center text-[12px]" style={{ color: MUTED }}>
-                  Học kỳ này chưa có môn nào
+                <Text className="text-center text-[12px] text-ink-muted dark:text-ink-muted-dark">
+                  No courses in this semester yet
                 </Text>
               </View>
             ) : (

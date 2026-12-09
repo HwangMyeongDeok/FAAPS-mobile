@@ -15,10 +15,11 @@ const CARD_SHADOW = {
   elevation: 1,
 } as const;
 
+
 function SectionHeading({ title, action }: { title: string; action?: string }) {
   return (
     <View className="flex-row items-center justify-between px-4 pb-1 pt-4">
-      <Text className="text-[13px]" style={{ color: "#6B7280", fontWeight: "600" }}>
+      <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
         {title}
       </Text>
       {action ? (
@@ -52,16 +53,16 @@ export function UpcomingSection({
 
   return (
     <View className="px-5 pt-5">
-      <Text className="text-[15px]" style={{ color: "#1A1A1A", fontWeight: "700" }}>
-        Sắp tới
+      <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+        Upcoming
       </Text>
       <View
-        className="mt-3 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white"
+        className="mt-3 overflow-hidden rounded-2xl border border-line dark:border-line-dark bg-surface dark:bg-surface-dark"
         style={CARD_SHADOW}
       >
         {next ? (
           <>
-            <SectionHeading title="Buổi gặp sắp tới" action="Lịch" />
+            <SectionHeading title="Upcoming appointment" action="Schedule" />
             <UpcomingRow
               icon="calendar-clock"
               title={`${shortDate(dateOf(next.startTime)).dow} · ${timeOf(next.startTime)}`}
@@ -69,7 +70,7 @@ export function UpcomingSection({
               badge={<StatusBadge status={next.status} />}
               onPress={() => router.push("/(app)/(tabs)/appointments")}
             />
-            <View className="mx-4 h-px bg-[#E5E7EB]" />
+            <View className="mx-4 h-px bg-line dark:bg-line-dark" />
           </>
         ) : null}
 
@@ -82,15 +83,15 @@ export function UpcomingSection({
           />
         ) : (
           <View className="flex-row items-center gap-3 px-4 py-4">
-            <View className="h-10 w-10 items-center justify-center rounded-xl bg-[#F3F4F6]">
+            <View className="h-10 w-10 items-center justify-center rounded-xl bg-raised dark:bg-raised-dark">
               <MaterialCommunityIcons name="account-tie-outline" size={19} color="#6B7280" />
             </View>
             <View className="flex-1">
-              <Text className="text-[14px]" style={{ color: "#1A1A1A", fontWeight: "700" }}>
-                Chưa có cố vấn
+              <Text className="text-[14px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+                No advisor yet
               </Text>
-              <Text className="mt-0.5 text-[11px]" style={{ color: "#6B7280" }}>
-                Liên hệ văn phòng học vụ để được phân công.
+              <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">
+                Contact the academic office to get assigned.
               </Text>
             </View>
           </View>

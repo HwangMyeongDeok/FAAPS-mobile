@@ -20,7 +20,6 @@ import {
 import { useAuthStore } from "@/stores/auth";
 
 const FPT_ORANGE = "#F37021";
-const MUTED = "#6B7280";
 
 export default function SignIn() {
   const signIn = useAuthStore((s) => s.signIn);
@@ -145,13 +144,13 @@ export default function SignIn() {
               />
               <Pressable
                 accessibilityRole="link"
-                accessibilityLabel="Quên mật khẩu?"
+                accessibilityLabel="Forgot password?"
                 onPress={() => router.push("/(auth)/forgot-password")}
                 hitSlop={8}
                 className="ml-3 active:opacity-70"
               >
                 <Text style={{ color: FPT_ORANGE, fontWeight: "600", fontSize: 13 }}>
-                  Quên mật khẩu?
+                  Forgot password?
                 </Text>
               </Pressable>
             </View>
@@ -179,16 +178,15 @@ export default function SignIn() {
           ) : null}
 
           <Text
-            className="text-center text-xs text-muted-foreground mt-4"
-            style={{ color: MUTED }}
+            className="text-center text-xs text-muted-foreground mt-4 text-ink-muted dark:text-ink-muted-dark"
           >
             By continuing, you agree to the FAAPS terms of use.
           </Text>
 
           {/* Link sang màn hình đăng ký */}
           <View className="mt-4 flex-row items-center justify-center gap-1.5">
-            <Text className="text-[13px]" style={{ color: MUTED }}>
-              Chưa có tài khoản?
+            <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">
+              Don't have an account?
             </Text>
             <Text
               accessibilityRole="link"
@@ -196,7 +194,7 @@ export default function SignIn() {
               suppressHighlighting
               style={{ color: FPT_ORANGE, fontWeight: "600" }}
             >
-              Đăng ký
+              Create account
             </Text>
           </View>
         </View>

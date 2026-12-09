@@ -15,11 +15,10 @@ import { MessageCircle, Plus, Trash2, X } from "lucide-react-native";
 
 import type { AiConversation } from "@/types/ai";
 
+import { useThemeColors } from "@/theme/colors";
 export const DRAWER_FPT_ORANGE = "#F37021";
 const FPT_ORANGE = DRAWER_FPT_ORANGE;
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
-const AI_BG = "#F3F4F6";
 
 /** "2h ago" / "3d ago" — short relative time. */
 export function timeAgoShort(iso: string | null): string {
@@ -62,6 +61,7 @@ export function ConversationDrawer({
   onSelect,
   onDelete,
 }: ConversationDrawerProps) {
+  const c = useThemeColors();
   return (
     <Modal
       visible={open}
@@ -73,15 +73,14 @@ export function ConversationDrawer({
       <View className="flex-1 flex-row">
         {/* Left panel */}
         <View
-          className="h-full w-[85%] max-w-[340px]"
-          style={{ backgroundColor: "#FAFAFA" }}
+          className="h-full w-[85%] max-w-[340px] bg-ground dark:bg-ground-dark"
         >
           {/* Header */}
           <View className="flex-row items-center justify-between px-5 pb-3 pt-14">
             <Text
               accessibilityRole="header"
-              className="text-[17px]"
-              style={{ color: INK, fontWeight: "700" }}
+              className="text-[17px] text-ink dark:text-ink-dark"
+              style={{ fontWeight: "700" }}
             >
               Conversations
             </Text>
@@ -91,9 +90,9 @@ export function ConversationDrawer({
               accessibilityLabel="Close conversations"
               hitSlop={10}
               className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-              style={{ backgroundColor: AI_BG }}
+              style={{ backgroundColor: c.raised }}
             >
-              <X size={20} color={INK} />
+              <X size={20} color={c.ink} />
             </Pressable>
           </View>
 
@@ -110,7 +109,7 @@ export function ConversationDrawer({
                 borderRadius: 12,
                 borderWidth: 1.5,
                 borderColor: FPT_ORANGE,
-                backgroundColor: "#FFFFFF",
+                backgroundColor: c.surface,
               }}
             >
               {creating ? (
@@ -138,19 +137,18 @@ export function ConversationDrawer({
               <View className="items-center px-6 pt-10">
                 <View
                   className="h-14 w-14 items-center justify-center rounded-full"
-                  style={{ backgroundColor: AI_BG }}
+                  style={{ backgroundColor: c.raised }}
                 >
                   <MessageCircle size={24} color={MUTED} />
                 </View>
                 <Text
-                  className="mt-3 text-center text-[14px]"
-                  style={{ color: INK, fontWeight: "600" }}
+                  className="mt-3 text-center text-[14px] text-ink dark:text-ink-dark"
+                  style={{ fontWeight: "600" }}
                 >
                   No conversations yet
                 </Text>
                 <Text
-                  className="mt-1 text-center text-[13px] leading-5"
-                  style={{ color: MUTED }}
+                  className="mt-1 text-center text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark"
                 >
                   Tap “New conversation” to start asking the AI assistant.
                 </Text>
@@ -166,7 +164,7 @@ export function ConversationDrawer({
                   className="active:opacity-80"
                   style={{
                     borderRadius: 16,
-                    backgroundColor: "#FFFFFF",
+                    backgroundColor: c.surface,
                     padding: 16,
                     borderWidth: active ? 1.5 : 0,
                     borderColor: active ? FPT_ORANGE : "transparent",
@@ -181,7 +179,7 @@ export function ConversationDrawer({
                     <View
                       className="mt-0.5 h-9 w-9 items-center justify-center rounded-full"
                       style={{
-                        backgroundColor: active ? FPT_ORANGE : AI_BG,
+                        backgroundColor: active ? FPT_ORANGE : c.raised,
                       }}
                     >
                       <MessageCircle
@@ -193,13 +191,12 @@ export function ConversationDrawer({
                       <Text
                         className="text-[15px] leading-5"
                         numberOfLines={2}
-                        style={{ color: INK, fontWeight: "600" }}
+                        style={{ color: c.ink, fontWeight: "600" }}
                       >
                         {item.title || "New conversation"}
                       </Text>
                       <Text
-                        className="mt-1 text-[12px]"
-                        style={{ color: MUTED }}
+                        className="mt-1 text-[12px] text-ink-muted dark:text-ink-muted-dark"
                       >
                         {item.messageCount} message{item.messageCount === 1 ? "" : "s"} ·{" "}
                         {timeAgoShort(item.lastMessageAt)}
@@ -213,7 +210,7 @@ export function ConversationDrawer({
                         accessibilityLabel={`Delete conversation ${item.title || "New conversation"}`}
                         hitSlop={8}
                         className="h-8 w-8 items-center justify-center rounded-full active:opacity-70"
-                        style={{ backgroundColor: AI_BG }}
+                        style={{ backgroundColor: c.raised }}
                       >
                         {deletingId === item.id ? (
                           <ActivityIndicator size="small" color={MUTED} />

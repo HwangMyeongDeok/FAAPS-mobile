@@ -24,7 +24,7 @@ export function DashboardTopBar({
 }) {
   return (
     <View className="flex-row items-center justify-between px-5 pt-4">
-      <Text className="text-[15px]" style={{ color: "#1A1A1A", fontWeight: "700" }}>
+      <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
         FAAPS
       </Text>
       <NotifBell unread={unreadCount} onPress={onNotif} />
@@ -48,7 +48,7 @@ export function DashboardHero({
   return (
     <View className="px-5 pt-4">
       <View
-        className="rounded-2xl border border-[#E5E7EB] bg-white p-4"
+        className="rounded-2xl border border-line dark:border-line-dark bg-surface dark:bg-surface-dark p-4"
         style={CARD_SHADOW}
       >
         <View className="flex-row items-center gap-3">
@@ -59,18 +59,18 @@ export function DashboardHero({
             <Text className="text-lg font-bold text-white">{initials(profile.fullName)}</Text>
           </View>
           <View className="flex-1">
-            <Text className="text-[11px]" style={{ color: "#6B7280" }}>
+            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
               {today()}
             </Text>
             <Text
               accessibilityRole="header"
-              className="mt-0.5 text-[19px]"
-              style={{ color: "#1A1A1A", fontWeight: "700" }}
+              className="mt-0.5 text-[19px] text-ink dark:text-ink-dark"
+              style={{ fontWeight: "700" }}
               numberOfLines={1}
             >
               {getGreeting()}, {firstName(profile.fullName)}
             </Text>
-            <Text className="mt-0.5 text-[11px]" style={{ color: "#6B7280" }} numberOfLines={1}>
+            <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
               {profile.majorName ?? profile.majorCode ?? "FAAPS"} · Semester{" "}
               {profile.currentSemester ?? "—"}
             </Text>
@@ -79,31 +79,31 @@ export function DashboardHero({
 
         <View className="mt-4 flex-row items-end justify-between">
           <View>
-            <Text className="text-[11px]" style={{ color: "#6B7280" }}>
+            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
               Cumulative GPA
             </Text>
             <View className="flex-row items-baseline gap-1">
               <Text
-                className="text-[40px] leading-[44px] tabular-nums"
-                style={{ color: "#1A1A1A", fontWeight: "700" }}
+                className="text-[40px] leading-[44px] tabular-nums text-ink dark:text-ink-dark"
+                style={{ fontWeight: "700" }}
               >
                 {gpa != null ? gpa.toFixed(2) : "—"}
               </Text>
-              <Text className="text-[13px]" style={{ color: "#6B7280" }}>
+              <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">
                 / 10
               </Text>
             </View>
           </View>
           <View className="items-end">
-            <Text className="text-[11px]" style={{ color: "#6B7280" }}>
+            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
               Credits
             </Text>
             <Text
-              className="text-[19px] tabular-nums"
-              style={{ color: "#1A1A1A", fontWeight: "700" }}
+              className="text-[19px] tabular-nums text-ink dark:text-ink-dark"
+              style={{ fontWeight: "700" }}
             >
               {stats.earned}
-              <Text className="text-[13px]" style={{ color: "#6B7280" }}>
+              <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">
                 /{stats.total}
               </Text>
             </Text>
@@ -113,7 +113,7 @@ export function DashboardHero({
         <View className="mt-3">
           <Progress value={stats.pct} color="primary" />
         </View>
-        <Text className="mt-1.5 text-[11px]" style={{ color: "#6B7280" }}>
+        <Text className="mt-1.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">
           {stats.pct}% completed · {stats.left} credits left
         </Text>
       </View>

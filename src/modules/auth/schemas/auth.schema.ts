@@ -54,19 +54,19 @@ export const updatePasswordSchema = z
  */
 export const registerSchema = z
   .object({
-    fullName: z.string().min(2, "Họ tên phải có ít nhất 2 ký tự"),
+    fullName: z.string().min(2, "Full name must be at least 2 characters"),
     email: accountFields.email,
     password: accountFields.password,
     confirmPassword: z.string(),
     studentCode: accountFields.studentCode,
-    phone: z.string().min(8, "Số điện thoại phải có ít nhất 8 số"),
+    phone: z.string().min(8, "Phone number must be at least 8 digits"),
     dateOfBirth: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày sinh phải có định dạng YYYY-MM-DD"),
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date of birth must be in YYYY-MM-DD format"),
     curriculumVersionId: z.string().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Mật khẩu xác nhận không khớp",
+    message: "Passwords don't match",
     path: ["confirmPassword"],
   });
 
@@ -82,7 +82,7 @@ export type RegisterInput = z.infer<typeof registerSchema>;
  * same generic message, so the form only validates the shape.
  */
 export const forgotPasswordSchema = z.object({
-  email: z.string().email("Email không hợp lệ"),
+  email: z.string().email("Invalid email"),
 });
 
 /**
@@ -96,14 +96,14 @@ export const resetPasswordSchema = z
   .object({
     password: z
       .string()
-      .min(8, "Mật khẩu phải có ít nhất 8 ký tự")
-      .max(72, "Mật khẩu không được quá 72 ký tự")
-      .regex(/[A-Za-z]/, "Mật khẩu phải có ít nhất một chữ cái")
-      .regex(/\d/, "Mật khẩu phải có ít nhất một chữ số"),
+      .min(8, "Password must be at least 8 characters")
+      .max(72, "Password must be at most 72 characters")
+      .regex(/[A-Za-z]/, "Password must contain at least one letter")
+      .regex(/\d/, "Password must contain at least one number"),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Mật khẩu xác nhận không khớp",
+    message: "Passwords don't match",
     path: ["confirmPassword"],
   });
 

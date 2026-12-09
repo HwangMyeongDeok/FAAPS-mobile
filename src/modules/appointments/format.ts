@@ -62,7 +62,7 @@ export function longDate(dateStr: string): string {
 
 export function shortDate(dateStr: string): { day: string; mon: string; dow: string } {
   const d = parseISO(dateStr);
-  const dows = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const dows = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return {
     day: `${d.getDate()}`.padStart(2, "0"),
     mon: MONTHS[d.getMonth()].slice(0, 3),

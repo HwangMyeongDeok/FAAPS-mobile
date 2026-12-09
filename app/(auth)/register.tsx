@@ -37,8 +37,8 @@ import { getRegisterCurriculums, registerStudent } from "@/lib/api/registration"
 import { registerSchema, type RegisterInput } from "@/modules/auth/schemas";
 import { CurriculumSelect } from "@/modules/auth/components/CurriculumSelect";
 
+import { useThemeColors } from "@/theme/colors";
 const FPT_ORANGE = "#F37021";
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 const DANGER = "#EF4444";
 const SUCCESS = "#10B981";
@@ -56,10 +56,11 @@ function Field({
   icon: React.ReactNode;
   error?: string;
 } & React.ComponentProps<typeof TextInput>) {
+  const c = useThemeColors();
   const [focused, setFocused] = useState(false);
   return (
     <View>
-      <Text className="mb-1.5 text-[13px]" style={{ color: INK, fontWeight: "600" }}>
+      <Text className="mb-1.5 text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }}>
         {label}
       </Text>
       <View
@@ -68,8 +69,8 @@ function Field({
           minHeight: 48,
           borderRadius: 12,
           borderWidth: 1,
-          borderColor: error ? DANGER : focused ? FPT_ORANGE : "#E5E0D8",
-          backgroundColor: "#FFFFFF",
+          borderColor: error ? DANGER : focused ? FPT_ORANGE : c.line,
+          backgroundColor: c.surface,
         }}
       >
         <View className="mr-2.5">{icon}</View>
@@ -78,8 +79,7 @@ function Field({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholderTextColor={MUTED}
-          className="flex-1 text-[14px]"
-          style={{ color: INK }}
+          className="flex-1 text-[14px] text-ink dark:text-ink-dark"
         />
       </View>
       {error ? (
@@ -95,6 +95,7 @@ function Field({
 }
 
 export default function RegisterScreen() {
+  const c = useThemeColors();
   const router = useRouter();
 
   const { data: curriculums = [], isLoading: loadingCurriculums } = useQuery({
@@ -147,15 +148,15 @@ export default function RegisterScreen() {
 
       setDone(true);
       Alert.alert(
-        "Đăng ký thành công",
-        "Tài khoản của bạn đã được tạo. Hãy đăng nhập để bắt đầu.",
-        [{ text: "Đăng nhập", onPress: () => router.replace("/(auth)/sign-in") }],
+        "Account created",
+        "Your account has been created. Sign in to get started.",
+        [{ text: "Sign in", onPress: () => router.replace("/(auth)/sign-in") }],
       );
     } catch (error) {
       setSubmitError(
         error instanceof Error
           ? error.message
-          : "Không thể tạo tài khoản. Vui lòng thử lại.",
+          : "Couldn't create your account. Please try again.",
       );
     }
   });
@@ -167,7 +168,7 @@ export default function RegisterScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1" style={{ backgroundColor: "#FAFAFA" }}>
+    <SafeAreaView className="flex-1" style={{ backgroundColor: c.ground }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
@@ -183,24 +184,24 @@ export default function RegisterScreen() {
             <Pressable
               onPress={() => router.back()}
               accessibilityRole="button"
-              accessibilityLabel="Quay lại"
+              accessibilityLabel="Back"
               hitSlop={10}
               className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-              style={{ backgroundColor: "#F3F4F6" }}
+              style={{ backgroundColor: c.raised }}
             >
-              <ArrowLeft size={20} color={INK} />
+              <ArrowLeft size={20} color={c.ink} />
             </Pressable>
 
             <Text
               accessibilityRole="header"
-              className="mt-4 text-[26px]"
-              style={{ color: INK, fontWeight: "700" }}
+              className="mt-4 text-[26px] text-ink dark:text-ink-dark"
+              style={{ fontWeight: "700" }}
             >
-              Tạo tài khoản
+              Create account
             </Text>
-            <Text className="mt-1.5 text-[14px] leading-5" style={{ color: MUTED }}>
-              Dùng tài khoản FPT được cấp để đăng ký học phần và theo dõi
-              tiến độ học tập.
+            <Text className="mt-1.5 text-[14px] leading-5 text-ink-muted dark:text-ink-muted-dark">
+              Use your FPT-issued account to register for courses and track
+              your academic progress.
             </Text>
           </View>
 
@@ -209,7 +210,7 @@ export default function RegisterScreen() {
             className="mx-5 mt-5 px-5 py-5"
             style={{
               borderRadius: 16,
-              backgroundColor: "#FFFFFF",
+              backgroundColor: c.surface,
               shadowColor: "#000",
               shadowOffset: { width: 0, height: 1 },
               shadowOpacity: 0.05,
@@ -223,12 +224,12 @@ export default function RegisterScreen() {
                 name="fullName"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Field
-                    label="Họ và tên"
+                    label="Full name"
                     icon={<User size={17} color={MUTED} />}
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="Nguyễn Văn A"
+                    placeholder="Jane Doe"
                     autoCapitalize="words"
                     error={errors.fullName?.message}
                   />
@@ -240,7 +241,7 @@ export default function RegisterScreen() {
                 name="email"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Field
-                    label="Email FPT"
+                    label="FPT email"
                     icon={<Mail size={17} color={MUTED} />}
                     value={value}
                     onBlur={onBlur}
@@ -259,7 +260,7 @@ export default function RegisterScreen() {
                 name="studentCode"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Field
-                    label="Mã sinh viên"
+                    label="Student ID"
                     icon={<Check size={17} color={MUTED} />}
                     value={value}
                     onBlur={onBlur}
@@ -277,7 +278,7 @@ export default function RegisterScreen() {
                 name="phone"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Field
-                    label="Số điện thoại"
+                    label="Phone number"
                     icon={<Phone size={17} color={MUTED} />}
                     value={value}
                     onBlur={onBlur}
@@ -294,7 +295,7 @@ export default function RegisterScreen() {
                 name="dateOfBirth"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Field
-                    label="Ngày sinh"
+                    label="Date of birth"
                     icon={<Check size={17} color={MUTED} />}
                     value={value}
                     onBlur={onBlur}
@@ -312,12 +313,12 @@ export default function RegisterScreen() {
                 name="password"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Field
-                    label="Mật khẩu"
+                    label="Password"
                     icon={<Check size={17} color={MUTED} />}
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="Ít nhất 8 ký tự"
+                    placeholder="At least 8 characters"
                     secureTextEntry
                     autoCapitalize="none"
                     error={errors.password?.message}
@@ -330,12 +331,12 @@ export default function RegisterScreen() {
                 name="confirmPassword"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <Field
-                    label="Xác nhận mật khẩu"
+                    label="Confirm password"
                     icon={<Check size={17} color={MUTED} />}
                     value={value}
                     onBlur={onBlur}
                     onChangeText={onChange}
-                    placeholder="Nhập lại mật khẩu"
+                    placeholder="Re-enter your password"
                     secureTextEntry
                     autoCapitalize="none"
                     error={errors.confirmPassword?.message}
@@ -345,10 +346,10 @@ export default function RegisterScreen() {
 
               <View>
                 <Text
-                  className="mb-1.5 text-[13px]"
-                  style={{ color: INK, fontWeight: "600" }}
+                  className="mb-1.5 text-[13px] text-ink dark:text-ink-dark"
+                  style={{ fontWeight: "600" }}
                 >
-                  Chương trình đào tạo
+                  Curriculum
                 </Text>
                 <Controller
                   control={control}
@@ -387,7 +388,7 @@ export default function RegisterScreen() {
               onPress={onPressSubmit}
               disabled={isSubmitting || done}
               accessibilityRole="button"
-              accessibilityLabel="Tạo tài khoản"
+              accessibilityLabel="Create account"
               className="mt-5 flex-row items-center justify-center gap-2 active:opacity-85"
               style={{
                 height: 48,
@@ -400,7 +401,7 @@ export default function RegisterScreen() {
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <Text className="text-[15px]" style={{ color: "#FFFFFF", fontWeight: "600" }}>
-                  Tạo tài khoản
+                  Create account
                 </Text>
               )}
             </Pressable>
@@ -409,51 +410,50 @@ export default function RegisterScreen() {
             <Pressable
               disabled
               accessibilityRole="button"
-              accessibilityLabel="Đăng ký bằng Google, sắp ra mắt"
+              accessibilityLabel="Sign up with Google, coming soon"
               className="mt-3 flex-row items-center justify-center gap-2"
               style={{
                 height: 48,
                 borderRadius: 12,
                 borderWidth: 1,
-                borderColor: "#E5E0D8",
-                backgroundColor: "#FFFFFF",
+                borderColor: c.line,
+                backgroundColor: c.surface,
                 opacity: 0.6,
               }}
             >
-              <Text className="text-[15px]" style={{ color: MUTED, fontWeight: "600" }}>
-                Đăng ký bằng Google
+              <Text className="text-[15px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
+                Sign up with Google
               </Text>
               <View
                 className="rounded-full px-2 py-0.5"
-                style={{ backgroundColor: "#F3F4F6" }}
+                style={{ backgroundColor: c.raised }}
               >
-                <Text className="text-[10px]" style={{ color: MUTED, fontWeight: "600" }}>
-                  Sắp ra mắt
+                <Text className="text-[10px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
+                  Coming soon
                 </Text>
               </View>
             </Pressable>
 
             <Text
-              className="mt-2 text-center text-[11px]"
-              style={{ color: MUTED }}
+              className="mt-2 text-center text-[11px] text-ink-muted dark:text-ink-muted-dark"
             >
-              Đăng nhập bằng Google sẽ khả dụng sau.
+              Google sign-in will be available later.
             </Text>
           </View>
 
           {/* Link về sign-in */}
           <View className="mt-6 flex-row items-center justify-center gap-1.5">
-            <Text className="text-[13px]" style={{ color: MUTED }}>
-              Đã có tài khoản?
+            <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">
+              Already have an account?
             </Text>
             <Pressable
               onPress={() => router.replace("/(auth)/sign-in")}
               accessibilityRole="link"
-              accessibilityLabel="Đăng nhập"
+              accessibilityLabel="Sign in"
               hitSlop={8}
             >
               <Text className="text-[13px]" style={{ color: FPT_ORANGE, fontWeight: "600" }}>
-                Đăng nhập
+                Sign in
               </Text>
             </Pressable>
           </View>
@@ -463,7 +463,7 @@ export default function RegisterScreen() {
               className="mt-4 text-center text-[12px]"
               style={{ color: SUCCESS, fontWeight: "600" }}
             >
-              Tài khoản đã được tạo — đăng nhập để tiếp tục.
+              Account created — sign in to continue.
             </Text>
           ) : null}
         </ScrollView>

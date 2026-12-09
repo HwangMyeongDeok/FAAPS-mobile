@@ -96,7 +96,7 @@ async function saveAndShare(blob: Blob, fileName: string): Promise<void> {
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(dest.uri, {
       mimeType: XLSX_MIME,
-      dialogTitle: "Chia sẻ file lỗi import",
+      dialogTitle: "Share import error file",
     });
   }
 }
@@ -146,7 +146,7 @@ function StatusPill({ status }: { status: string }) {
         className="text-[11px] font-bold"
         style={{ color: confirmed ? "#047857" : "#475569" }}
       >
-        {confirmed ? "Đã xác nhận" : "Mới xem trước"}
+        {confirmed ? "Confirmed" : "Previewed"}
       </Text>
     </View>
   );
@@ -198,7 +198,7 @@ export function TranscriptImportHistory() {
     } catch (error) {
       setToast({
         kind: "error",
-        message: errorMessageOf(error, "Không tải được file lỗi. Vui lòng thử lại."),
+        message: errorMessageOf(error, "Could not download the error file. Please try again."),
       });
     } finally {
       setDownloadingId(null);
@@ -209,11 +209,11 @@ export function TranscriptImportHistory() {
     <View className="px-5 pt-6">
       <View className="flex-row items-end justify-between">
         <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">
-          Lịch sử Import
+          Import history
         </Text>
         {history.data && history.data.length > 0 ? (
           <Text className="text-[11px] text-ink-faint dark:text-ink-faint-dark">
-            {history.data.length} lần
+            {history.data.length} {history.data.length === 1 ? "import" : "imports"}
           </Text>
         ) : null}
       </View>
@@ -226,7 +226,7 @@ export function TranscriptImportHistory() {
           >
             <ActivityIndicator color={ORANGE} />
             <Text className="mt-2 text-center text-xs text-ink-muted dark:text-ink-muted-dark">
-              Đang tải lịch sử import…
+              Loading import history…
             </Text>
           </View>
         ) : history.isError ? (
@@ -235,23 +235,23 @@ export function TranscriptImportHistory() {
             style={cardShadow(isDark)}
           >
             <Text className="text-center text-[13px] font-bold text-ink dark:text-ink-dark">
-              Không tải được lịch sử import
+              Could not load import history
             </Text>
             <Pressable
               onPress={() => history.refetch()}
               accessibilityRole="button"
-              accessibilityLabel="Thử tải lại lịch sử import"
+              accessibilityLabel="Reload import history"
               className="mt-3 self-center rounded-xl border border-line px-4 py-2 dark:border-line-dark active:opacity-70"
             >
               <Text className="text-xs font-bold text-ink-muted dark:text-ink-muted-dark">
-                Thử lại
+                Try again
               </Text>
             </Pressable>
           </View>
         ) : !history.data?.length ? (
           <EmptyBlock
             icon="file-upload-outline"
-            title="Chưa có lần import nào"
+            title="No imports yet"
             message="Choose an .xlsx transcript file above to preview it before importing."
           />
         ) : (
@@ -276,27 +276,27 @@ export function TranscriptImportHistory() {
                     {entry.fileName}
                   </Text>
                   <Text className="mt-0.5 text-[11px] text-ink-muted tabular-nums dark:text-ink-muted-dark">
-                    {formatDateTime(entry.createdAt)} · {entry.rowCount} dòng ·{" "}
-                    {entry.errorCount} lỗi
+                    {formatDateTime(entry.createdAt)} · {entry.rowCount} rows ·{" "}
+                    {entry.errorCount} errors
                   </Text>
                 </View>
                 <StatusPill status={entry.status} />
                 <Pressable
                   onPress={() => setDetailId(entry.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Xem chi tiết ${entry.fileName}`}
+                  accessibilityLabel={`View details of ${entry.fileName}`}
                   hitSlop={8}
                   className="active:opacity-70"
                 >
                   <Text className="text-xs font-bold" style={{ color: ORANGE }}>
-                    Xem
+                    View
                   </Text>
                 </Pressable>
                 <Pressable
                   onPress={() => void downloadErrors(entry)}
                   disabled={downloadingId === entry.id}
                   accessibilityRole="button"
-                  accessibilityLabel={`Tải file lỗi ${entry.fileName}`}
+                  accessibilityLabel={`Download error file for ${entry.fileName}`}
                   hitSlop={8}
                   className="active:opacity-70"
                 >
@@ -312,8 +312,8 @@ export function TranscriptImportHistory() {
         )}
       </View>
       <Text className="mt-3 text-[11px] leading-4 text-ink-faint dark:text-ink-faint-dark">
-        File đúng 5 cột: CourseCode · SemesterCode · FinalScore · Status ·
-        AttemptNumber. Chỉ nhận .xlsx.
+        The file must have exactly 5 columns: CourseCode · SemesterCode · FinalScore ·
+        Status · AttemptNumber. Only .xlsx files are accepted.
       </Text>
 
       {/* Past-import detail sheet */}
@@ -328,12 +328,12 @@ export function TranscriptImportHistory() {
             </View>
             <View className="flex-1">
               <Text className="text-lg font-bold text-ink dark:text-ink-dark">
-                Chi tiết import
+                Import details
               </Text>
               <Text className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark">
                 {detail.data
-                  ? `${detail.data.rowCount} dòng · ${detail.data.errorCount} lỗi`
-                  : "Đang tải…"}
+                  ? `${detail.data.rowCount} rows · ${detail.data.errorCount} errors`
+                  : "Loading…"}
               </Text>
             </View>
           </View>
@@ -345,14 +345,14 @@ export function TranscriptImportHistory() {
           ) : detail.isError || !detail.data ? (
             <View className="items-center py-8">
               <Text className="text-sm font-bold text-ink dark:text-ink-dark">
-                Không tải được chi tiết
+                Could not load details
               </Text>
               <Pressable
                 onPress={() => detail.refetch()}
                 className="mt-3 rounded-xl border border-line px-4 py-2 dark:border-line-dark active:opacity-70"
               >
                 <Text className="text-xs font-bold text-ink-muted dark:text-ink-muted-dark">
-                  Thử lại
+                  Try again
                 </Text>
               </Pressable>
             </View>
@@ -382,7 +382,7 @@ export function TranscriptImportHistory() {
                       </Text>
                     ) : (
                       <Text className="mt-0.5 text-xs text-ink-faint dark:text-ink-faint-dark">
-                        {row.status} · lần {row.attemptNumber}
+                        {row.status} · attempt {row.attemptNumber}
                       </Text>
                     )}
                   </View>
@@ -430,7 +430,7 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
       const asset = res.assets[0];
       const name = asset.name ?? "transcript.xlsx";
       if (!/\.xlsx$/i.test(name)) {
-        setToast({ kind: "error", message: "Chỉ nhận file .xlsx. Vui lòng chọn lại." });
+        setToast({ kind: "error", message: "Only .xlsx files are accepted. Please choose another file." });
         return;
       }
       setFileName(name);
@@ -445,7 +445,7 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
     } catch (error) {
       setToast({
         kind: "error",
-        message: errorMessageOf(error, "Không đọc được file. Vui lòng thử lại."),
+        message: errorMessageOf(error, "Could not read the file. Please try again."),
       });
     }
   };
@@ -456,14 +456,14 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
       const result = await confirmMut.mutateAsync({ importId: preview.importId });
       setToast({
         kind: "success",
-        message: `Import thành công ${result.importedCount} môn.`,
+        message: `Imported ${result.importedCount} courses.`,
       });
       setPreview(null);
       setFileName(null);
     } catch (error) {
       setToast({
         kind: "error",
-        message: errorMessageOf(error, "Xác nhận import thất bại. Vui lòng thử lại."),
+        message: errorMessageOf(error, "Could not confirm the import. Please try again."),
       });
     }
   };
@@ -518,7 +518,7 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
           onPress={() => void pickFile()}
           disabled={previewMut.isPending}
           accessibilityRole="button"
-          accessibilityLabel="Import bảng điểm từ file xlsx"
+          accessibilityLabel="Import transcript from an xlsx file"
           style={[{ backgroundColor: ORANGE }, floatShadow()]}
           className="absolute bottom-6 right-5 h-14 w-14 items-center justify-center rounded-full active:opacity-85"
         >
@@ -546,13 +546,13 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
               </View>
               <View className="flex-1">
                 <Text className="text-lg font-bold text-ink dark:text-ink-dark">
-                  Xem trước dữ liệu
+                  Data preview
                 </Text>
                 <Text
                   className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark"
                   numberOfLines={1}
                 >
-                  {fileName ?? "transcript.xlsx"} · {preview.rowCount} dòng
+                  {fileName ?? "transcript.xlsx"} · {preview.rowCount} rows
                 </Text>
               </View>
             </View>
@@ -560,13 +560,13 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
             <View className="mt-4 flex-row gap-3">
               <KpiCard
                 value={validCount}
-                label="dòng hợp lệ"
+                label="valid rows"
                 bg={isDark ? "#0B2E1F" : "#DCFCE7"}
                 fg={isDark ? "#6EE7B7" : "#047857"}
               />
               <KpiCard
                 value={preview.errorCount}
-                label="dòng lỗi"
+                label="error rows"
                 bg={isDark ? "#3B0F0F" : "#FEE2E2"}
                 fg={isDark ? "#FCA5A5" : "#EF4444"}
               />
@@ -575,7 +575,7 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
             {errorRows.length > 0 ? (
               <View className="mt-4">
                 <Text className="text-[13px] font-bold text-ink dark:text-ink-dark">
-                  Các dòng lỗi ({errorRows.length})
+                  Error rows ({errorRows.length})
                 </Text>
                 <View
                   className="mt-2 overflow-hidden rounded-2xl border dark:border-line-dark"
@@ -610,8 +610,8 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
                   ))}
                 </View>
                 <Text className="mt-2 text-xs leading-4" style={{ color: "#EF4444" }}>
-                  Sửa các dòng đỏ trong file rồi chọn lại file để xem trước. Chỉ xác
-                  nhận được khi không còn dòng lỗi.
+                  Fix the red rows in the file, then choose it again to preview. You can
+                  only confirm once there are no error rows.
                 </Text>
               </View>
             ) : (
@@ -628,8 +628,8 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
                   className="flex-1 text-xs font-semibold leading-4"
                   style={{ color: isDark ? "#6EE7B7" : "#047857" }}
                 >
-                  Mọi dòng đều hợp lệ. Bấm xác nhận để ghi {preview.rowCount} môn vào
-                  bảng điểm.
+                  All rows are valid. Tap confirm to add {preview.rowCount} courses to your
+                  transcript.
                 </Text>
               </View>
             )}
@@ -638,7 +638,7 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
               onPress={() => void confirm()}
               disabled={confirmMut.isPending || preview.errorCount > 0}
               accessibilityRole="button"
-              accessibilityLabel="Xác nhận Import"
+              accessibilityLabel="Confirm import"
               style={{
                 backgroundColor: ORANGE,
                 opacity: confirmMut.isPending || preview.errorCount > 0 ? 0.55 : 1,
@@ -650,13 +650,13 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
               ) : (
                 <>
                   <MaterialCommunityIcons name="check-bold" size={18} color="#fff" />
-                  <Text className="text-[15px] font-bold text-white">Xác nhận Import</Text>
+                  <Text className="text-[15px] font-bold text-white">Confirm import</Text>
                 </>
               )}
             </Pressable>
             {confirmMut.isError ? (
               <Text className="mt-2 text-center text-xs font-semibold" style={{ color: "#EF4444" }}>
-                {errorMessageOf(confirmMut.error, "Xác nhận import thất bại.")}
+                {errorMessageOf(confirmMut.error, "Could not confirm the import.")}
               </Text>
             ) : null}
             <Pressable
@@ -665,7 +665,7 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
               hitSlop={10}
             >
               <Text className="text-sm font-semibold text-ink-muted dark:text-ink-muted-dark">
-                Hủy
+                Cancel
               </Text>
             </Pressable>
           </View>

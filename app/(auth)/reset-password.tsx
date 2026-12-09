@@ -37,13 +37,14 @@ import {
   type ResetPasswordInput,
 } from "@/modules/auth/schemas";
 
+import { useThemeColors } from "@/theme/colors";
 const FPT_ORANGE = "#F37021";
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 const DANGER = "#EF4444";
 const SUCCESS = "#10B981";
 
 export default function ResetPasswordScreen() {
+  const c = useThemeColors();
   const router = useRouter();
   const params = useLocalSearchParams<{ token?: string | string[] }>();
 
@@ -67,7 +68,7 @@ export default function ResetPasswordScreen() {
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError(null);
     if (!token.trim()) {
-      setSubmitError("Thiếu mã đặt lại mật khẩu. Vui lòng mở lại liên kết trong email.");
+      setSubmitError("Missing reset code. Please open the link in your email again.");
       return;
     }
     try {
@@ -77,7 +78,7 @@ export default function ResetPasswordScreen() {
       setSubmitError(
         error instanceof Error
           ? error.message
-          : "Không thể đặt lại mật khẩu. Vui lòng thử lại.",
+          : "Couldn't reset your password. Please try again.",
       );
     }
   });
@@ -89,7 +90,7 @@ export default function ResetPasswordScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1" style={{ backgroundColor: "#FAFAFA" }}>
+    <SafeAreaView className="flex-1" style={{ backgroundColor: c.ground }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
@@ -105,29 +106,29 @@ export default function ResetPasswordScreen() {
             <Pressable
               onPress={() => router.back()}
               accessibilityRole="button"
-              accessibilityLabel="Quay lại"
+              accessibilityLabel="Back"
               hitSlop={10}
               className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-              style={{ backgroundColor: "#F3F4F6" }}
+              style={{ backgroundColor: c.raised }}
             >
-              <ArrowLeft size={20} color={INK} />
+              <ArrowLeft size={20} color={c.ink} />
             </Pressable>
 
             <Text
               accessibilityRole="header"
-              className="mt-4 text-[26px]"
-              style={{ color: INK, fontWeight: "700" }}
+              className="mt-4 text-[26px] text-ink dark:text-ink-dark"
+              style={{ fontWeight: "700" }}
             >
-              Đặt lại mật khẩu
+              Reset password
             </Text>
-            <Text className="mt-1.5 text-[14px] leading-5" style={{ color: MUTED }}>
-              Chọn một mật khẩu mới cho tài khoản FPT của bạn.
+            <Text className="mt-1.5 text-[14px] leading-5 text-ink-muted dark:text-ink-muted-dark">
+              Choose a new password for your FPT account.
             </Text>
           </View>
 
           <AuthCard
-            title="Mật khẩu mới"
-            description="Mật khẩu cần 8–72 ký tự, có ít nhất một chữ cái và một chữ số."
+            title="New password"
+            description="Passwords need 8–72 characters, with at least one letter and one number."
           >
             {done ? (
               <View
@@ -141,7 +142,7 @@ export default function ResetPasswordScreen() {
               >
                 <Check size={16} color={SUCCESS} style={{ marginTop: 1 }} />
                 <Text className="flex-1 text-[12px] leading-4" style={{ color: "#047857" }}>
-                  Mật khẩu đã được đặt lại. Hãy đăng nhập với mật khẩu mới.
+                  Your password has been reset. Sign in with your new password.
                 </Text>
               </View>
             ) : null}
@@ -150,16 +151,16 @@ export default function ResetPasswordScreen() {
             {!initialToken ? (
               <View className="mb-4">
                 <AuthField
-                  label="Mã đặt lại mật khẩu"
+                  label="Reset code"
                   icon={<KeyRound size={17} color={MUTED} />}
                   value={token}
                   onChangeText={setToken}
-                  placeholder="Dán mã từ liên kết trong email"
+                  placeholder="Paste the code from the email link"
                   autoCapitalize="characters"
                   autoCorrect={false}
                 />
-                <Text className="mt-1.5 text-[11px]" style={{ color: MUTED }}>
-                  Mã này nằm sau `token=` trong liên kết đặt lại mật khẩu.
+                <Text className="mt-1.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">
+                  The code is the part after `token=` in the reset link.
                 </Text>
               </View>
             ) : null}
@@ -169,12 +170,12 @@ export default function ResetPasswordScreen() {
               name="password"
               render={({ field: { onChange, onBlur, value } }) => (
                 <AuthField
-                  label="Mật khẩu mới"
+                  label="New password"
                   icon={<KeyRound size={17} color={MUTED} />}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
-                  placeholder="Ít nhất 8 ký tự"
+                  placeholder="At least 8 characters"
                   secureTextEntry
                   error={errors.password?.message}
                 />
@@ -187,12 +188,12 @@ export default function ResetPasswordScreen() {
                 name="confirmPassword"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AuthField
-                    label="Xác nhận mật khẩu"
+                    label="Confirm password"
                     icon={<Check size={17} color={MUTED} />}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
-                    placeholder="Nhập lại mật khẩu"
+                    placeholder="Re-enter your password"
                     secureTextEntry
                     error={errors.confirmPassword?.message}
                   />
@@ -221,7 +222,7 @@ export default function ResetPasswordScreen() {
               <Pressable
                 onPress={() => router.replace("/(auth)/sign-in")}
                 accessibilityRole="button"
-                accessibilityLabel="Đi tới đăng nhập"
+                accessibilityLabel="Go to sign in"
                 className="mt-5 flex-row items-center justify-center gap-2 active:opacity-85"
                 style={{
                   height: 48,
@@ -230,7 +231,7 @@ export default function ResetPasswordScreen() {
                 }}
               >
                 <Text className="text-[15px]" style={{ color: "#FFFFFF", fontWeight: "600" }}>
-                  Đi tới đăng nhập
+                  Go to sign in
                 </Text>
               </Pressable>
             ) : (
@@ -238,7 +239,7 @@ export default function ResetPasswordScreen() {
                 onPress={onPressSubmit}
                 disabled={isSubmitting}
                 accessibilityRole="button"
-                accessibilityLabel="Lưu mật khẩu mới"
+                accessibilityLabel="Save new password"
                 className="mt-5 flex-row items-center justify-center gap-2 active:opacity-85"
                 style={{
                   height: 48,
@@ -251,7 +252,7 @@ export default function ResetPasswordScreen() {
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
                   <Text className="text-[15px]" style={{ color: "#FFFFFF", fontWeight: "600" }}>
-                    Lưu mật khẩu mới
+                    Save new password
                   </Text>
                 )}
               </Pressable>
@@ -262,12 +263,12 @@ export default function ResetPasswordScreen() {
           <Pressable
             onPress={() => router.replace("/(auth)/sign-in")}
             accessibilityRole="link"
-            accessibilityLabel="Quay lại đăng nhập"
+            accessibilityLabel="Back to sign in"
             hitSlop={8}
             className="mt-6 items-center"
           >
             <Text className="text-[13px]" style={{ color: FPT_ORANGE, fontWeight: "600" }}>
-              Quay lại đăng nhập
+              Back to sign in
             </Text>
           </Pressable>
         </ScrollView>

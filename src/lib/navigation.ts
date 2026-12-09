@@ -27,9 +27,9 @@ export const APP_ROUTES = [
   "/(app)",
   "/(app)/(tabs)",
   "/(app)/(tabs)/index",
-  "/(app)/(tabs)/courses",
-  "/(app)/(tabs)/curriculum",
-  "/(app)/(tabs)/notifications",
+  "/(app)/courses",
+  "/(app)/curriculum",
+  "/(app)/notifications",
   "/(app)/(tabs)/profile",
   "/(app)/(tabs)/appointments",
   "/(app)/(tabs)/ai",
@@ -37,7 +37,6 @@ export const APP_ROUTES = [
   "/(app)/learning-plans",
   "/(app)/transcript",
   "/(app)/advising",
-  "/(app)/notifications",
   "/(app)/ai-chat",
   "/(app)/ai-roadmap",
 ] as const;
@@ -104,13 +103,13 @@ const BACKEND_ROUTE_RULES: readonly RouteRule[] = [
   { pattern: /^\/student\/study[-_]?journey(?:\/.*)?$/i, href: "/(app)/ai-roadmap" },
 
   // Catalogue & curriculum
-  { pattern: /^\/student\/courses?(?:\/.*)?$/i, href: "/(app)/(tabs)/courses" },
-  { pattern: /^\/courses?(?:\/.*)?$/i, href: "/(app)/(tabs)/courses" },
+  { pattern: /^\/student\/courses?(?:\/.*)?$/i, href: "/(app)/courses" },
+  { pattern: /^\/courses?(?:\/.*)?$/i, href: "/(app)/courses" },
   {
     pattern: /^\/student\/curriculums?(?:\/.*)?$/i,
-    href: "/(app)/(tabs)/curriculum",
+    href: "/(app)/curriculum",
   },
-  { pattern: /^\/curriculums?(?:\/.*)?$/i, href: "/(app)/(tabs)/curriculum" },
+  { pattern: /^\/curriculums?(?:\/.*)?$/i, href: "/(app)/curriculum" },
 
   // Profile
   { pattern: /^\/student\/profiles?(?:\/.*)?$/i, href: "/(app)/(tabs)/profile" },
@@ -119,9 +118,9 @@ const BACKEND_ROUTE_RULES: readonly RouteRule[] = [
   // Notifications
   {
     pattern: /^\/student\/notifications?(?:\/.*)?$/i,
-    href: "/(app)/(tabs)/notifications",
+    href: "/(app)/notifications",
   },
-  { pattern: /^\/notifications?(?:\/.*)?$/i, href: "/(app)/(tabs)/notifications" },
+  { pattern: /^\/notifications?(?:\/.*)?$/i, href: "/(app)/notifications" },
 
   // AI assistant & roadmap
   { pattern: /^\/student\/ai\/roadmap(?:\/.*)?$/i, href: "/(app)/ai-roadmap" },
@@ -238,14 +237,8 @@ export function isKnownServerRoute(url: string | null | undefined): boolean {
  * True when an app route points back at the notification centre itself.
  *
  * A notification whose link is "go to the notifications" must not push a
- * new screen when tapped — the student is already there. The centre lives
- * in the bottom navigation now (`/(app)/(tabs)/notifications`); the old
- * `/(app)/notifications` path is kept because a server link may still
- * carry it verbatim.
+ * new screen when tapped — the student is already there.
  */
 export function isSelfLink(href: string): boolean {
-  return (
-    href.startsWith("/(app)/(tabs)/notifications") ||
-    href.startsWith("/(app)/notifications")
-  );
+  return href.startsWith("/(app)/notifications");
 }

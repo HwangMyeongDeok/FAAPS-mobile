@@ -15,15 +15,14 @@ export function RoadmapCourseChip({ course, onPress }: CourseChipProps) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${course.courseCode} ${course.courseName}`}
-      className="flex-row items-center gap-2 rounded-lg px-2.5 py-2 active:opacity-70"
-      style={{ backgroundColor: "#F3F4F6" }}
+      className="flex-row items-center gap-2 rounded-lg bg-raised px-2.5 py-2 active:opacity-70 dark:bg-raised-dark"
     >
-      <Text className="text-[11px] tabular-nums" style={{ color: "#B45309", fontWeight: "700" }}>
+      <Text className="text-[11px] tabular-nums text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "700" }}>
         {course.courseCode}
       </Text>
       <Text
-        className="flex-1 text-[12px]"
-        style={{ color: "#1A1A1A", fontWeight: "600" }}
+        className="flex-1 text-[12px] text-ink dark:text-ink-dark"
+        style={{ fontWeight: "600" }}
         numberOfLines={1}
       >
         {course.courseName}
@@ -31,8 +30,8 @@ export function RoadmapCourseChip({ course, onPress }: CourseChipProps) {
       {course.prerequisites.length > 0 ? (
         <Link2 size={11} color="#9CA3AF" />
       ) : null}
-      <Text className="text-[10px]" style={{ color: "#6B7280", fontWeight: "600" }}>
-        {course.credits} tc
+      <Text className="text-[10px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
+        {course.credits} cr
       </Text>
     </Pressable>
   );
