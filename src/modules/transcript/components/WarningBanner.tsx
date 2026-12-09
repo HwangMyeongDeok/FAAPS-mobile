@@ -28,7 +28,7 @@ export function WarningBanner({ failedCourses, isDark }: { failedCourses: string
           </View>
         </View>
         <Pressable
-          onPress={() => router.push("/(app)/advising")}
+          onPress={() => router.push("/(app)/(tabs)/appointments?view=tickets")}
           accessibilityRole="button"
           accessibilityLabel="Talk to your advisor about the academic warning"
           className="mt-3 flex-row items-center justify-center gap-2 rounded-2xl py-3 active:opacity-85 active:scale-[0.99]"

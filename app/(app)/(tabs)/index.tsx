@@ -98,8 +98,8 @@ export default function HomeScreen() {
             { icon: "clipboard-check-outline", title: "Learning plans", onPress: () => router.push("/(app)/learning-plans") },
             { icon: "clipboard-text-clock-outline", title: "Study plan", onPress: () => router.push("/(app)/study-plan") },
             { icon: "file-document-outline", title: "Transcript", onPress: () => router.push("/(app)/transcript") },
-            { icon: "calendar-clock", title: "Book a session", onPress: () => router.push("/(app)/appointments") },
-            { icon: "message-text-outline", title: "Advising", onPress: () => router.push("/(app)/advising") },
+            { icon: "calendar-clock", title: "Book a session", onPress: () => router.push("/(app)/(tabs)/appointments") },
+            { icon: "message-text-outline", title: "Advising", onPress: () => router.push("/(app)/(tabs)/appointments?view=tickets") },
             { icon: "account-outline", title: "My profile", onPress: () => router.push("/(app)/(tabs)/profile") },
           ]}
         />

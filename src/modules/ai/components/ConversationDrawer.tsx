@@ -1,8 +1,8 @@
 /**
- * GAP-5 — ConversationDrawer: danh sách các đoạn chat AI của student.
+ * GAP-5 — ConversationDrawer: the student's AI conversations.
  *
- * Mở từ nút Menu ở header `ai-chat.tsx`. Mọi logic data (fetch/create) nằm
- * ở screen (container); component này chỉ render UI nhận qua props.
+ * Opened from the menu button in the `AiChatView` header. All data logic
+ * (fetch / create / delete) stays in the container; this only renders props.
  *
  * DESIGN (bắt buộc):
  * - Nền #FAFAFA, text #1A1A1A / #6B7280, accent cam FPT #F37021.
@@ -11,7 +11,7 @@
  * - Icon lucide-react-native. Không gradient, không neon, nhiều whitespace.
  */
 import { ActivityIndicator, FlatList, Modal, Pressable, Text, View } from "react-native";
-import { MessageCircle, Plus, X } from "lucide-react-native";
+import { MessageCircle, Plus, Trash2, X } from "lucide-react-native";
 
 import type { AiConversation } from "@/types/ai";
 
@@ -21,21 +21,21 @@ const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 const AI_BG = "#F3F4F6";
 
-/** "2 giờ trước" / "3 ngày trước" — relative time tiếng Việt. */
-export function timeAgoVi(iso: string | null): string {
-  if (!iso) return "Chưa có tin nhắn";
+/** "2h ago" / "3d ago" — short relative time. */
+export function timeAgoShort(iso: string | null): string {
+  if (!iso) return "No messages yet";
   const time = new Date(iso).getTime();
   if (Number.isNaN(time)) return "";
   const diff = Date.now() - time;
-  if (diff < 0) return "Vừa xong";
+  if (diff < 0) return "Just now";
   const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return "Vừa xong";
-  if (minutes < 60) return `${minutes} phút trước`;
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
+  if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} ngày trước`;
-  return new Date(iso).toLocaleDateString("vi-VN");
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString("en-GB");
 }
 
 interface ConversationDrawerProps {
@@ -44,8 +44,11 @@ interface ConversationDrawerProps {
   conversations: AiConversation[];
   activeId: string | null;
   creating: boolean;
+  /** Conversation currently being deleted (shows a spinner on its row). */
+  deletingId?: string | null;
   onNew: () => void;
   onSelect: (id: string) => void;
+  onDelete?: (conversation: AiConversation) => void;
 }
 
 export function ConversationDrawer({
@@ -54,8 +57,10 @@ export function ConversationDrawer({
   conversations,
   activeId,
   creating,
+  deletingId,
   onNew,
   onSelect,
+  onDelete,
 }: ConversationDrawerProps) {
   return (
     <Modal
@@ -66,7 +71,7 @@ export function ConversationDrawer({
       statusBarTranslucent
     >
       <View className="flex-1 flex-row">
-        {/* Panel trái */}
+        {/* Left panel */}
         <View
           className="h-full w-[85%] max-w-[340px]"
           style={{ backgroundColor: "#FAFAFA" }}
@@ -78,12 +83,12 @@ export function ConversationDrawer({
               className="text-[17px]"
               style={{ color: INK, fontWeight: "700" }}
             >
-              Cuộc trò chuyện
+              Conversations
             </Text>
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Đóng danh sách trò chuyện"
+              accessibilityLabel="Close conversations"
               hitSlop={10}
               className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
               style={{ backgroundColor: AI_BG }}
@@ -92,13 +97,13 @@ export function ConversationDrawer({
             </Pressable>
           </View>
 
-          {/* Nút đoạn chat mới */}
+          {/* New conversation button */}
           <View className="px-5 pb-4">
             <Pressable
               onPress={onNew}
               disabled={creating}
               accessibilityRole="button"
-              accessibilityLabel="Tạo đoạn chat mới"
+              accessibilityLabel="Start a new conversation"
               className="flex-row items-center justify-center gap-2 active:opacity-80"
               style={{
                 height: 48,
@@ -117,12 +122,12 @@ export function ConversationDrawer({
                 className="text-[15px]"
                 style={{ color: FPT_ORANGE, fontWeight: "600" }}
               >
-                {creating ? "Đang tạo…" : "Đoạn chat mới"}
+                {creating ? "Creating…" : "New conversation"}
               </Text>
             </Pressable>
           </View>
 
-          {/* Danh sách */}
+          {/* List */}
           <FlatList
             data={conversations}
             keyExtractor={(c) => c.id}
@@ -141,13 +146,13 @@ export function ConversationDrawer({
                   className="mt-3 text-center text-[14px]"
                   style={{ color: INK, fontWeight: "600" }}
                 >
-                  Chưa có cuộc trò chuyện nào
+                  No conversations yet
                 </Text>
                 <Text
                   className="mt-1 text-center text-[13px] leading-5"
                   style={{ color: MUTED }}
                 >
-                  Bấm “Đoạn chat mới” để bắt đầu hỏi đáp với trợ lý AI.
+                  Tap “New conversation” to start asking the AI assistant.
                 </Text>
               </View>
             }
@@ -157,7 +162,7 @@ export function ConversationDrawer({
                 <Pressable
                   onPress={() => onSelect(item.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Mở cuộc trò chuyện ${item.title}`}
+                  accessibilityLabel={`Open conversation ${item.title}`}
                   className="active:opacity-80"
                   style={{
                     borderRadius: 16,
@@ -190,16 +195,33 @@ export function ConversationDrawer({
                         numberOfLines={2}
                         style={{ color: INK, fontWeight: "600" }}
                       >
-                        {item.title || "Cuộc trò chuyện mới"}
+                        {item.title || "New conversation"}
                       </Text>
                       <Text
                         className="mt-1 text-[12px]"
                         style={{ color: MUTED }}
                       >
-                        {item.messageCount} tin nhắn ·{" "}
-                        {timeAgoVi(item.lastMessageAt)}
+                        {item.messageCount} message{item.messageCount === 1 ? "" : "s"} ·{" "}
+                        {timeAgoShort(item.lastMessageAt)}
                       </Text>
                     </View>
+                    {onDelete ? (
+                      <Pressable
+                        onPress={() => onDelete(item)}
+                        disabled={deletingId === item.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete conversation ${item.title || "New conversation"}`}
+                        hitSlop={8}
+                        className="h-8 w-8 items-center justify-center rounded-full active:opacity-70"
+                        style={{ backgroundColor: AI_BG }}
+                      >
+                        {deletingId === item.id ? (
+                          <ActivityIndicator size="small" color={MUTED} />
+                        ) : (
+                          <Trash2 size={15} color={MUTED} />
+                        )}
+                      </Pressable>
+                    ) : null}
                   </View>
                 </Pressable>
               );
@@ -207,11 +229,11 @@ export function ConversationDrawer({
           />
         </View>
 
-        {/* Backdrop — bấm ra ngoài để đóng */}
+        {/* Backdrop — tap outside to close */}
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Đóng"
+          accessibilityLabel="Close"
           className="h-full flex-1"
           style={{ backgroundColor: "rgba(0,0,0,0.35)" }}
         />

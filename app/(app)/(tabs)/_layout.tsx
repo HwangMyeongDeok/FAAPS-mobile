@@ -11,7 +11,7 @@ export default function TabsLayout() {
     }}>
       <Tabs.Screen name="index" options={{ title: "Dashboard", tabBarIcon: ({ color }) => <MaterialCommunityIcons name="view-dashboard-outline" size={22} color={String(color)} /> }} />
       <Tabs.Screen name="study" options={{ title: "Study", tabBarIcon: ({ color }) => <MaterialCommunityIcons name="book-open-page-variant-outline" size={22} color={String(color)} /> }} />
-      <Tabs.Screen name="appointments" options={{ title: "Appointments", tabBarIcon: ({ color }) => <MaterialCommunityIcons name="calendar-clock-outline" size={22} color={String(color)} /> }} />
+      <Tabs.Screen name="appointments" options={{ title: "Advising", tabBarIcon: ({ color }) => <MaterialCommunityIcons name="calendar-account-outline" size={22} color={String(color)} /> }} />
       <Tabs.Screen name="ai" options={{ title: "AI Assistant", tabBarIcon: ({ color }) => <MaterialCommunityIcons name="robot-outline" size={22} color={String(color)} /> }} />
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color }) => <MaterialCommunityIcons name="account-circle-outline" size={22} color={String(color)} /> }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />

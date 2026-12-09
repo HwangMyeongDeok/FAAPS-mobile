@@ -24,7 +24,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { z } from "zod";
 
 import { AppBadge } from "@/components/ui/AppBadge";
@@ -32,11 +32,16 @@ import { AppButton } from "@/components/ui/AppButton";
 import { AppCard } from "@/components/ui/AppCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { ErrorBlock } from "@/components/feedback";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
 import { Field, Row, Section } from "@/modules/profile";
 import { MenuGroup, MenuRow, INK, MUTED } from "@/modules/profile/components/MenuList";
 import { useMyAdvisor, useMyProfile, useUpdateMyProfile } from "@/lib/queries/profile";
+import {
+  TranscriptImportFab,
+  TranscriptImportHistory,
+} from "@/modules/transcript/components/TranscriptImportSection";
 import { useAuthStore } from "@/stores/auth";
 
 const profileSchema = z.object({
@@ -55,7 +60,25 @@ const initialsOf = (name: string | null | undefined) =>
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
 
+type ProfileView = "profile" | "import";
+
+const viewOf = (param: string | undefined): ProfileView =>
+  param === "import" ? "import" : "profile";
+
+/**
+ * Profile tab — "Profile" (account, advisor, programme) and "Import"
+ * (transcript .xlsx import + history) in one place. `?view=import` opens
+ * the Import view directly.
+ */
 export default function ProfileScreen() {
+  const { view: viewParam } = useLocalSearchParams<{ view?: string }>();
+  const [view, setView] = useState<ProfileView>(() => viewOf(viewParam));
+  const [lastParam, setLastParam] = useState(viewParam);
+  if (viewParam !== lastParam) {
+    setLastParam(viewParam);
+    setView(viewOf(viewParam));
+  }
+
   const signOut = useAuthStore((s) => s.signOut);
 
   const { data, isLoading, isError, refetch } = useMyProfile();
@@ -72,9 +95,49 @@ export default function ProfileScreen() {
 
   const [fullName, phone] = useWatch({ control: form.control, name: ["fullName", "phone"] });
 
+  const chrome = (
+    <>
+      <ScreenHeader
+        title={view === "import" ? "Import" : "My profile"}
+        subtitle={
+          view === "import"
+            ? "Import your transcript from an .xlsx file"
+            : "Manage your personal information"
+        }
+      />
+      <View className="bg-surface px-5 pb-3 dark:bg-surface-dark">
+        <SegmentedTabs
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "profile", label: "Profile" },
+            { value: "import", label: "Import" },
+          ]}
+        />
+      </View>
+    </>
+  );
+
+  if (view === "import") {
+    return (
+      <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+        {chrome}
+        <TranscriptImportFab variant="card" />
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingBottom: 48 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <TranscriptImportHistory />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+        {chrome}
         <View className="px-5 pt-6">
           <SkeletonBlock height={140} radius={16} />
           <SkeletonBlock height={56} radius={16} className="mt-4" />
@@ -90,6 +153,7 @@ export default function ProfileScreen() {
   if (isError || !data) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+        {chrome}
         <View className="flex-1 px-5 pt-6">
           <ErrorBlock
             title="Could not load your profile"
@@ -108,7 +172,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-      <ScreenHeader title="My profile" subtitle="Manage your personal information" />
+      {chrome}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
         <ScrollView
           className="flex-1"
@@ -159,7 +223,7 @@ export default function ProfileScreen() {
               icon={Users}
               title="Cố vấn"
               subtitle={advisor ? (advisor.fullName ?? "Chưa được phân công") : "Chưa được phân công"}
-              onPress={() => router.push("/(app)/advising")}
+              onPress={() => router.push("/(app)/(tabs)/appointments?view=tickets")}
             />
             <MenuRow
               icon={BookOpen}
@@ -274,7 +338,7 @@ export default function ProfileScreen() {
                   </View>
                 ) : advisor ? (
                   <Pressable
-                    onPress={() => router.push("/(app)/advising")}
+                    onPress={() => router.push("/(app)/(tabs)/appointments?view=tickets")}
                     accessibilityRole="button"
                     accessibilityLabel={`Nhắn tin cho ${advisor.fullName ?? "cố vấn"}`}
                     className="flex-row items-center gap-3 active:opacity-70"

@@ -1,7 +1,9 @@
 /**
- * Transcript import — FAB + preview sheet + import history.
+ * Transcript import — pick button + preview sheet + import history.
  *
- * Split into two mount points because the transcript screen scrolls:
+ * Used by the "Import" view of the Profile tab. The pick button comes in two
+ * shapes: `variant="card"` (inline card, the Profile tab) and
+ * `variant="fab"` (floating button). Split into two mount points:
  *   · `TranscriptImportHistory` — renders INSIDE the ScrollView
  *     (history list + past-import detail sheet + error-file download).
  *   · `TranscriptImportFab` — renders OUTSIDE the ScrollView as an overlay
@@ -250,7 +252,7 @@ export function TranscriptImportHistory() {
           <EmptyBlock
             icon="file-upload-outline"
             title="Chưa có lần import nào"
-            message="Bấm nút cam góc dưới để chọn file .xlsx bảng điểm và xem trước."
+            message="Choose an .xlsx transcript file above to preview it before importing."
           />
         ) : (
           <View
@@ -396,9 +398,19 @@ export function TranscriptImportHistory() {
   );
 }
 
-/* ── FAB + preview (mount OUTSIDE the ScrollView, as an overlay) ─────────── */
+/* ── Pick button + preview ───────────────────────────────────────────────── */
 
-export function TranscriptImportFab() {
+interface TranscriptImportFabProps {
+  /**
+   * "fab" (default) — floating orange button; mount OUTSIDE the ScrollView.
+   * "card" — card with a full-width button; mount as a direct child of the
+   *   screen container (it carries its own margins), so its toast anchors to
+   *   the screen bottom.
+   */
+  variant?: "fab" | "card";
+}
+
+export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProps = {}) {
   const isDark = useColorScheme() === "dark";
   const [preview, setPreview] = useState<TranscriptImportPreview | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -461,20 +473,62 @@ export function TranscriptImportFab() {
 
   return (
     <>
-      <Pressable
-        onPress={() => void pickFile()}
-        disabled={previewMut.isPending}
-        accessibilityRole="button"
-        accessibilityLabel="Import bảng điểm từ file xlsx"
-        style={[{ backgroundColor: ORANGE }, floatShadow()]}
-        className="absolute bottom-6 right-5 h-14 w-14 items-center justify-center rounded-full active:opacity-85"
-      >
-        {previewMut.isPending ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <MaterialCommunityIcons name="upload" size={24} color="#fff" />
-        )}
-      </Pressable>
+      {variant === "card" ? (
+        <View
+          className="mx-5 mt-4 rounded-2xl border border-line bg-surface p-5 dark:border-line-dark dark:bg-surface-dark"
+          style={cardShadow(isDark)}
+        >
+          <View className="flex-row items-center gap-3">
+            <View
+              className="h-11 w-11 items-center justify-center rounded-2xl"
+              style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFF1E7" }}
+            >
+              <MaterialCommunityIcons name="file-excel-outline" size={22} color={ORANGE} />
+            </View>
+            <View className="flex-1">
+              <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">
+                Import transcript
+              </Text>
+              <Text className="mt-0.5 text-xs leading-4 text-ink-muted dark:text-ink-muted-dark">
+                Upload your results from an .xlsx file. You will see a preview before anything is
+                saved.
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            onPress={() => void pickFile()}
+            disabled={previewMut.isPending}
+            accessibilityRole="button"
+            accessibilityLabel="Choose an xlsx transcript file"
+            style={{ backgroundColor: ORANGE, opacity: previewMut.isPending ? 0.7 : 1 }}
+            className="mt-4 flex-row items-center justify-center gap-2 rounded-xl py-3.5 active:opacity-85"
+          >
+            {previewMut.isPending ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <MaterialCommunityIcons name="upload" size={18} color="#fff" />
+                <Text className="text-[15px] font-bold text-white">Choose .xlsx file</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          onPress={() => void pickFile()}
+          disabled={previewMut.isPending}
+          accessibilityRole="button"
+          accessibilityLabel="Import bảng điểm từ file xlsx"
+          style={[{ backgroundColor: ORANGE }, floatShadow()]}
+          className="absolute bottom-6 right-5 h-14 w-14 items-center justify-center rounded-full active:opacity-85"
+        >
+          {previewMut.isPending ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <MaterialCommunityIcons name="upload" size={24} color="#fff" />
+          )}
+        </Pressable>
+      )}
 
       <Sheet open={!!preview} onClose={() => setPreview(null)} maxHeightRatio={0.88}>
         {preview ? (

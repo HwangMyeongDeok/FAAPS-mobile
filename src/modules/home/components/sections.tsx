@@ -28,7 +28,7 @@ export function AiEntryCard() {
         </View>
         <View className="flex-row border-t border-rule">
           <Pressable
-            onPress={() => router.push("/(app)/ai-chat")}
+            onPress={() => router.push("/(app)/(tabs)/ai")}
             accessibilityRole="button"
             accessibilityLabel="Hỏi trợ lý AI"
             className="flex-1 flex-row items-center justify-center gap-2 py-3.5 active:opacity-70"
@@ -100,7 +100,7 @@ export function AdvisorSection({ advisor, advisorError, isDark, onRetry }: { adv
               </View>
             </View>
             <Pressable
-              onPress={() => router.push("/(app)/advising")}
+              onPress={() => router.push("/(app)/(tabs)/appointments?view=tickets")}
               accessibilityRole="button"
               accessibilityLabel={`Nhắn tin cho ${advisor.fullName ?? "cố vấn"}`}
               className="h-11 w-11 items-center justify-center rounded-full active:opacity-70"

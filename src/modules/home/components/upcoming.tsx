@@ -25,7 +25,7 @@ function SectionHeading({ title, action }: { title: string; action?: string }) {
         <Text
           className="text-[12px]"
           style={{ color: "#F37021", fontWeight: "700" }}
-          onPress={() => router.push("/(app)/appointments")}
+          onPress={() => router.push("/(app)/(tabs)/appointments")}
         >
           {action}
         </Text>
@@ -67,7 +67,7 @@ export function UpcomingSection({
               title={`${shortDate(dateOf(next.startTime)).dow} · ${timeOf(next.startTime)}`}
               meta={next.reason || "Session with your advisor"}
               badge={<StatusBadge status={next.status} />}
-              onPress={() => router.push("/(app)/appointments")}
+              onPress={() => router.push("/(app)/(tabs)/appointments")}
             />
             <View className="mx-4 h-px bg-[#E5E7EB]" />
           </>
@@ -78,7 +78,7 @@ export function UpcomingSection({
             icon="account-tie-outline"
             title={advisor.fullName}
             meta={advisor.email ?? advisor.specialization ?? "Your advisor"}
-            onPress={() => router.push("/(app)/advising")}
+            onPress={() => router.push("/(app)/(tabs)/appointments?view=tickets")}
           />
         ) : (
           <View className="flex-row items-center gap-3 px-4 py-4">

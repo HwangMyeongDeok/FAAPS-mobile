@@ -46,7 +46,6 @@ export default function AppLayout() {
       <Stack.Screen name="learning-plans" />
       <Stack.Screen name="transcript" />
       <Stack.Screen name="advising" />
-      <Stack.Screen name="appointments" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="ai-chat" />
       <Stack.Screen name="ai-roadmap" />

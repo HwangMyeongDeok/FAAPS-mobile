@@ -1,8 +1,9 @@
 /**
  * FE-S — Appointment booking: schedule a 1-on-1 session with your advisor.
  *
- * Container keeps all data logic (React Query + selection state).
- * Every visual block lives in `src/modules/appointments/components/`.
+ * Rendered as the "Appointments" view of the Advising tab
+ * (`app/(app)/(tabs)/appointments.tsx`). Keeps all data logic (React Query +
+ * selection state); the visual blocks live next to it in this folder.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -10,13 +11,10 @@ import {
   Alert,
   RefreshControl,
   ScrollView,
-  Text,
   useColorScheme,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { Sheet } from "@/components/ui/sheet";
 import { useMyAdvisor } from "@/lib/queries/profile";
 import {
@@ -28,23 +26,23 @@ import {
 import type { AvailableSlot, BookedAppointment } from "@/types";
 import {
   ORANGE,
-  ORANGE_DEEP,
   dateOf,
   timeOf,
   toISODate,
 } from "@/modules/appointments/format";
-import { AdvisorStrip } from "@/modules/appointments/components/AdvisorStrip";
-import { MonthCalendar } from "@/modules/appointments/components/MonthCalendar";
-import { SlotsSection } from "@/modules/appointments/components/SlotsSection";
-import {
-  AppointmentToast,
-  BookingSuccessBanner,
-  SessionsSection,
-} from "@/modules/appointments/components/SessionsSection";
-import { BookingSheetContent } from "@/modules/appointments/components/BookingSheet";
-import { CancelSheetContent } from "@/modules/appointments/components/CancelSheet";
+import { AdvisorStrip } from "./AdvisorStrip";
+import { MonthCalendar } from "./MonthCalendar";
+import { SlotsSection } from "./SlotsSection";
+import { AppointmentToast, BookingSuccessBanner, SessionsSection } from "./SessionsSection";
+import { BookingSheetContent } from "./BookingSheet";
+import { CancelSheetContent } from "./CancelSheet";
 
-export default function AppointmentsScreen() {
+interface AppointmentsPanelProps {
+  /** Reports how many sessions are still upcoming (shown on the tab switch). */
+  onUpcomingCount?: (count: number) => void;
+}
+
+export function AppointmentsPanel({ onUpcomingCount }: AppointmentsPanelProps) {
   const isDark = useColorScheme() === "dark";
   const {
     data: advisor,
@@ -109,6 +107,10 @@ export default function AppointmentsScreen() {
       ),
     [appointments],
   );
+  useEffect(() => {
+    onUpcomingCount?.(upcoming.length);
+  }, [onUpcomingCount, upcoming.length]);
+
   const upcomingDates = useMemo(() => new Set(upcoming.map((a) => dateOf(a.startTime))), [upcoming]);
   const morning = useMemo(() => slots.filter((s) => timeOf(s.startTime) < "12:00"), [slots]);
   const afternoon = useMemo(() => slots.filter((s) => timeOf(s.startTime) >= "12:00"), [slots]);
@@ -183,32 +185,7 @@ export default function AppointmentsScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-      <ScreenHeader
-        title="Đặt buổi gặp"
-        subtitle={
-          advisor
-            ? `Với ${advisor.fullName ?? "cố vấn"}${advisor.groupName ? ` · ${advisor.groupName}` : ""}`
-            : "Gặp cố vấn học tập trực tiếp"
-        }
-        onBack={goBack}
-        right={
-          upcoming.length > 0 ? (
-            <View
-              className="rounded-full px-3 py-1.5"
-              style={{ backgroundColor: "#FFF1E7" }}
-            >
-              <Text
-                className="text-xs"
-                style={{ color: ORANGE_DEEP, fontWeight: "700" }}
-              >
-                {upcoming.length} sắp tới
-              </Text>
-            </View>
-          ) : undefined
-        }
-      />
-
+    <View className="flex-1">
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 48 }}
@@ -309,6 +286,6 @@ export default function AppointmentsScreen() {
       </Sheet>
 
       {toast ? <AppointmentToast message={toast} /> : null}
-    </SafeAreaView>
+    </View>
   );
 }
