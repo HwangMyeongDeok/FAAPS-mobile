@@ -26,13 +26,18 @@ export default function SignIn() {
   const signIn = useAuthStore((s) => s.signIn);
   const signOut = useAuthStore((s) => s.signOut);
   const status = useAuthStore((s) => s.status);
+  const role = useAuthStore((s) => s.session?.role);
   const loading = status === "authenticating";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  if (status === "authenticated") {
+  // Only a student session may leave this screen. The `(app)` guard sends
+  // advisor/admin sessions back here (e.g. a web admin login shares the
+  // backend cookie in the same browser), so redirecting them again would
+  // bounce between the two screens forever ("Maximum update depth exceeded").
+  if (status === "authenticated" && isRoleSupportedByMobile(role)) {
     return <Redirect href="/(app)" />;
   }
 
