@@ -28,7 +28,6 @@ export function TermNode({
   // planned yet — never assume the array exists.
   const c = useThemeColors();
   const ORANGE = c.brand;
-  const INK = c.ink;
   const MUTED = c.inkMuted;
   const courses = semester.courses ?? [];
   const credits = courses.reduce((s, c) => s + (c.credits ?? 0), 0);

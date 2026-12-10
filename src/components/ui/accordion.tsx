@@ -24,9 +24,9 @@ export function AccordionItem({ title, defaultOpen = false, children, className 
   };
 
   return (
-    <View className={cn("border-b border-border", className)}>
+    <View className={cn("border-b border-line dark:border-line-dark", className)}>
       <Pressable onPress={toggle} className="flex-row items-center justify-between py-4 px-1">
-        <Text className="flex-1 text-base font-medium text-foreground pr-4">{title}</Text>
+        <Text className="flex-1 text-base font-medium text-ink dark:text-ink-dark pr-4">{title}</Text>
         <Animated.View style={{ transform: [{ rotate: rotateAnim.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-180deg"] }) }] }}>
           <ChevronDown size={20} color="hsl(215.4 16.3% 46.9%)" />
         </Animated.View>

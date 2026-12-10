@@ -43,6 +43,10 @@ import {
   TranscriptImportHistory,
 } from "@/modules/transcript/components/TranscriptImportSection";
 import { useAuthStore } from "@/stores/auth";
+import { useThemeStore } from "@/stores/theme";
+import { useThemeColors } from "@/theme/colors";
+import { toast } from "@/lib/toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const profileSchema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters"),
@@ -80,6 +84,22 @@ export default function ProfileScreen() {
   }
 
   const signOut = useAuthStore((s) => s.signOut);
+  const c = useThemeColors();
+  const themeMode = useThemeStore((s) => s.mode);
+  const setThemeMode = useThemeStore((s) => s.setMode);
+
+  // Sign-out now surfaces server failures instead of swallowing them: the
+  // local session is dropped either way, but the user must know when the
+  // server session could not be invalidated.
+  const onSignOut = async () => {
+    try {
+      await signOut();
+    } catch (error) {
+      toast.error(
+        `Signed out on this device, but the server session could not be closed. ${apiErrorMessage(error)}`,
+      );
+    }
+  };
 
   const { data, isLoading, isError, refetch } = useMyProfile();
   const { data: advisor, isError: advisorError, refetch: refetchAdvisor } = useMyAdvisor();
@@ -182,10 +202,9 @@ export default function ProfileScreen() {
           {/* Identity */}
           <AppCard className="items-center px-5 py-6">
             <View
-              className="h-24 w-24 items-center justify-center rounded-full"
-              style={{ backgroundColor: "#F37021" }}
+              className="h-24 w-24 items-center justify-center rounded-full bg-primary"
             >
-              <Text className="text-[30px]" style={{ color: "#FFFFFF", fontWeight: "700" }}>
+              <Text className="text-[30px] text-white" style={{ fontWeight: "700" }}>
                 {initialsOf(data.fullName)}
               </Text>
             </View>
@@ -237,8 +256,27 @@ export default function ProfileScreen() {
               subtitle="Per-course study plans and tasks"
               onPress={() => router.push("/(app)/learning-plans")}
             />
-            <MenuRow icon={LogOut} title="Sign out" onPress={signOut} destructive isLast />
+            <MenuRow icon={LogOut} title="Sign out" onPress={onSignOut} destructive isLast />
           </MenuGroup>
+
+          {/* Appearance: light / dark / system, persisted across launches */}
+          <Text className="mb-2 mt-5 text-[12px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
+            APPEARANCE
+          </Text>
+          <AppCard className="px-4 py-4">
+            <SegmentedTabs
+              value={themeMode}
+              onChange={(mode) => setThemeMode(mode)}
+              options={[
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+                { value: "system", label: "System" },
+              ]}
+            />
+            <Text className="mt-2.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">
+              System follows your phone{"\u2019"}s display setting.
+            </Text>
+          </AppCard>
 
           {/* Inline detail for "Hồ sơ" — keeps the list short */}
           {openInfo ? (
@@ -357,7 +395,7 @@ export default function ProfileScreen() {
                         {advisor.email ?? advisor.specialization ?? advisor.groupName ?? "—"}
                       </Text>
                     </View>
-                    <ChevronRight size={18} color="#9CA3AF" />
+                    <ChevronRight size={18} color={c.inkFaint} />
                   </Pressable>
                 ) : (
                   <EmptyState
@@ -392,13 +430,14 @@ function ContactRow({
   note: string;
   last?: boolean;
 }) {
+  const c = useThemeColors();
   return (
     <View
-      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: "#E5E7EB" }}
+      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: c.line }}
       className="flex-row items-center gap-3 py-3"
     >
       <View className="h-8 w-8 items-center justify-center rounded-lg bg-raised dark:bg-raised-dark">
-        <Icon size={15} color={MUTED} />
+        <Icon size={15} color={c.inkMuted} />
       </View>
       <View className="flex-1">
         <Text className="text-[14px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }} numberOfLines={1}>

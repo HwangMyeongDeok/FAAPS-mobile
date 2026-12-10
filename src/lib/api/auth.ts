@@ -5,8 +5,7 @@
  * refresh cookie. Everything here therefore relies on the platform cookie
  * jar; there is no token to attach to requests.
  */
-import { clearCsrfToken, http } from "@/lib/http";
-import { clearSession } from "@/lib/api/token";
+import { ApiError, clearCsrfToken, http, isOfflineError, refreshSession } from "@/lib/http";
 import type {
   AuthCredentials,
   AuthSession,
@@ -28,30 +27,35 @@ export async function signIn(credentials: AuthCredentials): Promise<AuthSession>
 }
 
 /**
- * Sign out — invalidates the server session (best-effort) and clears local state.
+ * Sign out — invalidates the server session.
  *
- * NOTE (GAP-1): backend `AuthController` hiện KHÔNG expose `POST /api/auth/logout`
- * nên lời gọi dưới đây luôn trả 404. Lỗi được nuốt có chủ ý vì logout trên
- * mobile là thao tác local-first: dù server có chết hay endpoint chưa tồn tại,
- * app vẫn PHẢI clear CSRF token + persisted session + đưa store về
- * `unauthenticated` để user không bị kẹt ở màn hình protected.
- * Tuyệt đối KHÔNG `console.log/console.warn` ở đây để tránh rác log trên
- * production khi mọi lần sign-out đều đi qua nhánh catch này.
+ * The backend exposes `POST /api/auth/logout` (Spring Security `logoutUrl`),
+ * which invalidates the HTTP session, revokes the refresh token and clears
+ * its cookie. It is a state-changing call, so it needs the CSRF token like
+ * any other write request.
+ *
+ * Unlike the previous implementation this does NOT swallow the failure:
+ * the caller must know when the server session is still alive. Local state
+ * is cleared by the caller either way.
  */
 export async function signOut(): Promise<void> {
   try {
     await http.post<void>("/api/auth/logout");
-  } catch {
-    /* GAP-1: endpoint chưa tồn tại ở BE (404) — bỏ qua, vẫn clear session local bên dưới. */
+  } catch (error) {
+    // A 401 means the session was already gone: logout has succeeded in
+    // effect, so it is not an error worth surfacing. Anything else (a real
+    // 403 CSRF rejection, a network failure) propagates: the caller must
+    // not pretend the server session was closed.
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+  } finally {
+    clearCsrfToken();
   }
-  clearCsrfToken();
-  await clearSession();
 }
 
 /** The current session, or null when the cookie has expired. */
 export async function getCurrentSession(): Promise<AuthSession | null> {
   try {
-    return await http.get<AuthSession>("/api/auth/me");
+    return await http.get<AuthSession>("/api/auth/me", { skipRefresh: true });
   } catch {
     return null;
   }
@@ -70,6 +74,24 @@ export async function restoreSession(): Promise<AuthSession | null> {
     return null;
   }
 }
+
+/**
+ * Bootstrap the session in the order the web client uses:
+ *
+ *   1. `GET /auth/me`   → the session cookie may still be alive
+ *   2. on 401 only     → `POST /auth/refresh` (the refresh cookie survives
+ *                        app restarts, the session cookie does not)
+ *
+ * Doing the refresh first would rotate the refresh token on every launch
+ * for nothing, and two launches racing would invalidate each other.
+ */
+export async function bootstrapSession(): Promise<AuthSession | null> {
+  const current = await getCurrentSession();
+  if (current) return current;
+  return restoreSession();
+}
+
+export { refreshSession, isOfflineError };
 
 /**
  * `POST /api/auth/forgot-password` — ask the backend to email a reset link.
@@ -98,4 +120,11 @@ export async function resetPassword(
     token: token.trim(),
     newPassword,
   });
+}
+
+/** `GET /api/auth/reset-password/validate` → whether the emailed token is still usable. */
+export async function validateResetToken(token: string): Promise<{ valid: boolean }> {
+  return http.get<{ valid: boolean }>(
+    `/api/auth/reset-password/validate?token=${encodeURIComponent(token.trim())}`,
+  );
 }

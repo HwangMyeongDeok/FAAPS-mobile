@@ -1,12 +1,14 @@
 /**
  * Home module — pure helpers shared by the dashboard sections.
  */
+import { formatFullDay, formatRelative } from "@/lib/date";
 
 export const ORANGE = "#F37021";
 export const ORANGE_DEEP = "#B45309";
 
 export function getGreeting(): string {
-  const h = new Date().getHours();
+  // Vietnam wall-clock hour, not the device's.
+  const h = new Date(Date.now() + 7 * 3600_000).getUTCHours();
   if (h < 11) return "Good morning";
   if (h < 14) return "Good afternoon";
   if (h < 18) return "Good evening";
@@ -28,13 +30,7 @@ export function initials(name: string | null | undefined): string {
 }
 
 export function today(): string {
-  const d = new Date();
-  return d.toLocaleDateString("en-US", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return formatFullDay(new Date());
 }
 
 export function gpaRank(gpa: number | null): { label: string; color: string; bg: string } {
@@ -64,15 +60,5 @@ export const NOTIFICATION_LABEL: Record<string, string> = {
 };
 
 export function timeAgo(iso: string | null | undefined): string {
-  const ts = iso ? new Date(iso).getTime() : NaN;
-  if (!Number.isFinite(ts)) return "";
-  const diff = Date.now() - ts;
-  const m = Math.floor(diff / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} h ago`;
-  const d = Math.floor(h / 24);
-  if (d < 7) return `${d} d ago`;
-  return new Date(ts).toLocaleDateString("en-US");
+  return iso ? formatRelative(iso) : "";
 }

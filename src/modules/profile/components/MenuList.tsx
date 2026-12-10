@@ -30,7 +30,7 @@ export function MenuRow({ icon: Icon, title, subtitle, onPress, destructive, isL
       accessibilityRole="button"
       accessibilityLabel={title}
       className="flex-row items-center gap-3 px-4 py-3.5 active:opacity-70"
-      style={isLast ? undefined : { borderBottomWidth: 1, borderBottomColor: "#E5E7EB" }}
+      style={isLast ? undefined : { borderBottomWidth: 1, borderBottomColor: c.line }}
     >
       <View
         className="h-9 w-9 items-center justify-center rounded-xl"

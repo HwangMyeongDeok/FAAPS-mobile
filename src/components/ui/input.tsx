@@ -30,11 +30,11 @@ export function Input({
 
   return (
     <View className="w-full">
-      {label && <Text className="text-sm font-medium text-foreground mb-1.5 block">{label}</Text>}
+      {label && <Text className="text-sm font-medium text-ink dark:text-ink-dark mb-1.5 block">{label}</Text>}
       <View
         className={cn(
-          "flex-row items-center border rounded-md bg-background px-3",
-          error ? "border-destructive" : focused ? "border-ring" : "border-input",
+          "flex-row items-center border rounded-md bg-ground dark:bg-ground-dark px-3",
+          error ? "border-red-500" : focused ? "border-ring" : "border-line dark:border-line-dark",
           multiline ? "h-auto py-2 items-start" : "h-11"
         )}
       >
@@ -51,12 +51,12 @@ export function Input({
           multiline={multiline}
           numberOfLines={numberOfLines}
           placeholderTextColor="hsl(215.4 16.3% 46.9%)"
-          className={cn("flex-1 text-base text-foreground", className)}
+          className={cn("flex-1 text-base text-ink dark:text-ink-dark", className)}
         />
         {rightElement && <View className="ml-2 shrink-0">{rightElement}</View>}
       </View>
-      {error && <Text className="text-xs text-destructive mt-1">{error}</Text>}
-      {hint  && !error && <Text className="text-xs text-muted-foreground mt-1">{hint}</Text>}
+      {error && <Text className="text-xs text-red-500 mt-1">{error}</Text>}
+      {hint  && !error && <Text className="text-xs text-ink-muted dark:text-ink-muted-dark mt-1">{hint}</Text>}
     </View>
   );
 }

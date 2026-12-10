@@ -10,7 +10,7 @@ export default function Index() {
 
   if (status === "unknown") {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
+      <View className="flex-1 items-center justify-center bg-ground dark:bg-ground-dark">
         <ActivityIndicator color="hsl(20 90% 53%)" />
       </View>
     );

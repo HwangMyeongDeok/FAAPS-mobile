@@ -1,11 +1,25 @@
 import axios, { type AxiosRequestConfig, type Method } from "axios";
+import * as Network from "expo-network";
+
 import { config } from "@/config/api";
+
+/**
+ * One error type for every failed request.
+ *
+ * `kind` lets the UI tell apart:
+ *   · "http"    → the server answered with a status code
+ *   · "offline" → the device has no connection (never shown as a server error)
+ *   · "timeout" → the request took too long
+ */
+export type ApiErrorKind = "http" | "offline" | "timeout";
 
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
     public readonly body?: unknown,
+    public readonly code?: string,
+    public readonly kind: ApiErrorKind = "http",
   ) {
     super(message);
     this.name = "ApiError";
@@ -14,6 +28,10 @@ export class ApiError extends Error {
 
 export function isNotFoundError(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
+}
+
+export function isOfflineError(error: unknown): boolean {
+  return error instanceof ApiError && error.kind === "offline";
 }
 
 export interface RequestOptions<TBody> {
@@ -35,9 +53,47 @@ export interface CsrfToken {
 const baseURL = config.apiBaseUrl.replace(/\/+$/, "");
 const client = axios.create({ baseURL, withCredentials: true, timeout: config.requestTimeoutMs });
 const safeMethods = new Set(["GET", "HEAD"]);
+
 let csrfToken: CsrfToken | null = null;
 let csrfPromise: Promise<CsrfToken> | null = null;
 let refreshPromise: Promise<boolean> | null = null;
+
+/**
+ * Global error observer, registered once by the root layout.
+ * It mirrors the web client's `handleApiError` interceptor: shared code
+ * reports failures without depending on the UI layer.
+ */
+type ApiErrorListener = (error: ApiError, path: string) => void;
+let apiErrorListener: ApiErrorListener | null = null;
+
+export function setApiErrorListener(listener: ApiErrorListener | null): void {
+  apiErrorListener = listener;
+}
+
+function reportApiError(error: ApiError, path: string): void {
+  try {
+    apiErrorListener?.(error, path);
+  } catch {
+    /* a failing listener must never mask the original error */
+  }
+}
+
+/**
+ * Called when the refresh attempt failed: the session is gone for good.
+ * The root layout subscribes to this to send the user back to sign-in with
+ * a "session expired" message (never in a loop).
+ */
+type SessionExpiredListener = () => void;
+const sessionExpiredListeners = new Set<SessionExpiredListener>();
+
+export function onSessionExpired(listener: SessionExpiredListener): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => sessionExpiredListeners.delete(listener);
+}
+
+function notifySessionExpired(): void {
+  for (const listener of sessionExpiredListeners) listener();
+}
 
 export async function getCsrfToken(force = false): Promise<CsrfToken> {
   if (csrfToken && !force) return csrfToken;
@@ -67,13 +123,61 @@ function errorMessage(status: number, body: unknown, fallback: string): string {
   return fallback;
 }
 
-function toApiError(error: unknown, method: string, path: string): ApiError {
+function errorCode(body: unknown): string | undefined {
+  if (body && typeof body === "object") {
+    const code = (body as Record<string, unknown>).code;
+    if (typeof code === "string" && code.trim()) return code;
+  }
+  return undefined;
+}
+
+/** Turns an axios failure into an ApiError, distinguishing offline from server errors. */
+async function toApiError(error: unknown, method: string, path: string): Promise<ApiError> {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status ?? 0;
     const body = error.response?.data;
-    return new ApiError(status, errorMessage(status, body, error.message || `${method} ${path} failed`), body);
+
+    if (status === 0) {
+      // No response at all: either the device is offline or the host is unreachable.
+      const timedOut = error.code === "ECONNABORTED" || /timeout/i.test(error.message ?? "");
+      if (timedOut) {
+        return new ApiError(0, "The server took too long to respond. Please try again.", undefined, "TIMEOUT", "timeout");
+      }
+      let connected = true;
+      try {
+        const state = await Network.getNetworkStateAsync();
+        connected = state.isConnected !== false && state.isInternetReachable !== false;
+      } catch {
+        /* network state is best-effort */
+      }
+      if (!connected) {
+        return new ApiError(0, "No connection. Check your network and try again.", undefined, "OFFLINE", "offline");
+      }
+      return new ApiError(0, "Cannot reach the server. Please check your connection.", undefined, "NETWORK", "offline");
+    }
+
+    return new ApiError(
+      status,
+      errorMessage(status, body, error.message || `${method} ${path} failed`),
+      body,
+      errorCode(body),
+    );
   }
   return new ApiError(0, error instanceof Error ? error.message : `${method} ${path} failed`);
+}
+
+/**
+ * Paths that must never trigger the refresh interceptor.
+ *
+ * `/auth/me` and `/auth/refresh` are the bootstrap calls themselves: a 401
+ * there means "not signed in", and refreshing in response would recurse
+ * (refresh → 401 → refresh …).
+ */
+const NO_REFRESH_PATHS = ["/api/auth/me", "/api/auth/refresh"];
+
+function isNoRefreshPath(path: string): boolean {
+  const clean = path.split("?")[0];
+  return NO_REFRESH_PATHS.some((p) => clean === p);
 }
 
 async function send<TResponse>(path: string, opts: RequestOptions<unknown>): Promise<TResponse> {
@@ -113,15 +217,25 @@ async function send<TResponse>(path: string, opts: RequestOptions<unknown>): Pro
     const result = await client.request<TResponse>(requestConfig);
     return result.status === 204 ? undefined as TResponse : result.data;
   } catch (error) {
-    throw toApiError(error, method, path);
+    throw await toApiError(error, method, path);
   }
 }
 
+/**
+ * Renews the session cookie from the refresh cookie.
+ *
+ * Single-flight: the refresh token rotates on every use, so two parallel
+ * calls would invalidate each other. Concurrent 401s therefore await the
+ * same promise.
+ */
 export function refreshSession(): Promise<boolean> {
   refreshPromise ??= (async () => {
     try {
       const csrf = await getCsrfToken(true);
-      await client.post("/api/auth/refresh", null, { headers: { [csrf.headerName]: csrf.token, Accept: "application/json" } });
+      await client.post("/api/auth/refresh", null, {
+        headers: { [csrf.headerName]: csrf.token, Accept: "application/json" },
+      });
+      // The CSRF token belongs to the old session; fetch the new one.
       await getCsrfToken(true).catch(() => undefined);
       return true;
     } catch {
@@ -141,11 +255,45 @@ export async function request<TResponse, TBody = unknown>(
   try {
     return await send<TResponse>(path, opts as RequestOptions<unknown>);
   } catch (error) {
-    const isAuthError = error instanceof ApiError && (error.status === 401 || error.status === 403) && !opts.skipRefresh;
-    if (!isAuthError) throw error;
-    if (!(await refreshSession())) throw error;
-    if (!safeMethods.has(opts.method ?? "GET")) await getCsrfToken(true).catch(() => undefined);
-    return send<TResponse>(path, { ...(opts as RequestOptions<unknown>), skipRefresh: true });
+    const fail = (err: unknown): never => {
+      if (err instanceof ApiError) reportApiError(err, path);
+      throw err;
+    };
+
+    if (!(error instanceof ApiError) || opts.skipRefresh || isNoRefreshPath(path)) return fail(error);
+
+    const isWrite = !safeMethods.has(opts.method ?? "GET");
+
+    // 401 → the session cookie expired: refresh once, then replay once.
+    if (error.status === 401) {
+      if (!(await refreshSession())) {
+        notifySessionExpired();
+        return fail(error);
+      }
+      try {
+        return await send<TResponse>(path, { ...(opts as RequestOptions<unknown>), skipRefresh: true });
+      } catch (retryError) {
+        return fail(retryError);
+      }
+    }
+
+    // 403 on a write → almost always a stale CSRF token (another request or
+    // session rotated it). Only retry when the body carries no business
+    // code: ACCESS_DENIED / ACCOUNT_INACTIVE would fail again identically.
+    if (error.status === 403 && isWrite && !error.code) {
+      try {
+        const csrf = await getCsrfToken(true);
+        return await send<TResponse>(path, {
+          ...(opts as RequestOptions<unknown>),
+          headers: { ...(opts.headers ?? {}), [csrf.headerName]: csrf.token },
+          skipRefresh: true,
+        });
+      } catch (retryError) {
+        return fail(retryError);
+      }
+    }
+
+    return fail(error);
   }
 }
 

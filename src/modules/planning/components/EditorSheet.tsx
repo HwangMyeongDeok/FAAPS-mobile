@@ -398,7 +398,7 @@ export function EditorSheet({
             borderRadius: 12,
             borderWidth: 1.5,
             borderColor: FPT_ORANGE,
-            backgroundColor: "#FFFFFF",
+            backgroundColor: c.surface,
             opacity: saving || selected.length === 0 ? 0.5 : 1,
           }}
         >

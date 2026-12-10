@@ -18,10 +18,10 @@ export function AiEntryCard() {
             <MaterialCommunityIcons name="creation" size={20} color="#fff" />
           </View>
           <View className="flex-1">
-            <Text className="text-[14px] text-ink" style={{ fontWeight: "700" }}>
+            <Text className="text-[14px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
               AI academic assistant
             </Text>
-            <Text className="mt-0.5 text-[11px] leading-4 text-ink-muted">
+            <Text className="mt-0.5 text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">
               Answers based on your curriculum · with citations
             </Text>
           </View>
@@ -66,15 +66,15 @@ export function AdvisorSection({ advisor, advisorError, isDark, onRetry }: { adv
           <View className="flex-row items-center gap-3">
             <MaterialCommunityIcons name="cloud-off-outline" size={24} color="#9CA3AF" />
             <View className="flex-1">
-              <Text className="text-[13px] text-ink" style={{ fontWeight: "600" }}>
-                Couldn't load advisor info
+              <Text className="text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }}>
+                Couldn{"\u2019"}t load advisor info
               </Text>
-              <Text className="mt-0.5 text-[11px] text-ink-muted">
+              <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">
                 Check your connection and try again.
               </Text>
             </View>
             <Pressable onPress={onRetry} hitSlop={8} className="rounded-full bg-raised dark:bg-raised-dark px-3 py-1.5 active:opacity-70">
-              <Text className="text-[11px] text-brand-ink" style={{ fontWeight: "700" }}>
+              <Text className="text-[11px] text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "700" }}>
                 Try again
               </Text>
             </Pressable>
@@ -87,14 +87,14 @@ export function AdvisorSection({ advisor, advisorError, isDark, onRetry }: { adv
               </Text>
             </View>
             <View className="flex-1">
-              <Text className="text-[15px] text-ink" style={{ fontWeight: "700" }}>
+              <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
                 {advisor.fullName ?? "Academic advisor"}
               </Text>
-              <Text className="mt-0.5 text-[11px] text-ink-muted" numberOfLines={1}>
+              <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
                 {advisor.email ?? advisor.specialization ?? advisor.groupName ?? "No email yet"}
               </Text>
               <View className="mt-1.5 self-start rounded-full bg-raised dark:bg-raised-dark px-2.5 py-1">
-                <Text className="text-[10px] text-ink-muted" style={{ fontWeight: "600" }}>
+                <Text className="text-[10px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
                   {advisor.specialization ?? advisor.groupName ?? "Advisor"}
                 </Text>
               </View>
@@ -110,8 +110,8 @@ export function AdvisorSection({ advisor, advisorError, isDark, onRetry }: { adv
             </Pressable>
           </View>
         ) : (
-          <Text className="text-[13px] text-ink-muted">
-            You haven't been assigned an academic advisor yet. Contact the academic office for help.
+          <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">
+            You haven{"\u2019"}t been assigned an academic advisor yet. Contact the academic office for help.
           </Text>
         )}
       </View>
@@ -135,21 +135,21 @@ export function RemindersSection({ notifications, unreadCount }: { notifications
               <View className="mt-1.5 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: NOTIFICATION_DOT[n.notificationType] ?? "#9CA3AF" }} />
               <View className="flex-1">
                 <View className="flex-row items-center justify-between gap-2">
-                  <Text className="flex-1 text-[13px] text-ink" style={{ fontWeight: "700" }}>
+                  <Text className="flex-1 text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
                     {n.title}
                   </Text>
                   {!n.isRead ? (
                     <View className="rounded-full bg-brand-tint px-2 py-0.5 dark:bg-brand-tint-dark">
-                      <Text className="text-[10px] text-brand-ink" style={{ fontWeight: "700" }}>
+                      <Text className="text-[10px] text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "700" }}>
                         NEW
                       </Text>
                     </View>
                   ) : null}
                 </View>
-                <Text className="mt-1 text-[12px] leading-5 text-ink-muted" numberOfLines={2}>
+                <Text className="mt-1 text-[12px] leading-5 text-ink-muted dark:text-ink-muted-dark" numberOfLines={2}>
                   {n.message}
                 </Text>
-                <Text className="mt-1.5 text-[11px] text-ink-faint">
+                <Text className="mt-1.5 text-[11px] text-ink-faint dark:text-ink-faint-dark">
                   {NOTIFICATION_LABEL[n.notificationType] ?? n.notificationType} · {timeAgo(n.createdAt)}
                 </Text>
               </View>
@@ -182,12 +182,12 @@ export function CatalogPreview({ courses }: { courses: Course[] }) {
                 {c.code}
               </Text>
               <View className="rounded-full bg-raised dark:bg-raised-dark px-2 py-0.5">
-                <Text className="text-[10px] text-ink-muted" style={{ fontWeight: "700" }}>
+                <Text className="text-[10px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "700" }}>
                   {c.credits} cr
                 </Text>
               </View>
             </View>
-            <Text className="mt-2 min-h-[40px] text-[13px] leading-5 text-ink" style={{ fontWeight: "700" }} numberOfLines={2}>
+            <Text className="mt-2 min-h-[40px] text-[13px] leading-5 text-ink dark:text-ink-dark" style={{ fontWeight: "700" }} numberOfLines={2}>
               {c.name}
             </Text>
             <View className="mt-3 flex-row items-center gap-1">
@@ -208,15 +208,15 @@ export function StudyMetaFooter({ profile, stats }: { profile: StudentProfile; p
   return (
     <View className="mx-5 mt-6 rounded-2xl bg-raised dark:bg-raised-dark p-4">
       <View className="flex-row items-center justify-between">
-        <Text className="text-[11px] text-ink-muted" style={{ fontWeight: "600" }}>
+        <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
           {profile.majorName ?? "FAAPS"}
         </Text>
-        <Text className="text-[11px] text-ink-faint">{profile.cohort ?? ""}</Text>
+        <Text className="text-[11px] text-ink-faint dark:text-ink-faint-dark">{profile.cohort ?? ""}</Text>
       </View>
       <View className="mt-3">
         <Progress value={stats.pct} color="primary" />
       </View>
-      <Text className="mt-2 text-center text-[10px] text-ink-faint">
+      <Text className="mt-2 text-center text-[10px] text-ink-faint dark:text-ink-faint-dark">
         FAAPS · FPT University HCMC — with you all the way to graduation
       </Text>
     </View>

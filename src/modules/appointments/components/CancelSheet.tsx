@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import type { BookedAppointment } from "@/types";
+import { useThemeColors } from "@/theme/colors";
 import { CANCEL_REASONS, dateOf, longDate, timeOf } from "../format";
 
 interface CancelSheetContentProps {
@@ -9,7 +10,6 @@ interface CancelSheetContentProps {
   cancelReason: string;
   cancelCustom: string;
   pending: boolean;
-  isDark: boolean;
   onPickReason: (r: string) => void;
   onCustomChange: (v: string) => void;
   onKeep: () => void;
@@ -22,21 +22,22 @@ export function CancelSheetContent({
   cancelReason,
   cancelCustom,
   pending,
-  isDark,
   onPickReason,
   onCustomChange,
   onKeep,
   onConfirm,
 }: CancelSheetContentProps) {
   const canConfirm = Boolean(cancelReason || cancelCustom.trim()) && !pending;
+  const c = useThemeColors();
+
   return (
     <View>
       <View className="flex-row items-center gap-3">
         <View
           className="h-12 w-12 items-center justify-center rounded-2xl"
-          style={{ backgroundColor: "#FEF2F2", borderWidth: 1, borderColor: "#FECACA" }}
+          style={{ backgroundColor: c.dangerTint, borderWidth: 1, borderColor: c.danger }}
         >
-          <MaterialCommunityIcons name="calendar-remove-outline" size={22} color="#EF4444" />
+          <MaterialCommunityIcons name="calendar-remove-outline" size={22} color={c.danger} />
         </View>
         <View className="flex-1">
           <Text className="text-lg font-bold text-ink dark:text-ink-dark">
@@ -50,7 +51,8 @@ export function CancelSheetContent({
       </View>
 
       <Text className="mb-2 mt-4 text-sm font-bold text-ink dark:text-ink-dark">
-        Tell your advisor why <Text style={{ color: "#EF4444" }}>*</Text>
+        Tell your advisor why{" "}
+        <Text style={{ color: c.danger }}>*</Text>
       </Text>
       <View className="gap-2">
         {CANCEL_REASONS.map((r) => {
@@ -61,34 +63,22 @@ export function CancelSheetContent({
               onPress={() => onPickReason(r)}
               className="flex-row items-center gap-3 rounded-2xl border px-4 py-3.5 active:opacity-70"
               style={{
-                borderColor: active ? "#EF4444" : isDark ? "#302A24" : "#E5E7EB",
-                backgroundColor: active
-                  ? isDark
-                    ? "#2A1512"
-                    : "#FEF2F2"
-                  : isDark
-                    ? "#1B1815"
-                    : "#fff",
+                borderColor: active ? c.danger : c.line,
+                backgroundColor: active ? c.dangerTint : c.surface,
               }}
             >
               <View
                 className="h-5 w-5 items-center justify-center rounded-full border-2"
-                style={{ borderColor: active ? "#EF4444" : isDark ? "#4A423B" : "#C3B8AD" }}
+                style={{ borderColor: active ? c.danger : c.inkFaint }}
               >
                 {active ? (
-                  <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: "#EF4444" }} />
+                  <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.danger }} />
                 ) : null}
               </View>
               <Text
                 className="flex-1 text-sm"
                 style={{
-                  color: active
-                    ? isDark
-                      ? "#FCA5A5"
-                      : "#991B1B"
-                    : isDark
-                      ? "#F7F2EC"
-                      : "#1A1A1A",
+                  color: active ? c.danger : c.ink,
                   fontWeight: active ? "700" : "500",
                 }}
               >
@@ -102,19 +92,16 @@ export function CancelSheetContent({
         value={cancelCustom}
         onChangeText={onCustomChange}
         placeholder="Or write another reason…"
-        placeholderTextColor={isDark ? "#7D746C" : "#6B7280"}
+        placeholderTextColor={c.inkMuted}
         className="mt-2 rounded-2xl border px-4 py-3 text-sm text-ink dark:text-ink-dark"
-        style={{
-          borderColor: isDark ? "#302A24" : "#E5E7EB",
-          backgroundColor: isDark ? "#121212" : "#FAFAFA",
-        }}
+        style={{ borderColor: c.line, backgroundColor: c.ground }}
       />
 
       <View className="mt-4 flex-row gap-2.5">
         <Pressable
           onPress={onKeep}
-          className="flex-1 items-center justify-center rounded-2xl border py-4 active:opacity-70 active:scale-[0.98]"
-          style={{ borderColor: isDark ? "#302A24" : "#E5E7EB" }}
+          className="flex-1 items-center justify-center rounded-2xl border py-4 active:opacity-70"
+          style={{ borderColor: c.line }}
         >
           <Text className="text-[15px] font-bold text-ink-muted dark:text-ink-muted-dark">
             Keep it
@@ -123,8 +110,8 @@ export function CancelSheetContent({
         <Pressable
           onPress={onConfirm}
           disabled={!canConfirm}
-          className="flex-[1.4] items-center justify-center rounded-2xl py-4 active:opacity-85 active:scale-[0.99]"
-          style={{ backgroundColor: "#EF4444", opacity: canConfirm ? 1 : 0.45 }}
+          className="flex-[1.4] items-center justify-center rounded-2xl py-4 active:opacity-85"
+          style={{ backgroundColor: "#DC2626", opacity: canConfirm ? 1 : 0.45 }}
         >
           {pending ? (
             <ActivityIndicator color="#fff" />

@@ -1,28 +1,45 @@
 /**
- * Register — create a student account.
+ * Register — create a student account, in three steps.
  *
- * Uses the Zod schema `registerSchema` (src/modules/auth/schemas) and the
- * public backend endpoints:
- *   GET  /api/auth/register/curriculums  → the dropdown options
- *   POST /api/auth/register               → creates the account + session
+ * WIZARD instead of one long form: the web page fits everything on one
+ * screen, but a phone does not, and the native keyboard covers half of it.
+ * Splitting into three short steps keeps every field visible while typing:
  *
- * On success the app returns to sign-in with a toast.
+ *   1. About you   → full name, date of birth, Student ID
+ *   2. Contact     → email, phone
+ *   3. Security    → password, confirm password
  *
- * DESIGN:
- * - Nền #FAFAFA, text #1A1A1A / #6B7280, accent cam FPT #F37021.
- * - Card trắng bo góc 16px, shadow 0 1px 3px rgba(0,0,0,0.05).
- * - Input bo góc 12px, button bo góc 12px cao 48px font 600 full-width.
- * - Icon lucide-react-native. Không gradient, không neon, nhiều whitespace.
+ * Each step validates only its own fields (`trigger`) before advancing, so
+ * the student is never asked to fix a field that is on another step.
+ *
+ * Fields and rules match the web client (`register.schema.ts`, ported from
+ * faaps-fe) and the backend `StudentRegistrationController.RegisterRequest`:
+ *   POST /api/auth/register → creates the account and the session
+ *
+ * The curriculum is NOT part of registration: the major is chosen later in
+ * Profile, exactly like on web.
  */
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { AlertCircle, ArrowLeft, Check, Mail, Phone, User } from "lucide-react-native";
-import { useState } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  IdCard,
+  Lock,
+  Mail,
+  Phone,
+  User,
+} from "lucide-react-native";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import {
   ActivityIndicator,
-  Alert,
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -33,31 +50,53 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { getRegisterCurriculums, registerStudent } from "@/lib/api/registration";
+import { registerStudent } from "@/lib/api/registration";
+import { apiErrorMessage } from "@/lib/apiError";
 import { registerSchema, type RegisterInput } from "@/modules/auth/schemas";
-import { CurriculumSelect } from "@/modules/auth/components/CurriculumSelect";
-
 import { useThemeColors } from "@/theme/colors";
+
 const FPT_ORANGE = "#F37021";
-const MUTED = "#6B7280";
-const DANGER = "#EF4444";
-const SUCCESS = "#10B981";
 
-type RegisterForm = RegisterInput;
+/** The three steps, each with the fields it owns. */
+const STEPS = [
+  {
+    key: "about",
+    title: "About you",
+    subtitle: "Tell us who you are. Use the details on your FPT record.",
+    fields: ["fullName", "dateOfBirth", "studentCode"] as const,
+  },
+  {
+    key: "contact",
+    title: "Contact",
+    subtitle: "We use these to reach you about your studies.",
+    fields: ["email", "phone"] as const,
+  },
+  {
+    key: "security",
+    title: "Security",
+    subtitle: "Choose a password you do not use anywhere else.",
+    fields: ["password", "confirmPassword"] as const,
+  },
+] as const;
 
-/** One text field with a leading icon and an inline error message. */
+/** One labelled input with a leading icon and an inline error. */
 function Field({
   label,
   icon,
   error,
+  hint,
+  rightElement,
   ...inputProps
 }: {
   label: string;
   icon: React.ReactNode;
   error?: string;
+  hint?: string;
+  rightElement?: React.ReactNode;
 } & React.ComponentProps<typeof TextInput>) {
   const c = useThemeColors();
   const [focused, setFocused] = useState(false);
+
   return (
     <View>
       <Text className="mb-1.5 text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }}>
@@ -69,7 +108,7 @@ function Field({
           minHeight: 48,
           borderRadius: 12,
           borderWidth: 1,
-          borderColor: error ? DANGER : focused ? FPT_ORANGE : c.line,
+          borderColor: error ? c.danger : focused ? FPT_ORANGE : c.line,
           backgroundColor: c.surface,
         }}
       >
@@ -78,60 +117,99 @@ function Field({
           {...inputProps}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholderTextColor={MUTED}
-          className="flex-1 text-[14px] text-ink dark:text-ink-dark"
+          placeholderTextColor={c.inkFaint}
+          className="flex-1 py-3 text-[14px] text-ink dark:text-ink-dark"
         />
+        {rightElement}
       </View>
       {error ? (
         <View className="mt-1 flex-row items-center gap-1.5">
-          <AlertCircle size={13} color={DANGER} />
-          <Text className="text-[12px]" style={{ color: DANGER }}>
+          <AlertCircle size={13} color={c.danger} />
+          <Text className="flex-1 text-[12px] leading-4" style={{ color: c.danger }}>
             {error}
           </Text>
         </View>
+      ) : hint ? (
+        <Text className="mt-1 text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">{hint}</Text>
       ) : null}
     </View>
   );
+}
+
+/** Keeps a free-typed date readable: digits only, dashed as YYYY-MM-DD. */
+function maskDate(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
 }
 
 export default function RegisterScreen() {
   const c = useThemeColors();
   const router = useRouter();
 
-  const { data: curriculums = [], isLoading: loadingCurriculums } = useQuery({
-    queryKey: ["register", "curriculums"],
-    queryFn: getRegisterCurriculums,
-    staleTime: 5 * 60_000,
-    retry: 1,
-  });
-
+  const [step, setStep] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const {
     control,
     handleSubmit,
+    trigger,
     formState: { errors, isSubmitting },
-  } = useForm<RegisterForm>({
+  } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
+    mode: "onTouched",
     defaultValues: {
       fullName: "",
+      studentCode: "",
+      dateOfBirth: "",
       email: "",
+      phone: "",
       password: "",
       confirmPassword: "",
-      studentCode: "",
-      phone: "",
-      dateOfBirth: "",
-      curriculumVersionId: undefined,
     },
   });
 
-  // `useWatch` thay cho `watch()`: `watch()` trả về hàm không memoizable nên
-  // React Compiler bỏ qua memoization của component này.
-  const curriculumVersionId = useWatch({
-    control,
-    name: "curriculumVersionId",
-  });
+  const isLastStep = step === STEPS.length - 1;
+
+  /** Back: previous step inside the wizard, otherwise leave the screen. */
+  const goBack = () => {
+    if (done) {
+      router.replace("/(auth)/sign-in");
+      return;
+    }
+    if (step > 0) {
+      setStep((s) => s - 1);
+      return;
+    }
+    // `router.back()` is a no-op when this screen was opened directly (deep
+    // link, `replace` from sign-in, app restart) because there is no entry
+    // to pop. Fall back to sign-in so the button always does something.
+    if (router.canGoBack()) router.back();
+    else router.replace("/(auth)/sign-in");
+  };
+
+  // Android hardware back follows the same rule as the header button.
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (step > 0 || done) {
+        goBack();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, done]);
+
+  const next = async () => {
+    const valid = await trigger(STEPS[step].fields as unknown as (keyof RegisterInput)[]);
+    if (valid) setStep((s) => Math.min(s + 1, STEPS.length - 1));
+  };
 
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError(null);
@@ -143,32 +221,17 @@ export default function RegisterScreen() {
         studentCode: values.studentCode.trim(),
         phone: values.phone.trim(),
         dateOfBirth: values.dateOfBirth,
-        curriculumVersionId: values.curriculumVersionId,
       });
-
       setDone(true);
-      Alert.alert(
-        "Account created",
-        "Your account has been created. Sign in to get started.",
-        [{ text: "Sign in", onPress: () => router.replace("/(auth)/sign-in") }],
-      );
     } catch (error) {
-      setSubmitError(
-        error instanceof Error
-          ? error.message
-          : "Couldn't create your account. Please try again.",
-      );
+      setSubmitError(apiErrorMessage(error, "Couldn't create your account. Please try again."));
     }
   });
 
-  // `handleSubmit` trả về hàm nhận event của form; `Pressable.onPress` nhận
-  // event của touch — bọc lại để hai kiểu event không lẫn vào nhau.
-  const onPressSubmit = () => {
-    void onSubmit();
-  };
+  const current = STEPS[step];
 
   return (
-    <SafeAreaView className="flex-1" style={{ backgroundColor: c.ground }}>
+    <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark">
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
@@ -179,292 +242,338 @@ export default function RegisterScreen() {
           contentContainerStyle={{ paddingBottom: 40 }}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Header */}
+          {/* Header + progress */}
           <View className="px-5 pb-2 pt-4">
-            <Pressable
-              onPress={() => router.back()}
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              hitSlop={10}
-              className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-              style={{ backgroundColor: c.raised }}
-            >
-              <ArrowLeft size={20} color={c.ink} />
-            </Pressable>
+            <View className="flex-row items-center justify-between">
+              <Pressable
+                onPress={goBack}
+                accessibilityRole="button"
+                accessibilityLabel={step > 0 ? "Previous step" : "Back to sign in"}
+                hitSlop={10}
+                className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+                style={{ backgroundColor: c.raised }}
+              >
+                <ArrowLeft size={20} color={c.ink} />
+              </Pressable>
+
+              {!done ? (
+                <Text className="text-[12px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
+                  Step {step + 1} of {STEPS.length}
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Progress: one bar per step, filled up to the current one. */}
+            {!done ? (
+              <View className="mt-4 flex-row gap-1.5" accessibilityRole="progressbar">
+                {STEPS.map((s, i) => (
+                  <View
+                    key={s.key}
+                    className="h-1.5 flex-1 rounded-full"
+                    style={{ backgroundColor: i <= step ? FPT_ORANGE : c.line }}
+                  />
+                ))}
+              </View>
+            ) : null}
 
             <Text
               accessibilityRole="header"
               className="mt-4 text-[26px] text-ink dark:text-ink-dark"
               style={{ fontWeight: "700" }}
             >
-              Create account
+              {done ? "You're all set" : current.title}
             </Text>
             <Text className="mt-1.5 text-[14px] leading-5 text-ink-muted dark:text-ink-muted-dark">
-              Use your FPT-issued account to register for courses and track
-              your academic progress.
+              {done
+                ? "Your account has been created. Sign in to start planning your studies."
+                : current.subtitle}
             </Text>
-          </View>
-
-          {/* Card */}
-          <View
-            className="mx-5 mt-5 px-5 py-5"
-            style={{
-              borderRadius: 16,
-              backgroundColor: c.surface,
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.05,
-              shadowRadius: 3,
-              elevation: 1,
-            }}
-          >
-            <View className="gap-4">
-              <Controller
-                control={control}
-                name="fullName"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Field
-                    label="Full name"
-                    icon={<User size={17} color={MUTED} />}
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    placeholder="Jane Doe"
-                    autoCapitalize="words"
-                    error={errors.fullName?.message}
-                  />
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="email"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Field
-                    label="FPT email"
-                    icon={<Mail size={17} color={MUTED} />}
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    placeholder="student@fpt.edu.vn"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="email-address"
-                    error={errors.email?.message}
-                  />
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="studentCode"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Field
-                    label="Student ID"
-                    icon={<Check size={17} color={MUTED} />}
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    placeholder="SE123456"
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    error={errors.studentCode?.message}
-                  />
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="phone"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Field
-                    label="Phone number"
-                    icon={<Phone size={17} color={MUTED} />}
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    placeholder="09xxxxxxxx"
-                    keyboardType="phone-pad"
-                    error={errors.phone?.message}
-                  />
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="dateOfBirth"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Field
-                    label="Date of birth"
-                    icon={<Check size={17} color={MUTED} />}
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    placeholder="YYYY-MM-DD"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    error={errors.dateOfBirth?.message}
-                  />
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="password"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Field
-                    label="Password"
-                    icon={<Check size={17} color={MUTED} />}
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    placeholder="At least 8 characters"
-                    secureTextEntry
-                    autoCapitalize="none"
-                    error={errors.password?.message}
-                  />
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="confirmPassword"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Field
-                    label="Confirm password"
-                    icon={<Check size={17} color={MUTED} />}
-                    value={value}
-                    onBlur={onBlur}
-                    onChangeText={onChange}
-                    placeholder="Re-enter your password"
-                    secureTextEntry
-                    autoCapitalize="none"
-                    error={errors.confirmPassword?.message}
-                  />
-                )}
-              />
-
-              <View>
-                <Text
-                  className="mb-1.5 text-[13px] text-ink dark:text-ink-dark"
-                  style={{ fontWeight: "600" }}
-                >
-                  Curriculum
-                </Text>
-                <Controller
-                  control={control}
-                  name="curriculumVersionId"
-                  render={({ field: { onChange } }) => (
-                    <CurriculumSelect
-                      curriculums={curriculums}
-                      value={curriculumVersionId ?? null}
-                      onChange={onChange}
-                      loading={loadingCurriculums}
-                    />
-                  )}
-                />
-              </View>
-            </View>
-
-            {submitError ? (
-              <View
-                className="mt-4 flex-row items-start gap-2 px-3.5 py-3"
-                style={{
-                  borderRadius: 12,
-                  backgroundColor: "#FEF2F2",
-                  borderWidth: 1,
-                  borderColor: "#FECACA",
-                }}
-              >
-                <AlertCircle size={16} color={DANGER} style={{ marginTop: 1 }} />
-                <Text className="flex-1 text-[12px] leading-4" style={{ color: DANGER }}>
-                  {submitError}
-                </Text>
-              </View>
-            ) : null}
-
-            {/* Nút submit — cam full-width, bo 12px, cao 48px, font 600 */}
-            <Pressable
-              onPress={onPressSubmit}
-              disabled={isSubmitting || done}
-              accessibilityRole="button"
-              accessibilityLabel="Create account"
-              className="mt-5 flex-row items-center justify-center gap-2 active:opacity-85"
-              style={{
-                height: 48,
-                borderRadius: 12,
-                backgroundColor: FPT_ORANGE,
-                opacity: isSubmitting || done ? 0.6 : 1,
-              }}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <Text className="text-[15px]" style={{ color: "#FFFFFF", fontWeight: "600" }}>
-                  Create account
-                </Text>
-              )}
-            </Pressable>
-
-            {/* Google OAuth — chưa có backend, disable + ghi chú */}
-            <Pressable
-              disabled
-              accessibilityRole="button"
-              accessibilityLabel="Sign up with Google, coming soon"
-              className="mt-3 flex-row items-center justify-center gap-2"
-              style={{
-                height: 48,
-                borderRadius: 12,
-                borderWidth: 1,
-                borderColor: c.line,
-                backgroundColor: c.surface,
-                opacity: 0.6,
-              }}
-            >
-              <Text className="text-[15px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
-                Sign up with Google
-              </Text>
-              <View
-                className="rounded-full px-2 py-0.5"
-                style={{ backgroundColor: c.raised }}
-              >
-                <Text className="text-[10px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
-                  Coming soon
-                </Text>
-              </View>
-            </Pressable>
-
-            <Text
-              className="mt-2 text-center text-[11px] text-ink-muted dark:text-ink-muted-dark"
-            >
-              Google sign-in will be available later.
-            </Text>
-          </View>
-
-          {/* Link về sign-in */}
-          <View className="mt-6 flex-row items-center justify-center gap-1.5">
-            <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">
-              Already have an account?
-            </Text>
-            <Pressable
-              onPress={() => router.replace("/(auth)/sign-in")}
-              accessibilityRole="link"
-              accessibilityLabel="Sign in"
-              hitSlop={8}
-            >
-              <Text className="text-[13px]" style={{ color: FPT_ORANGE, fontWeight: "600" }}>
-                Sign in
-              </Text>
-            </Pressable>
           </View>
 
           {done ? (
-            <Text
-              className="mt-4 text-center text-[12px]"
-              style={{ color: SUCCESS, fontWeight: "600" }}
+            /* ---------------------------- Success ---------------------------- */
+            <View
+              className="mx-5 mt-5 items-center px-5 py-8"
+              style={{ borderRadius: 16, backgroundColor: c.surface }}
             >
-              Account created — sign in to continue.
-            </Text>
+              <View
+                className="h-16 w-16 items-center justify-center rounded-full"
+                style={{ backgroundColor: c.successTint }}
+              >
+                <CheckCircle2 size={32} color={c.success} />
+              </View>
+              <Text className="mt-4 text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+                Account created
+              </Text>
+              <Text className="mt-1 text-center text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
+                You can now sign in and choose your major in Profile.
+              </Text>
+              <Pressable
+                onPress={() => router.replace("/(auth)/sign-in")}
+                accessibilityRole="button"
+                accessibilityLabel="Go to sign in"
+                className="mt-6 w-full items-center justify-center active:opacity-85"
+                style={{ height: 48, borderRadius: 12, backgroundColor: FPT_ORANGE }}
+              >
+                <Text className="text-[15px] text-white" style={{ fontWeight: "600" }}>
+                  Sign in
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            /* ----------------------------- Form ----------------------------- */
+            <View
+              className="mx-5 mt-5 px-5 py-5"
+              style={{
+                borderRadius: 16,
+                backgroundColor: c.surface,
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.05,
+                shadowRadius: 3,
+                elevation: 1,
+              }}
+            >
+              <View className="gap-4">
+                {step === 0 ? (
+                  <>
+                    <Controller
+                      control={control}
+                      name="fullName"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <Field
+                          label="Full name"
+                          icon={<User size={17} color={c.inkMuted} />}
+                          value={value}
+                          onBlur={onBlur}
+                          onChangeText={onChange}
+                          placeholder="Nguyen Van A"
+                          autoCapitalize="words"
+                          autoComplete="name"
+                          error={errors.fullName?.message}
+                        />
+                      )}
+                    />
+
+                    <Controller
+                      control={control}
+                      name="dateOfBirth"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <Field
+                          label="Date of birth"
+                          icon={<Calendar size={17} color={c.inkMuted} />}
+                          value={value}
+                          onBlur={onBlur}
+                          onChangeText={(text) => onChange(maskDate(text))}
+                          placeholder="YYYY-MM-DD"
+                          keyboardType="number-pad"
+                          maxLength={10}
+                          hint="You must be at least 17 years old."
+                          error={errors.dateOfBirth?.message}
+                        />
+                      )}
+                    />
+
+                    <Controller
+                      control={control}
+                      name="studentCode"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <Field
+                          label="Student ID"
+                          icon={<IdCard size={17} color={c.inkMuted} />}
+                          value={value}
+                          onBlur={onBlur}
+                          onChangeText={onChange}
+                          placeholder="SE182965"
+                          autoCapitalize="characters"
+                          autoCorrect={false}
+                          maxLength={8}
+                          error={errors.studentCode?.message}
+                        />
+                      )}
+                    />
+                  </>
+                ) : null}
+
+                {step === 1 ? (
+                  <>
+                    <Controller
+                      control={control}
+                      name="email"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <Field
+                          label="Email"
+                          icon={<Mail size={17} color={c.inkMuted} />}
+                          value={value}
+                          onBlur={onBlur}
+                          onChangeText={onChange}
+                          placeholder="name@fpt.edu.vn"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete="email"
+                          keyboardType="email-address"
+                          error={errors.email?.message}
+                        />
+                      )}
+                    />
+
+                    <Controller
+                      control={control}
+                      name="phone"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <Field
+                          label="Phone"
+                          icon={<Phone size={17} color={c.inkMuted} />}
+                          value={value}
+                          onBlur={onBlur}
+                          onChangeText={onChange}
+                          placeholder="0901234567"
+                          keyboardType="phone-pad"
+                          maxLength={10}
+                          error={errors.phone?.message}
+                        />
+                      )}
+                    />
+                  </>
+                ) : null}
+
+                {step === 2 ? (
+                  <>
+                    <Controller
+                      control={control}
+                      name="password"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <Field
+                          label="Password"
+                          icon={<Lock size={17} color={c.inkMuted} />}
+                          value={value}
+                          onBlur={onBlur}
+                          onChangeText={onChange}
+                          placeholder="Min 8 characters"
+                          secureTextEntry={!showPassword}
+                          autoCapitalize="none"
+                          autoComplete="new-password"
+                          error={errors.password?.message}
+                          rightElement={
+                            <Pressable
+                              onPress={() => setShowPassword((v) => !v)}
+                              accessibilityRole="button"
+                              accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                              hitSlop={10}
+                              className="ml-2"
+                            >
+                              {showPassword ? (
+                                <EyeOff size={17} color={c.inkMuted} />
+                              ) : (
+                                <Eye size={17} color={c.inkMuted} />
+                              )}
+                            </Pressable>
+                          }
+                        />
+                      )}
+                    />
+
+                    <Controller
+                      control={control}
+                      name="confirmPassword"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <Field
+                          label="Confirm password"
+                          icon={<Check size={17} color={c.inkMuted} />}
+                          value={value}
+                          onBlur={onBlur}
+                          onChangeText={onChange}
+                          placeholder="Repeat your password"
+                          secureTextEntry={!showConfirm}
+                          autoCapitalize="none"
+                          autoComplete="new-password"
+                          error={errors.confirmPassword?.message}
+                          rightElement={
+                            <Pressable
+                              onPress={() => setShowConfirm((v) => !v)}
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                showConfirm ? "Hide password confirmation" : "Show password confirmation"
+                              }
+                              hitSlop={10}
+                              className="ml-2"
+                            >
+                              {showConfirm ? (
+                                <EyeOff size={17} color={c.inkMuted} />
+                              ) : (
+                                <Eye size={17} color={c.inkMuted} />
+                              )}
+                            </Pressable>
+                          }
+                        />
+                      )}
+                    />
+
+                    <Text className="text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">
+                      At least 8 characters with an uppercase letter, a lowercase letter, a digit and
+                      a special character. It must not contain your Student ID, name or email.
+                    </Text>
+                  </>
+                ) : null}
+              </View>
+
+              {submitError ? (
+                <View
+                  className="mt-4 flex-row items-start gap-2 px-3.5 py-3"
+                  style={{ borderRadius: 12, backgroundColor: c.dangerTint, borderWidth: 1, borderColor: c.danger }}
+                >
+                  <AlertCircle size={16} color={c.danger} style={{ marginTop: 1 }} />
+                  <Text className="flex-1 text-[12px] leading-4" style={{ color: c.danger }}>
+                    {submitError}
+                  </Text>
+                </View>
+              ) : null}
+
+              {/* Next / Create */}
+              <Pressable
+                onPress={() => {
+                  if (isLastStep) void onSubmit();
+                  else void next();
+                }}
+                disabled={isSubmitting}
+                accessibilityRole="button"
+                accessibilityLabel={isLastStep ? "Create account" : "Continue"}
+                className="mt-5 flex-row items-center justify-center gap-2 active:opacity-85"
+                style={{
+                  height: 48,
+                  borderRadius: 12,
+                  backgroundColor: FPT_ORANGE,
+                  opacity: isSubmitting ? 0.6 : 1,
+                }}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text className="text-[15px] text-white" style={{ fontWeight: "600" }}>
+                    {isLastStep ? "Create account" : "Continue"}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          )}
+
+          {/* Link back to sign-in */}
+          {!done ? (
+            <View className="mt-6 flex-row items-center justify-center gap-1.5">
+              <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">
+                Already have an account?
+              </Text>
+              <Pressable
+                onPress={() => router.replace("/(auth)/sign-in")}
+                accessibilityRole="link"
+                accessibilityLabel="Sign in"
+                hitSlop={8}
+              >
+                <Text className="text-[13px] text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "600" }}>
+                  Sign in
+                </Text>
+              </Pressable>
+            </View>
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>

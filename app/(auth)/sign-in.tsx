@@ -18,19 +18,24 @@ import {
   isRoleSupportedByMobile,
 } from "@/modules/auth";
 import { useAuthStore } from "@/stores/auth";
-
-const FPT_ORANGE = "#F37021";
+import { loginErrorNotice, SESSION_EXPIRED_NOTICE, type LoginNotice } from "@/lib/authErrors";
+import { useThemeColors } from "@/theme/colors";
 
 export default function SignIn() {
   const signIn = useAuthStore((s) => s.signIn);
   const signOut = useAuthStore((s) => s.signOut);
   const status = useAuthStore((s) => s.status);
   const role = useAuthStore((s) => s.session?.role);
+  const sessionExpired = useAuthStore((s) => s.sessionExpired);
   const loading = status === "authenticating";
+  const c = useThemeColors();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoginNotice | null>(null);
+
+  // A failed refresh lands here with an explanation, not silently.
+  const notice: LoginNotice | null = error ?? (sessionExpired ? SESSION_EXPIRED_NOTICE : null);
 
   // Only a student session may leave this screen. The `(app)` guard sends
   // advisor/admin sessions back here (e.g. a web admin login shares the
@@ -43,7 +48,11 @@ export default function SignIn() {
   const onSubmit = async () => {
     const mail = email.trim();
     if (!mail || !password) {
-      setError("Enter your email and password to continue.");
+      setError({
+        title: "Missing information",
+        message: "Enter your email and password to continue.",
+        tone: "error",
+      });
       return;
     }
     setError(null);
@@ -54,36 +63,33 @@ export default function SignIn() {
       // an admin signed in, the session is valid but every screen under
       // `app/(app)/` would be wrong (or empty). Refuse the session and
       // point them at the web client instead of showing a broken app.
-      const role = useAuthStore.getState().session?.role;
-      if (!isRoleSupportedByMobile(role)) {
-        await signOut();
+      const signedInRole = useAuthStore.getState().session?.role;
+      if (!isRoleSupportedByMobile(signedInRole)) {
+        // Best-effort server logout: the local session is dropped either way.
+        await signOut().catch(() => undefined);
         Alert.alert(UNSUPPORTED_ROLE_ALERT_TITLE, UNSUPPORTED_ROLE_MESSAGE);
         return;
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Sign in failed. Please check your credentials.",
-      );
+      setError(loginErrorNotice(err));
     }
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark">
       <View className="flex-1 px-6 py-8 justify-between">
         {/* Top — branding */}
         <View className="flex-1 items-center justify-center">
           <View className="h-20 w-20 rounded-2xl bg-primary items-center justify-center mb-6 shadow-lg">
             <Text className="text-3xl font-bold text-white">F</Text>
           </View>
-          <Text className="text-3xl font-bold text-foreground text-center">
+          <Text className="text-3xl font-bold text-ink dark:text-ink-dark text-center">
             FAAPS
           </Text>
-          <Text className="text-base text-muted-foreground text-center mt-2">
+          <Text className="text-base text-ink-muted dark:text-ink-muted-dark text-center mt-2">
             FPT AI Academic Planning System
           </Text>
-          <Text className="text-sm text-muted-foreground/80 text-center mt-1">
+          <Text className="text-sm text-ink-muted dark:text-ink-muted-dark text-center mt-1">
             For FPT University HCMC students
           </Text>
 
@@ -91,7 +97,7 @@ export default function SignIn() {
           <View className="flex-row flex-wrap items-center justify-center gap-2 mt-6">
             <Badge variant="secondary">
               <View className="flex-row items-center gap-1">
-                <Sparkles size={12} color="hsl(222.2 47.4% 11.2%)" />
+                <Sparkles size={12} color={c.ink} />
                 <Text>AI study planning</Text>
               </View>
             </Badge>
@@ -102,31 +108,31 @@ export default function SignIn() {
 
         {/* Bottom — sign-in card */}
         <View>
-          <View className="rounded-2xl bg-card border border-border p-5">
-            <Text className="text-base font-semibold text-foreground mb-2">
+          <View className="rounded-2xl bg-surface dark:bg-surface-dark border border-line dark:border-line-dark p-5">
+            <Text className="text-base font-semibold text-ink dark:text-ink-dark mb-2">
               Sign in
             </Text>
-            <Text className="text-sm text-muted-foreground leading-5 mb-5">
+            <Text className="text-sm text-ink-muted dark:text-ink-muted-dark leading-5 mb-5">
               Use the FPT account issued to you. Your academic data stays in
               sync with the FAP portal.
             </Text>
 
-            <Text className="text-xs font-semibold text-foreground mb-1.5">
+            <Text className="text-xs font-semibold text-ink dark:text-ink-dark mb-1.5">
               Email
             </Text>
             <TextInput
               value={email}
               onChangeText={setEmail}
               placeholder="student@fpt.edu.vn"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={c.inkFaint}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
               editable={!loading}
-              className="rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground"
+              className="rounded-xl border border-line dark:border-line-dark bg-ground dark:bg-ground-dark px-3 py-3 text-sm text-ink dark:text-ink-dark"
             />
 
-            <Text className="text-xs font-semibold text-foreground mb-1.5 mt-4">
+            <Text className="text-xs font-semibold text-ink dark:text-ink-dark mb-1.5 mt-4">
               Password
             </Text>
             <View className="flex-row items-center justify-between">
@@ -134,13 +140,13 @@ export default function SignIn() {
                 value={password}
                 onChangeText={setPassword}
                 placeholder="Your password"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={c.inkFaint}
                 secureTextEntry
                 autoCapitalize="none"
                 editable={!loading}
                 onSubmitEditing={onSubmit}
                 returnKeyType="go"
-                className="flex-1 rounded-xl border border-border bg-background px-3 py-3 text-sm text-foreground"
+                className="flex-1 rounded-xl border border-line dark:border-line-dark bg-ground dark:bg-ground-dark px-3 py-3 text-sm text-ink dark:text-ink-dark"
               />
               <Pressable
                 accessibilityRole="link"
@@ -149,53 +155,77 @@ export default function SignIn() {
                 hitSlop={8}
                 className="ml-3 active:opacity-70"
               >
-                <Text style={{ color: FPT_ORANGE, fontWeight: "600", fontSize: 13 }}>
+                <Text className="text-[13px] font-semibold text-brand-ink dark:text-brand-ink-dark">
                   Forgot password?
                 </Text>
               </Pressable>
             </View>
 
-            {error ? (
-              <Text className="mt-3 text-xs font-semibold text-red-500">
-                {error}
-              </Text>
+            {notice ? (
+              <View
+                className={`mt-4 rounded-xl px-3 py-2.5 ${
+                  notice.tone === "info"
+                    ? "bg-brand-tint dark:bg-brand-tint-dark"
+                    : "bg-red-50 dark:bg-red-950/40"
+                }`}
+              >
+                <Text
+                  className={`text-xs font-semibold ${
+                    notice.tone === "info"
+                      ? "text-brand-ink dark:text-brand-ink-dark"
+                      : "text-red-700 dark:text-red-300"
+                  }`}
+                >
+                  {notice.title}
+                </Text>
+                <Text
+                  className={`mt-0.5 text-xs leading-4 ${
+                    notice.tone === "info"
+                      ? "text-brand-ink dark:text-brand-ink-dark"
+                      : "text-red-700 dark:text-red-300"
+                  }`}
+                >
+                  {notice.message}
+                </Text>
+              </View>
             ) : null}
 
-            <Button
-              label="Sign in"
-              variant="primary"
-              size="lg"
-              loading={loading}
-              leftIcon={<LogIn size={18} color="#fff" />}
-              onPress={onSubmit}
-            />
+            <View className="mt-4">
+              <Button
+                label="Sign in"
+                variant="primary"
+                size="lg"
+                loading={loading}
+                leftIcon={<LogIn size={18} color="#fff" />}
+                onPress={onSubmit}
+              />
+            </View>
           </View>
 
           {loading ? (
             <View className="mt-4 items-center">
-              <ActivityIndicator color="#F37021" />
+              <ActivityIndicator color={c.brand} />
             </View>
           ) : null}
 
-          <Text
-            className="text-center text-xs text-muted-foreground mt-4 text-ink-muted dark:text-ink-muted-dark"
-          >
+          <Text className="text-center text-xs text-ink-muted dark:text-ink-muted-dark mt-4">
             By continuing, you agree to the FAAPS terms of use.
           </Text>
 
           {/* Link sang màn hình đăng ký */}
           <View className="mt-4 flex-row items-center justify-center gap-1.5">
             <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">
-              Don't have an account?
+              Don{"\u2019"}t have an account?
             </Text>
-            <Text
+            <Pressable
               accessibilityRole="link"
               onPress={() => router.replace("/(auth)/register")}
-              suppressHighlighting
-              style={{ color: FPT_ORANGE, fontWeight: "600" }}
+              hitSlop={8}
             >
-              Create account
-            </Text>
+              <Text className="text-[13px] font-semibold text-brand-ink dark:text-brand-ink-dark">
+                Create account
+              </Text>
+            </Pressable>
           </View>
         </View>
       </View>

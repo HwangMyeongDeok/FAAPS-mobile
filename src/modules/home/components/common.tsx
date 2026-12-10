@@ -17,7 +17,7 @@ export function SectionTitle({
 }) {
   return (
     <View className="flex-row items-end justify-between">
-      <Text className="text-[15px] text-ink" style={{ fontWeight: "700" }}>
+      <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
         {title}
       </Text>
       {action ? (

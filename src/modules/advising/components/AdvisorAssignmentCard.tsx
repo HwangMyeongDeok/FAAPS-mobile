@@ -62,7 +62,7 @@ export function AdvisorAssignmentCard({
         </View>
         <View className="flex-1">
           <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">
-            You don't have an academic advisor yet
+            You don{"\u2019"}t have an academic advisor yet
           </Text>
           <Text className="mt-1 text-xs leading-4 text-ink-muted dark:text-ink-muted-dark">
             {pending
