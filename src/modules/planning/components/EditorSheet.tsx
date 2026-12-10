@@ -16,8 +16,8 @@ import { AlertTriangle, CheckCircle2, Search, X } from "lucide-react-native";
 import type { CurriculumCourse, CurriculumPlan, PlanSemester } from "@/types";
 import { type EditorCourseRow } from "../format";
 
+import { useThemeColors } from "@/theme/colors";
 const FPT_ORANGE = "#F37021";
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 const SUCCESS = "#10B981";
 const WARNING_BG = "#FEF3E2";
@@ -58,6 +58,7 @@ export function EditorSheet({
   onClose,
   onSave,
 }: EditorSheetProps) {
+  const c = useThemeColors();
   const [selected, setSelected] = useState<string[]>(() =>
     plan?.courses.map((c) => c.id) ?? [],
   );
@@ -125,22 +126,21 @@ export function EditorSheet({
       {/* Header */}
       <View className="flex-row items-start justify-between gap-3 pb-1">
         <View className="flex-1">
-          <Text className="text-[17px]" style={{ color: INK, fontWeight: "700" }}>
-            Chỉnh sửa kế hoạch
+          <Text className="text-[17px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+            Edit plan
           </Text>
-          <Text className="mt-1 text-[13px]" style={{ color: MUTED }}>
-            {semester.name} · {selectedCourses.length} môn · {totalCredits} tín chỉ
+          <Text className="mt-1 text-[13px] text-ink-muted dark:text-ink-muted-dark">
+            {semester.name} · {selectedCourses.length} courses · {totalCredits} credits
           </Text>
         </View>
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Đóng"
+          accessibilityLabel="Close"
           hitSlop={10}
-          className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-          style={{ backgroundColor: "#F3F4F6" }}
+          className="h-10 w-10 items-center justify-center rounded-full active:opacity-70 bg-raised dark:bg-raised-dark"
         >
-          <X size={20} color={INK} />
+          <X size={20} color={c.ink} />
         </Pressable>
       </View>
 
@@ -157,8 +157,8 @@ export function EditorSheet({
             }}
           >
             <ActivityIndicator size="small" color={MUTED} />
-            <Text className="text-[12px]" style={{ color: MUTED }}>
-              Đang kiểm tra kế hoạch…
+            <Text className="text-[12px] text-ink-muted dark:text-ink-muted-dark">
+              Checking plan…
             </Text>
           </View>
         ) : issuesError ? (
@@ -171,8 +171,8 @@ export function EditorSheet({
               borderColor: FIELD_BORDER,
             }}
           >
-            <Text className="text-[12px]" style={{ color: MUTED }}>
-              Không kiểm tra được kế hoạch lúc này. Bạn vẫn có thể lưu nháp.
+            <Text className="text-[12px] text-ink-muted dark:text-ink-muted-dark">
+              Could not check the plan right now. You can still save a draft.
             </Text>
           </View>
         ) : hasIssues ? (
@@ -187,8 +187,8 @@ export function EditorSheet({
           >
             <View className="flex-row items-center gap-2">
               <AlertTriangle size={16} color="#B45309" />
-              <Text className="text-[13px]" style={{ color: "#B45309", fontWeight: "600" }}>
-                Có {activeIssues.length} vấn đề cần xử lý
+              <Text className="text-[13px] text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "600" }}>
+                {activeIssues.length} {activeIssues.length === 1 ? "issue" : "issues"} to resolve
               </Text>
             </View>
             <View className="mt-2 gap-1">
@@ -220,7 +220,7 @@ export function EditorSheet({
           >
             <CheckCircle2 size={16} color={SUCCESS} />
             <Text className="text-[13px]" style={{ color: "#047857", fontWeight: "600" }}>
-              Kế hoạch hợp lệ
+              Plan is valid
             </Text>
           </View>
         )
@@ -230,11 +230,11 @@ export function EditorSheet({
       {selectedCourses.length > 0 ? (
         <View className="mt-4">
           <View className="flex-row items-center justify-between">
-            <Text className="text-[12px]" style={{ color: INK, fontWeight: "600" }}>
-              Đã chọn
+            <Text className="text-[12px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }}>
+              Selected
             </Text>
-            <Text className="text-[12px] tabular-nums" style={{ color: MUTED }}>
-              {selectedCourses.length} môn · {totalCredits} tín chỉ
+            <Text className="text-[12px] tabular-nums text-ink-muted dark:text-ink-muted-dark">
+              {selectedCourses.length} courses · {totalCredits} credits
             </Text>
           </View>
 
@@ -252,24 +252,23 @@ export function EditorSheet({
               >
                 <View className="flex-1">
                   <View className="flex-row items-center gap-2">
-                    <Text className="text-[11px] tabular-nums" style={{ color: "#B45309", fontWeight: "700" }}>
+                    <Text className="text-[11px] tabular-nums text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "700" }}>
                       {c.code}
                     </Text>
-                    <Text className="text-[11px] tabular-nums" style={{ color: MUTED }}>
+                    <Text className="text-[11px] tabular-nums text-ink-muted dark:text-ink-muted-dark">
                       {c.credits} cr
                     </Text>
                     {c.mandatory ? (
                       <View
-                        className="rounded-full px-2 py-0.5"
-                        style={{ backgroundColor: "#FFF1E7" }}
+                        className="rounded-full px-2 py-0.5 bg-brand-tint dark:bg-brand-tint-dark"
                       >
-                        <Text className="text-[10px]" style={{ color: "#B45309", fontWeight: "700" }}>
-                          BẮT BUỘC
+                        <Text className="text-[10px] text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "700" }}>
+                          REQUIRED
                         </Text>
                       </View>
                     ) : null}
                   </View>
-                  <Text className="mt-0.5 text-[13px]" style={{ color: INK, fontWeight: "600" }} numberOfLines={2}>
+                  <Text className="mt-0.5 text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }} numberOfLines={2}>
                     {c.name}
                   </Text>
                 </View>
@@ -277,9 +276,8 @@ export function EditorSheet({
                   onPress={() => toggle(c)}
                   hitSlop={12}
                   accessibilityRole="button"
-                  accessibilityLabel={`Xóa ${c.code} khỏi kế hoạch`}
-                  className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-                  style={{ backgroundColor: "#F3F4F6" }}
+                  accessibilityLabel={`Remove ${c.code} from plan`}
+                  className="h-10 w-10 items-center justify-center rounded-full active:opacity-70 bg-raised dark:bg-raised-dark"
                 >
                   <X size={17} color="#B45309" />
                 </Pressable>
@@ -303,15 +301,14 @@ export function EditorSheet({
         <TextInput
           value={query}
           onChangeText={onQuery}
-          placeholder="Tìm theo mã hoặc tên môn…"
+          placeholder="Search by course code or name…"
           placeholderTextColor={MUTED}
           autoCapitalize="none"
           autoCorrect={false}
-          className="flex-1 text-[14px]"
-          style={{ color: INK }}
+          className="flex-1 text-[14px] text-ink dark:text-ink-dark"
         />
         {query.length > 0 ? (
-          <Pressable onPress={() => onQuery("")} hitSlop={8} accessibilityLabel="Xóa tìm kiếm">
+          <Pressable onPress={() => onQuery("")} hitSlop={8} accessibilityLabel="Clear search">
             <X size={17} color={MUTED} />
           </Pressable>
         ) : null}
@@ -321,10 +318,10 @@ export function EditorSheet({
       {candidates.length === 0 ? (
         <View className="items-center py-8">
           <Search size={34} color="#CBD5E1" />
-          <Text className="mt-3 text-center text-[13px]" style={{ color: MUTED }}>
+          <Text className="mt-3 text-center text-[13px] text-ink-muted dark:text-ink-muted-dark">
             {curriculum.length === 0
-              ? "Chương trình đào tạo chưa khả dụng."
-              : "Không có môn nào khớp tìm kiếm."}
+              ? "Curriculum is not available yet."
+              : "No courses match your search."}
           </Text>
         </View>
       ) : (
@@ -344,7 +341,7 @@ export function EditorSheet({
                   })
                 }
                 accessibilityRole="button"
-                accessibilityLabel={`Thêm ${c.code} vào kế hoạch`}
+                accessibilityLabel={`Add ${c.code} to plan`}
                 className="flex-row items-center gap-3 px-3.5 py-3 active:opacity-80"
                 style={{
                   borderRadius: 16,
@@ -355,19 +352,19 @@ export function EditorSheet({
               >
                 <View className="flex-1">
                   <View className="flex-row items-center gap-2">
-                    <Text className="text-[11px] tabular-nums" style={{ color: "#B45309", fontWeight: "700" }}>
+                    <Text className="text-[11px] tabular-nums text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "700" }}>
                       {c.code}
                     </Text>
-                    <Text className="text-[11px] tabular-nums" style={{ color: MUTED }}>
+                    <Text className="text-[11px] tabular-nums text-ink-muted dark:text-ink-muted-dark">
                       {c.credits} cr
                     </Text>
                     {c.semesterNumber ? (
-                      <Text className="text-[11px]" style={{ color: MUTED }}>
-                        · học kỳ {c.semesterNumber}
+                      <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
+                        · semester {c.semesterNumber}
                       </Text>
                     ) : null}
                   </View>
-                  <Text className="mt-0.5 text-[13px]" style={{ color: INK, fontWeight: "600" }} numberOfLines={2}>
+                  <Text className="mt-0.5 text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }} numberOfLines={2}>
                     {c.name}
                   </Text>
                 </View>
@@ -394,7 +391,7 @@ export function EditorSheet({
           onPress={() => onSave(selected)}
           disabled={saving || selected.length === 0}
           accessibilityRole="button"
-          accessibilityLabel="Lưu nháp"
+          accessibilityLabel="Save draft"
           className="flex-1 flex-row items-center justify-center gap-1.5 active:opacity-85"
           style={{
             height: 48,
@@ -409,7 +406,7 @@ export function EditorSheet({
             <ActivityIndicator color={FPT_ORANGE} size="small" />
           ) : (
             <Text className="text-[15px]" style={{ color: FPT_ORANGE, fontWeight: "600" }}>
-              Lưu nháp
+              Save draft
             </Text>
           )}
         </Pressable>
@@ -417,7 +414,7 @@ export function EditorSheet({
         <Pressable
           disabled
           accessibilityRole="button"
-          accessibilityLabel="Gửi duyệt — cần lưu nháp trước"
+          accessibilityLabel="Submit for review — save a draft first"
           className="flex-1 flex-row items-center justify-center gap-1.5"
           style={{
             height: 48,
@@ -430,14 +427,14 @@ export function EditorSheet({
             className="text-[15px]"
             style={{ color: hasIssues ? MUTED : "#FFFFFF", fontWeight: "600" }}
           >
-            Gửi duyệt
+            Submit for review
           </Text>
         </Pressable>
       </View>
 
       {hasIssues ? (
-        <Text className="mt-2 text-center text-[11px] leading-4" style={{ color: MUTED }}>
-          Cần xử lý các vấn đề trên trước khi gửi kế hoạch đi duyệt.
+        <Text className="mt-2 text-center text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">
+          Resolve the issues above before submitting the plan for review.
         </Text>
       ) : null}
     </View>

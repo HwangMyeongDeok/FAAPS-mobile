@@ -24,15 +24,15 @@ export function QuickLinkTile({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={title}
-      className="flex-1 items-center rounded-2xl border border-[#E5E7EB] bg-white px-2 py-3.5 active:opacity-80"
+      className="flex-1 items-center rounded-2xl border border-line dark:border-line-dark bg-surface dark:bg-surface-dark px-2 py-3.5 active:opacity-80"
       style={CARD_SHADOW}
     >
-      <View className="h-9 w-9 items-center justify-center rounded-xl bg-[#FFF1E7]">
+      <View className="h-9 w-9 items-center justify-center rounded-xl bg-brand-tint dark:bg-brand-tint-dark">
         <MaterialCommunityIcons name={icon as never} size={18} color="#F37021" />
       </View>
       <Text
-        className="mt-2 text-center text-[11px]"
-        style={{ color: "#1A1A1A", fontWeight: "600" }}
+        className="mt-2 text-center text-[11px] text-ink dark:text-ink-dark"
+        style={{ fontWeight: "600" }}
         numberOfLines={2}
       >
         {title}
@@ -52,7 +52,7 @@ export function QuickLinks({
 
   return (
     <View className="px-5 pt-5">
-      <Text className="text-[15px]" style={{ color: "#1A1A1A", fontWeight: "700" }}>
+      <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
         Quick links
       </Text>
       <View className="mt-3 gap-3">

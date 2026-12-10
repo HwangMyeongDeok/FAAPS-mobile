@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { AppCard } from "@/components/ui/AppCard";
 import { MONTHS, longDate, monthCells, toISODate } from "../format";
 
+import { useThemeColors } from "@/theme/colors";
 interface MonthCalendarProps {
   monthCursor: Date;
   selectedDate: string;
@@ -15,8 +16,6 @@ interface MonthCalendarProps {
 }
 
 const ORANGE = "#F37021";
-const INK = "#1A1A1A";
-const MUTED = "#6B7280";
 
 /**
  * Month calendar — 42 cells starting Monday, today ring, selected day in
@@ -30,6 +29,7 @@ export function MonthCalendar({
   onShiftMonth,
   onPickDate,
 }: MonthCalendarProps) {
+  const c = useThemeColors();
   return (
     <View className="px-5 pt-5">
       <AppCard padded={false} className="p-4">
@@ -38,17 +38,16 @@ export function MonthCalendar({
             onPress={() => onShiftMonth(-1)}
             hitSlop={12}
             accessibilityRole="button"
-            accessibilityLabel="Tháng trước"
-            className="h-9 w-9 items-center justify-center rounded-full active:opacity-60"
-            style={{ backgroundColor: "#F3F4F6" }}
+            accessibilityLabel="Previous month"
+            className="h-9 w-9 items-center justify-center rounded-full active:opacity-60 bg-raised dark:bg-raised-dark"
           >
-            <ChevronLeft size={18} color={INK} />
+            <ChevronLeft size={18} color={c.ink} />
           </Pressable>
           <View className="items-center">
-            <Text className="text-[15px]" style={{ color: INK, fontWeight: "700" }}>
+            <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
               {MONTHS[monthCursor.getMonth()]} {monthCursor.getFullYear()}
             </Text>
-            <Text className="mt-0.5 text-[11px]" style={{ color: MUTED }}>
+            <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">
               {longDate(selectedDate)}
             </Text>
           </View>
@@ -56,18 +55,17 @@ export function MonthCalendar({
             onPress={() => onShiftMonth(1)}
             hitSlop={12}
             accessibilityRole="button"
-            accessibilityLabel="Tháng sau"
-            className="h-9 w-9 items-center justify-center rounded-full active:opacity-60"
-            style={{ backgroundColor: "#F3F4F6" }}
+            accessibilityLabel="Next month"
+            className="h-9 w-9 items-center justify-center rounded-full active:opacity-60 bg-raised dark:bg-raised-dark"
           >
-            <ChevronRight size={18} color={INK} />
+            <ChevronRight size={18} color={c.ink} />
           </Pressable>
         </View>
 
         <View className="mt-3 flex-row">
           {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => (
             <View key={w} className="flex-1 items-center py-1">
-              <Text className="text-[11px]" style={{ color: MUTED, fontWeight: "700" }}>
+              <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "700" }}>
                 {w}
               </Text>
             </View>
@@ -104,7 +102,7 @@ export function MonthCalendar({
                   <Text
                     className="text-[13px] tabular-nums"
                     style={{
-                      color: isSelected ? "#FFFFFF" : disabled || !inMonth ? "#9CA3AF" : INK,
+                      color: isSelected ? "#FFFFFF" : disabled || !inMonth ? "#9CA3AF" : c.ink,
                       fontWeight: isSelected || isToday ? "700" : "500",
                     }}
                   >
@@ -130,20 +128,20 @@ export function MonthCalendar({
         <View className="mt-2 flex-row items-center gap-4 px-1">
           <View className="flex-row items-center gap-1.5">
             <View className="h-2 w-2 rounded-full" style={{ backgroundColor: ORANGE }} />
-            <Text className="text-[11px]" style={{ color: MUTED }}>
-              Đã chọn
+            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
+              Selected
             </Text>
           </View>
           <View className="flex-row items-center gap-1.5">
             <View className="h-2 w-2 rounded-full border" style={{ borderColor: ORANGE }} />
-            <Text className="text-[11px]" style={{ color: MUTED }}>
-              Hôm nay
+            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
+              Today
             </Text>
           </View>
           <View className="flex-row items-center gap-1.5">
             <View className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: ORANGE }} />
-            <Text className="text-[11px]" style={{ color: MUTED }}>
-              Có buổi gặp
+            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
+              Has appointment
             </Text>
           </View>
         </View>

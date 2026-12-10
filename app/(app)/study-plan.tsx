@@ -146,7 +146,7 @@ export default function StudyPlanScreen() {
         onBack={goBack}
         right={
           totals.awaitingReview > 0 ? (
-            <View className="rounded-full px-3 py-1.5" style={{ backgroundColor: "#FFF1E7" }}>
+            <View className="rounded-full px-3 py-1.5 bg-brand-tint dark:bg-brand-tint-dark">
               <Text className="text-[11px] font-bold" style={{ color: ORANGE_DEEP }}>
                 {totals.awaitingReview} in review
               </Text>

@@ -2,6 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
+import { useThemeColors } from "@/theme/colors";
 import { ORANGE } from "../format";
 
 /** Small section heading with an optional action link. */
@@ -32,17 +33,18 @@ export function SectionTitle({
 
 /** Bell with unread badge. */
 export function NotifBell({ unread, onPress }: { unread: number; onPress: () => void }) {
+  const c = useThemeColors();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={unread > 0 ? `Thông báo, ${unread} chưa đọc` : "Thông báo"}
-      className="relative h-11 w-11 items-center justify-center rounded-full border border-[#E5E7EB] bg-white active:opacity-70"
+      accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+      className="relative h-11 w-11 items-center justify-center rounded-full border border-line dark:border-line-dark bg-surface dark:bg-surface-dark active:opacity-70"
     >
-      <MaterialCommunityIcons name="bell-outline" size={20} color="#1A1A1A" />
+      <MaterialCommunityIcons name="bell-outline" size={20} color={c.ink} />
       {unread > 0 ? (
         <View
-          className="absolute -right-0.5 -top-0.5 min-h-[20px] min-w-[20px] items-center justify-center rounded-full border-2 border-white px-1"
+          className="absolute -right-0.5 -top-0.5 min-h-[20px] min-w-[20px] items-center justify-center rounded-full border-2 border-surface px-1 dark:border-surface-dark"
           style={{ backgroundColor: ORANGE }}
         >
           <Text className="text-[10px] tabular-nums" style={{ color: "#FFFFFF", fontWeight: "700" }}>

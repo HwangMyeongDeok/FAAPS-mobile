@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ScreenHeader } from "@/components/ScreenHeader";
+import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { ErrorBlock, LoadingBlock } from "@/components/feedback";
 import {
   CourseDetailSheet,
@@ -56,7 +56,8 @@ export default function CurriculumScreen() {
   if (profileLoading || groupsLoading) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-        <View className="flex-1 px-4 pt-4">
+        <ScreenHeader title="Curriculum" onBack={goBack} />
+        <View className="flex-1 px-5 pt-4">
           <LoadingBlock message="Loading curriculum…" />
         </View>
       </SafeAreaView>
@@ -66,7 +67,8 @@ export default function CurriculumScreen() {
   if (isError || !profile) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-        <View className="flex-1 px-4 pt-4">
+        <ScreenHeader title="Curriculum" onBack={goBack} />
+        <View className="flex-1 px-5 pt-4">
           <ErrorBlock
             title="Could not load the curriculum"
             message="Check your connection and try again."
@@ -82,11 +84,15 @@ export default function CurriculumScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-      <ScreenHeader title="Curriculum" subtitle={`${profile.majorName ?? ""} · ${profile.cohort ?? ""}`} />
+      <ScreenHeader
+        title="Curriculum"
+        subtitle={`${profile.majorName ?? ""} · ${profile.cohort ?? ""}`}
+        onBack={goBack}
+      />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 }}
       >
         <CurriculumOverview
           completedCourses={completedCourses}
@@ -97,7 +103,7 @@ export default function CurriculumScreen() {
         />
         <CurriculumLegend />
 
-        <Text className="mb-3 px-1 text-sm font-semibold text-ink dark:text-ink-dark">
+        <Text className="mb-3 text-[15px] font-bold text-ink dark:text-ink-dark">
           Courses by semester
         </Text>
         {groupsForView.map((g) => (

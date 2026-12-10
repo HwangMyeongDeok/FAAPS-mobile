@@ -9,11 +9,13 @@ interface ProgressProps {
   color?: "primary" | "success" | "warning" | "destructive";
 }
 
+// Inline styles: an Animated.View does not reliably pick up className
+// (height / background), which left the fill invisible.
 const colorMap = {
-  primary:    "bg-[#F37021]",
-  success:    "bg-emerald-500",
-  warning:    "bg-amber-500",
-  destructive:"bg-destructive",
+  primary: "#F37021",
+  success: "#10B981",
+  warning: "#F59E0B",
+  destructive: "#EF4444",
 };
 
 export function Progress({ value = 0, max = 100, className, color = "primary" }: ProgressProps) {
@@ -43,8 +45,7 @@ export function Progress({ value = 0, max = 100, className, color = "primary" }:
   return (
     <View className={cn("h-2 w-full overflow-hidden rounded-full bg-raised dark:bg-raised-dark", className)}>
       <Animated.View
-        className={cn("h-full rounded-full", colorMap[color])}
-        style={{ width }}
+        style={{ width, height: "100%", borderRadius: 999, backgroundColor: colorMap[color] }}
       />
     </View>
   );

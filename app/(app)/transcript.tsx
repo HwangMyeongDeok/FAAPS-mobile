@@ -6,6 +6,7 @@
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Pressable,
   RefreshControl,
   ScrollView,
   Text,
@@ -14,6 +15,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { router } from "expo-router";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { Skeleton } from "@/components/ui";
@@ -27,10 +29,6 @@ import {
 } from "@/modules/transcript/format";
 import { WarningBanner } from "@/modules/transcript/components/WarningBanner";
 import { TranscriptHero } from "@/modules/transcript/components/TranscriptHero";
-import {
-  TranscriptImportFab,
-  TranscriptImportHistory,
-} from "@/modules/transcript/components/TranscriptImportSection";
 import {
   SemesterOverview,
   SemesterCard,
@@ -208,10 +206,29 @@ export default function TranscriptScreen() {
           </Text>
         </View>
 
-        <TranscriptImportHistory />
+        {/* Importing lives in the Profile tab (Profile · Import). */}
+        <View className="px-5 pt-6">
+          <Pressable
+            onPress={() =>
+              router.push({ pathname: "/(app)/(tabs)/profile", params: { view: "import" } })
+            }
+            accessibilityRole="button"
+            accessibilityLabel="Import a transcript file"
+            className="flex-row items-center gap-3 rounded-2xl border border-line bg-surface p-4 active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
+          >
+            <MaterialCommunityIcons name="file-upload-outline" size={22} color={ORANGE} />
+            <View className="flex-1">
+              <Text className="text-[14px] font-bold text-ink dark:text-ink-dark">
+                Import a transcript file
+              </Text>
+              <Text className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark">
+                Upload an .xlsx file and see your import history in Profile
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={22} color="#9CA3AF" />
+          </Pressable>
+        </View>
       </ScrollView>
-
-      <TranscriptImportFab />
     </SafeAreaView>
   );
 }

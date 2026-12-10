@@ -62,12 +62,12 @@ export function AdvisorAssignmentCard({
         </View>
         <View className="flex-1">
           <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">
-            Bạn chưa có Cố vấn học tập
+            You don't have an academic advisor yet
           </Text>
           <Text className="mt-1 text-xs leading-4 text-ink-muted dark:text-ink-muted-dark">
             {pending
-              ? "Yêu cầu của bạn đã được gửi tới Bộ phận Đào tạo. Cố vấn sẽ được phân công trong thời gian sớm nhất."
-              : "Gửi yêu cầu để Bộ phận Đào tạo phân công Cố vấn học tập cho bạn."}
+              ? "Your request has been sent to the Academic Affairs office. An advisor will be assigned as soon as possible."
+              : "Send a request so the Academic Affairs office can assign you an academic advisor."}
           </Text>
         </View>
       </View>
@@ -82,7 +82,7 @@ export function AdvisorAssignmentCard({
             className="flex-1 text-xs font-semibold"
             style={{ color: isDark ? "#FFD9B8" : "#8A4B12" }}
           >
-            Đang chờ phân công
+            Awaiting assignment
           </Text>
         </View>
       ) : (
@@ -90,7 +90,7 @@ export function AdvisorAssignmentCard({
           onPress={onRequest}
           disabled={submitting}
           accessibilityRole="button"
-          accessibilityLabel="Gửi yêu cầu xin Cố vấn"
+          accessibilityLabel="Request an advisor"
           className="mt-3 flex-row items-center justify-center gap-2 active:opacity-85"
           style={{
             height: 48,
@@ -105,7 +105,7 @@ export function AdvisorAssignmentCard({
             <>
               <MaterialCommunityIcons name="send-outline" size={17} color="#FFFFFF" />
               <Text className="text-[15px]" style={{ color: "#FFFFFF", fontWeight: "600" }}>
-                Gửi yêu cầu xin Cố vấn
+                Request an advisor
               </Text>
             </>
           )}

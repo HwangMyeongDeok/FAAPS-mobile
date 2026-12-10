@@ -6,6 +6,7 @@ import { http, isNotFoundError } from "@/lib/http";
 import type {
   AiChatMessage,
   AiConversation,
+  AiPlanProposal,
   AiPromptSuggestion,
   AiRoadmap,
   AiRoadmapRequest,
@@ -17,6 +18,21 @@ export type { AiPromptSuggestion } from "@/types/ai";
 /** `GET /api/student/ai/conversations` */
 export async function getAiConversations(): Promise<AiConversation[]> {
   return http.get<AiConversation[]>("/api/student/ai/conversations");
+}
+
+/** `DELETE /api/student/ai/conversations/{id}` */
+export async function deleteAiConversation(conversationId: string): Promise<void> {
+  await http.delete<void>(`/api/student/ai/conversations/${conversationId}`);
+}
+
+/** `POST /api/student/ai/proposals/{id}/apply` — applies a change the assistant proposed. */
+export async function applyAiProposal(proposalId: string): Promise<AiPlanProposal> {
+  return http.post<AiPlanProposal>(`/api/student/ai/proposals/${proposalId}/apply`);
+}
+
+/** `POST /api/student/ai/proposals/{id}/dismiss` */
+export async function dismissAiProposal(proposalId: string): Promise<AiPlanProposal> {
+  return http.post<AiPlanProposal>(`/api/student/ai/proposals/${proposalId}/dismiss`);
 }
 
 /** `POST /api/student/ai/conversations` */

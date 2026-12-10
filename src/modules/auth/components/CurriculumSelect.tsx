@@ -16,8 +16,8 @@ import { Check, ChevronDown } from "lucide-react-native";
 
 import type { CurriculumChoice } from "@/lib/api/registration";
 
+import { useThemeColors } from "@/theme/colors";
 const FPT_ORANGE = "#F37021";
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 
 interface CurriculumSelectProps {
@@ -37,6 +37,7 @@ export function CurriculumSelect({
   error,
   disabled = false,
 }: CurriculumSelectProps) {
+  const theme = useThemeColors();
   const [open, setOpen] = useState(false);
 
   const selected = curriculums.find((c) => c.id === value) ?? null;
@@ -47,25 +48,25 @@ export function CurriculumSelect({
         onPress={() => setOpen(true)}
         disabled={disabled || loading}
         accessibilityRole="button"
-        accessibilityLabel="Chọn chương trình đào tạo"
+        accessibilityLabel="Select a curriculum"
         className="flex-row items-center justify-between active:opacity-80"
         style={{
           minHeight: 48,
           borderRadius: 12,
           borderWidth: 1,
-          borderColor: error ? "#EF4444" : "#E5E0D8",
-          backgroundColor: "#FFFFFF",
+          borderColor: error ? "#EF4444" : theme.line,
+          backgroundColor: theme.surface,
           paddingHorizontal: 14,
         }}
       >
         <Text
           className="flex-1 text-[14px]"
           numberOfLines={1}
-          style={{ color: selected ? INK : MUTED }}
+          style={{ color: selected ? theme.ink : MUTED }}
         >
           {loading
-            ? "Đang tải chương trình…"
-            : (selected?.name ?? "Chọn chương trình đào tạo")}
+            ? "Loading curricula…"
+            : (selected?.name ?? "Select a curriculum")}
         </Text>
         {loading ? (
           <ActivityIndicator size="small" color={MUTED} />
@@ -91,31 +92,29 @@ export function CurriculumSelect({
           <Pressable
             onPress={() => setOpen(false)}
             accessibilityRole="button"
-            accessibilityLabel="Đóng"
+            accessibilityLabel="Close"
             className="absolute inset-0"
             style={{ backgroundColor: "rgba(0,0,0,0.4)" }}
           />
           <View
-            className="max-h-[70%] rounded-t-3xl px-5 pb-8 pt-4"
-            style={{ backgroundColor: "#FAFAFA" }}
+            className="max-h-[70%] rounded-t-3xl px-5 pb-8 pt-4 bg-ground dark:bg-ground-dark"
           >
             <View className="mb-3 items-center">
-              <View className="h-1 w-10 rounded-full" style={{ backgroundColor: "#E5E0D8" }} />
+              <View className="h-1 w-10 rounded-full" style={{ backgroundColor: theme.line }} />
             </View>
-            <Text className="text-[17px]" style={{ color: INK, fontWeight: "700" }}>
-              Chương trình đào tạo
+            <Text className="text-[17px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+              Curriculum
             </Text>
-            <Text className="mt-1 text-[13px]" style={{ color: MUTED }}>
-              Chọn chương trình bạn đang theo học.
+            <Text className="mt-1 text-[13px] text-ink-muted dark:text-ink-muted-dark">
+              Choose the curriculum you're enrolled in.
             </Text>
 
             <ScrollView className="mt-4" showsVerticalScrollIndicator={false}>
               {curriculums.length === 0 ? (
                 <Text
-                  className="py-6 text-center text-[13px]"
-                  style={{ color: MUTED }}
+                  className="py-6 text-center text-[13px] text-ink-muted dark:text-ink-muted-dark"
                 >
-                  Không có chương trình nào khả dụng.
+                  No curricula available.
                 </Text>
               ) : (
                 curriculums.map((c) => {
@@ -128,11 +127,11 @@ export function CurriculumSelect({
                         setOpen(false);
                       }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Chọn ${c.name}`}
+                      accessibilityLabel={`Select ${c.name}`}
                       className="mb-2 flex-row items-center gap-3 px-4 py-3.5 active:opacity-80"
                       style={{
                         borderRadius: 16,
-                        backgroundColor: "#FFFFFF",
+                        backgroundColor: theme.surface,
                         borderWidth: active ? 1.5 : 0,
                         borderColor: active ? FPT_ORANGE : "transparent",
                         shadowColor: "#000",
@@ -144,12 +143,12 @@ export function CurriculumSelect({
                     >
                       <View className="flex-1">
                         <Text
-                          className="text-[15px] leading-5"
-                          style={{ color: INK, fontWeight: "600" }}
+                          className="text-[15px] leading-5 text-ink dark:text-ink-dark"
+                          style={{ fontWeight: "600" }}
                         >
                           {c.name}
                         </Text>
-                        <Text className="mt-0.5 text-[12px]" style={{ color: MUTED }}>
+                        <Text className="mt-0.5 text-[12px] text-ink-muted dark:text-ink-muted-dark">
                           {c.version}
                           {c.majorName ? ` · ${c.majorName}` : ""}
                         </Text>

@@ -10,8 +10,8 @@ import { AlertCircle } from "lucide-react-native";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 
+import { useThemeColors } from "@/theme/colors";
 const FPT_ORANGE = "#F37021";
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 const DANGER = "#EF4444";
 
@@ -48,11 +48,12 @@ export function AuthField({
   onSubmitEditing,
   returnKeyType,
 }: AuthFieldProps) {
+  const c = useThemeColors();
   const [focused, setFocused] = useState(false);
 
   return (
     <View>
-      <Text className="mb-1.5 text-[13px]" style={{ color: INK, fontWeight: "600" }}>
+      <Text className="mb-1.5 text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }}>
         {label}
       </Text>
       <View
@@ -61,8 +62,8 @@ export function AuthField({
           minHeight: 48,
           borderRadius: 12,
           borderWidth: 1,
-          borderColor: error ? DANGER : focused ? FPT_ORANGE : "#E5E0D8",
-          backgroundColor: "#FFFFFF",
+          borderColor: error ? DANGER : focused ? FPT_ORANGE : c.line,
+          backgroundColor: c.surface,
           opacity: editable ? 1 : 0.6,
         }}
       >
@@ -85,8 +86,7 @@ export function AuthField({
           onSubmitEditing={onSubmitEditing}
           returnKeyType={returnKeyType}
           accessibilityLabel={label}
-          className="flex-1 text-[14px]"
-          style={{ color: INK }}
+          className="flex-1 text-[14px] text-ink dark:text-ink-dark"
         />
       </View>
       {error ? (

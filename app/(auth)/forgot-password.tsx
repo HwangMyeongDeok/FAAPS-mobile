@@ -37,13 +37,14 @@ import {
   type ForgotPasswordInput,
 } from "@/modules/auth/schemas";
 
+import { useThemeColors } from "@/theme/colors";
 const FPT_ORANGE = "#F37021";
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 const DANGER = "#EF4444";
 const SUCCESS = "#10B981";
 
 export default function ForgotPasswordScreen() {
+  const c = useThemeColors();
   const router = useRouter();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export default function ForgotPasswordScreen() {
       setSubmitError(
         error instanceof Error
           ? error.message
-          : "Không thể gửi yêu cầu. Vui lòng thử lại.",
+          : "Couldn't send the request. Please try again.",
       );
     }
   });
@@ -80,7 +81,7 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1" style={{ backgroundColor: "#FAFAFA" }}>
+    <SafeAreaView className="flex-1" style={{ backgroundColor: c.ground }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
@@ -96,28 +97,28 @@ export default function ForgotPasswordScreen() {
             <Pressable
               onPress={() => router.back()}
               accessibilityRole="button"
-              accessibilityLabel="Quay lại"
+              accessibilityLabel="Back"
               hitSlop={10}
               className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-              style={{ backgroundColor: "#F3F4F6" }}
+              style={{ backgroundColor: c.raised }}
             >
-              <ArrowLeft size={20} color={INK} />
+              <ArrowLeft size={20} color={c.ink} />
             </Pressable>
 
             <Text
               accessibilityRole="header"
-              className="mt-4 text-[26px]"
-              style={{ color: INK, fontWeight: "700" }}
+              className="mt-4 text-[26px] text-ink dark:text-ink-dark"
+              style={{ fontWeight: "700" }}
             >
-              Quên mật khẩu
+              Forgot password
             </Text>
-            <Text className="mt-1.5 text-[14px] leading-5" style={{ color: MUTED }}>
-              Nhập email FPT của bạn. Chúng tôi sẽ gửi một liên kết để bạn đặt
-              lại mật khẩu.
+            <Text className="mt-1.5 text-[14px] leading-5 text-ink-muted dark:text-ink-muted-dark">
+              Enter your FPT email and we'll send you a link to reset your
+              password.
             </Text>
           </View>
 
-          <AuthCard title="Gửi liên kết đặt lại mật khẩu">
+          <AuthCard title="Send reset link">
             {sentMessage ? (
               <View
                 className="mb-4 flex-row items-start gap-2 px-3.5 py-3"
@@ -139,7 +140,7 @@ export default function ForgotPasswordScreen() {
               name="email"
               render={({ field: { onChange, onBlur, value } }) => (
                 <AuthField
-                  label="Email FPT"
+                  label="FPT email"
                   icon={<Mail size={17} color={MUTED} />}
                   value={value}
                   onChangeText={onChange}
@@ -173,7 +174,7 @@ export default function ForgotPasswordScreen() {
               onPress={onPressSubmit}
               disabled={isSubmitting}
               accessibilityRole="button"
-              accessibilityLabel="Gửi liên kết đặt lại mật khẩu"
+              accessibilityLabel="Send reset link"
               className="mt-5 flex-row items-center justify-center gap-2 active:opacity-85"
               style={{
                 height: 48,
@@ -188,7 +189,7 @@ export default function ForgotPasswordScreen() {
                 <>
                   <Send size={17} color="#FFFFFF" />
                   <Text className="text-[15px]" style={{ color: "#FFFFFF", fontWeight: "600" }}>
-                    Gửi liên kết
+                    Send link
                   </Text>
                 </>
               )}
@@ -199,12 +200,12 @@ export default function ForgotPasswordScreen() {
           <Pressable
             onPress={() => router.replace("/(auth)/sign-in")}
             accessibilityRole="link"
-            accessibilityLabel="Quay lại đăng nhập"
+            accessibilityLabel="Back to sign in"
             hitSlop={8}
             className="mt-6 items-center"
           >
             <Text className="text-[13px]" style={{ color: FPT_ORANGE, fontWeight: "600" }}>
-              Quay lại đăng nhập
+              Back to sign in
             </Text>
           </Pressable>
 
@@ -213,7 +214,7 @@ export default function ForgotPasswordScreen() {
               className="mt-4 text-center text-[12px]"
               style={{ color: SUCCESS, fontWeight: "600" }}
             >
-              Kiểm tra hộp thư (kể cả thư rác) để lấy liên kết.
+              Check your inbox (and spam folder) for the link.
             </Text>
           ) : null}
         </ScrollView>

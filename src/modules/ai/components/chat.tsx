@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
-import { Animated, Easing, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, Linking, Pressable, Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import type { AiChatMessage, AiChatSource } from "@/types/ai";
+import { router, type Href } from "expo-router";
+import { resolveServerRoute } from "@/lib/navigation";
+import type {
+  AiChatAttachment,
+  AiChatMessage,
+  AiChatSource,
+  AiPlanProposal,
+  AiProposalKind,
+} from "@/types/ai";
 import { ORANGE, ORANGE_DEEP } from "../format";
 
 /**
  * DESIGN (AI Chat polish):
- * - User bubble: nền cam FPT #F37021, text trắng, căn phải.
- * - AI bubble: nền xám nhạt #F3F4F6, text đen #1A1A1A, căn trái.
- * - Không gradient / neon. Whitespace thoáng (mb-3/4, px-4 py-3).
+ * - User bubble: FPT orange #F37021, white text, right-aligned.
+ * - AI bubble: light grey #F3F4F6, ink #1A1A1A, left-aligned.
+ * - No gradients / neon. Roomy spacing (mb-3/4, px-4 py-3).
  */
 export const FPT_ORANGE = "#F37021";
 const AI_BG = "#F3F4F6";
@@ -21,11 +29,11 @@ export function EmptyChatState() {
         <MaterialCommunityIcons name="robot-happy-outline" size={30} color={ORANGE_DEEP} />
       </View>
       <Text className="mt-4 text-center text-[15px] font-bold text-ink dark:text-ink-dark">
-        Bắt đầu trò chuyện mới với AI
+        Start a new conversation with the AI
       </Text>
       <Text className="mt-1.5 text-center text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
-        Trợ lý đọc chương trình đào tạo, quy chế học vụ và đề cương môn học của
-        bạn — rồi trả lời kèm nguồn trích dẫn để bạn kiểm chứng.
+        The assistant reads your curriculum, academic regulations and course
+        syllabi, then answers with cited sources you can check.
       </Text>
     </View>
   );
@@ -37,9 +45,20 @@ interface MessageBlockProps {
   sourcesOpen: boolean;
   onToggleSources: () => void;
   onRate: (messageId: string, wasHelpful: boolean) => void;
+  /** Proposal whose apply/dismiss request is in flight. */
+  decidingProposalId?: string | null;
+  onDecideProposal?: (messageId: string, proposalId: string, decision: "apply" | "dismiss") => void;
 }
 
-export function MessageBlock({ message, isDark, sourcesOpen, onToggleSources, onRate }: MessageBlockProps) {
+export function MessageBlock({
+  message,
+  isDark,
+  sourcesOpen,
+  onToggleSources,
+  onRate,
+  decidingProposalId,
+  onDecideProposal,
+}: MessageBlockProps) {
   const mine = message.sender === "USER";
   if (mine) {
     return (
@@ -96,6 +115,19 @@ export function MessageBlock({ message, isDark, sourcesOpen, onToggleSources, on
             </Text>
           ) : null}
         </View>
+        {message.proposal ? (
+          <ProposalCard
+            proposal={message.proposal}
+            isDark={isDark}
+            deciding={decidingProposalId === message.proposal.id}
+            onDecide={
+              onDecideProposal
+                ? (decision) => onDecideProposal(message.id, message.proposal!.id, decision)
+                : undefined
+            }
+          />
+        ) : null}
+        <AttachmentList attachments={message.attachments} isDark={isDark} />
         {message.sources && message.sources.length > 0 ? (
           <View className="mt-2">
             <Pressable
@@ -129,6 +161,209 @@ export function MessageBlock({ message, isDark, sourcesOpen, onToggleSources, on
           <RatingButton icon="thumb-down-outline" activeIcon="thumb-down" active={message.wasHelpful === false} label="Not a helpful answer" isDark={isDark} onPress={() => onRate(message.id, false)} />
         </View>
       </View>
+    </View>
+  );
+}
+
+/* ── Proposal ─────────────────────────────────────────────────────────────── */
+
+const PROPOSAL_COPY: Record<AiProposalKind, { title: string; apply: string; icon: string }> = {
+  ROADMAP: { title: "Proposed roadmap change", apply: "Apply to my roadmap", icon: "map-marker-path" },
+  DRAFT: { title: "Proposed Draft change", apply: "Update my Draft", icon: "playlist-plus" },
+  TASKS: { title: "Proposed learning tasks", apply: "Add to my plan", icon: "format-list-checks" },
+  GRADES: { title: "Proposed grade update", apply: "Save these marks", icon: "clipboard-text-outline" },
+};
+
+/** A change the assistant prepared; nothing is saved until the student applies it. */
+export function ProposalCard({
+  proposal,
+  isDark,
+  deciding,
+  onDecide,
+}: {
+  proposal: AiPlanProposal;
+  isDark: boolean;
+  deciding: boolean;
+  onDecide?: (decision: "apply" | "dismiss") => void;
+}) {
+  const copy = PROPOSAL_COPY[(proposal.kind ?? "ROADMAP") as AiProposalKind] ?? PROPOSAL_COPY.ROADMAP;
+  const pending = proposal.status === "PENDING";
+  const applied = proposal.status === "APPLIED";
+  const accent = isDark ? "#FFA371" : ORANGE_DEEP;
+
+  return (
+    <View
+      className="mt-2 rounded-2xl border bg-surface p-3.5 dark:bg-surface-dark"
+      style={{ borderColor: isDark ? "#4A2E17" : "#FBD5B8" }}
+    >
+      <View className="flex-row items-start gap-2">
+        <MaterialCommunityIcons name={copy.icon as never} size={17} color={accent} />
+        <View className="flex-1">
+          <Text className="text-[13px] font-bold text-ink dark:text-ink-dark">{copy.title}</Text>
+          {proposal.summary ? (
+            <Text className="mt-1 text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">
+              {proposal.summary}
+            </Text>
+          ) : null}
+        </View>
+        {!pending ? (
+          <View
+            className="flex-row items-center gap-1 rounded-full px-2 py-0.5"
+            style={{ backgroundColor: applied ? "#DCFCE7" : isDark ? "#302A24" : "#F3F4F6" }}
+          >
+            <MaterialCommunityIcons
+              name={applied ? "check-circle" : "close-circle"}
+              size={12}
+              color={applied ? "#047857" : "#6B7280"}
+            />
+            <Text className="text-[11px] font-bold" style={{ color: applied ? "#047857" : "#6B7280" }}>
+              {applied ? "Applied" : "Dismissed"}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {proposal.changes && proposal.changes.length > 0 ? (
+        <View className="mt-2 gap-1">
+          {proposal.changes.map((change, i) => (
+            <Text key={i} className="text-[12px] leading-[17px] text-ink dark:text-ink-dark">
+              • {change}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      {proposal.terms && proposal.terms.length > 0 ? (
+        <View className="mt-2 gap-1">
+          {proposal.terms.map((term) => (
+            <Text key={term.semesterCode} className="text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">
+              <Text className="font-bold text-ink dark:text-ink-dark">{term.semesterCode}</Text> ·{" "}
+              {term.totalCredits} cr · {term.courses.join(", ")}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      {proposal.projectedGraduationTerm ? (
+        <Text className="mt-2 text-[12px] text-ink-muted dark:text-ink-muted-dark">
+          Projected graduation: <Text className="font-bold">{proposal.projectedGraduationTerm}</Text>
+        </Text>
+      ) : null}
+
+      {pending && proposal.warnings && proposal.warnings.length > 0 ? (
+        <View className="mt-2 rounded-xl px-3 py-2" style={{ backgroundColor: isDark ? "#3A2A0B" : "#FFFBEB" }}>
+          <Text className="text-[11px] font-bold text-brand-ink dark:text-brand-ink-dark">
+            Check before applying
+          </Text>
+          {proposal.warnings.map((warning, i) => (
+            <Text key={i} className="mt-0.5 text-[11px] leading-4 text-brand-ink dark:text-brand-ink-dark">
+              • {warning}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      {pending && onDecide ? (
+        <View className="mt-3 flex-row gap-2">
+          <Pressable
+            onPress={() => onDecide("dismiss")}
+            disabled={deciding}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss this proposal"
+            className="flex-1 items-center rounded-xl border border-line py-2.5 active:opacity-70 dark:border-line-dark"
+            style={{ opacity: deciding ? 0.6 : 1 }}
+          >
+            <Text className="text-[13px] font-bold text-ink-muted dark:text-ink-muted-dark">Dismiss</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => onDecide("apply")}
+            disabled={deciding}
+            accessibilityRole="button"
+            accessibilityLabel={copy.apply}
+            className="flex-[1.6] flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 active:opacity-80"
+            style={{ backgroundColor: FPT_ORANGE, opacity: deciding ? 0.6 : 1 }}
+          >
+            {deciding ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text className="text-[13px] font-bold text-white">{copy.apply}</Text>
+            )}
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/* ── Attachments ──────────────────────────────────────────────────────────── */
+
+const ATTACHMENT_ICON: Record<string, string> = {
+  SYLLABUS: "book-open-variant",
+  LEARNING_PLAN: "format-list-checks",
+  DOCUMENT: "file-document-outline",
+  PAGE: "application-outline",
+  WEB: "web",
+  SEARCH: "magnify",
+};
+
+/**
+ * Open an attached link: a FAAPS page goes through the app router (only
+ * routes the app knows), a web link opens in the browser. Anything else is
+ * ignored.
+ */
+function openAttachment(url: string) {
+  if (/^https?:\/\//i.test(url)) {
+    void Linking.openURL(url);
+    return;
+  }
+  const route = resolveServerRoute(url);
+  if (route.ok) router.push(route.href as Href);
+}
+
+const canOpen = (url: string) => /^https?:\/\//i.test(url) || resolveServerRoute(url).ok;
+
+export function AttachmentList({
+  attachments,
+  isDark,
+}: {
+  attachments: AiChatAttachment[] | undefined;
+  isDark: boolean;
+}) {
+  const links = (attachments ?? []).filter((a) => a.url && canOpen(a.url));
+  if (links.length === 0) return null;
+  return (
+    <View className="mt-2 gap-1.5">
+      {links.map((a, i) => (
+        <Pressable
+          key={`${a.url}-${i}`}
+          onPress={() => openAttachment(a.url)}
+          accessibilityRole="link"
+          accessibilityLabel={`Open ${a.title}`}
+          className="flex-row items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
+        >
+          <MaterialCommunityIcons
+            name={(ATTACHMENT_ICON[a.kind] ?? "link-variant") as never}
+            size={16}
+            color={isDark ? "#FFA371" : ORANGE_DEEP}
+          />
+          <View className="flex-1">
+            <Text className="text-[12px] font-bold text-ink dark:text-ink-dark" numberOfLines={1}>
+              {a.courseCode ? `${a.courseCode} · ` : ""}
+              {a.title}
+            </Text>
+            {a.description ? (
+              <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
+                {a.description}
+              </Text>
+            ) : null}
+          </View>
+          <MaterialCommunityIcons
+            name={/^https?:/i.test(a.url) ? "open-in-new" : "chevron-right"}
+            size={15}
+            color="#9CA3AF"
+          />
+        </Pressable>
+      ))}
     </View>
   );
 }

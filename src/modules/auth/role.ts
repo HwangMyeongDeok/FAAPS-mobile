@@ -23,10 +23,10 @@ export const SUPPORTED_ROLE: AppRole = "STUDENT";
  * Keep it in sync with the web client wording.
  */
 export const UNSUPPORTED_ROLE_MESSAGE =
-  "Ứng dụng di động hiện chỉ dành cho Sinh viên. Vui lòng sử dụng phiên bản Web dành cho Giảng viên/Quản trị viên.";
+  "The mobile app is currently for students only. Lecturers and administrators, please use the web version.";
 
 /** The title of the blocking alert. */
-export const UNSUPPORTED_ROLE_ALERT_TITLE = "Không hỗ trợ trên di động";
+export const UNSUPPORTED_ROLE_ALERT_TITLE = "Not supported on mobile";
 
 /**
  * Normalise the `role` field of an `AuthSession`.

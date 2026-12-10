@@ -35,8 +35,7 @@ export function PlanCard({ plan, onPress }: PlanCardProps) {
         <View className="flex-row items-start gap-3">
           {/* Course code block — the orange anchor of the card. */}
           <View
-            className="h-11 w-11 items-center justify-center rounded-xl"
-            style={{ backgroundColor: "#FFF1E7" }}
+            className="h-11 w-11 items-center justify-center rounded-xl bg-brand-tint dark:bg-brand-tint-dark"
           >
             <Text className="text-[13px]" style={{ color: ORANGE, fontWeight: "700" }}>
               {header.courseCode}

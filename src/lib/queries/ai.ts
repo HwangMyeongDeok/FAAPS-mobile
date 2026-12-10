@@ -4,7 +4,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  applyAiProposal,
   createAiConversation,
+  deleteAiConversation,
+  dismissAiProposal,
   getAiConversations,
   getAiMessages,
   getAiRoadmap,
@@ -46,6 +49,34 @@ export function useCreateAiConversation() {
     mutationFn: (title?: string) => createAiConversation(title),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: aiKeys.conversations() });
+    },
+  });
+}
+
+export function useDeleteAiConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: string) => deleteAiConversation(conversationId),
+    onSuccess: (_data, conversationId) => {
+      qc.removeQueries({ queryKey: aiKeys.messages(conversationId) });
+      qc.invalidateQueries({ queryKey: aiKeys.conversations() });
+    },
+  });
+}
+
+/**
+ * Apply or dismiss a proposal from an AI answer. Applying can change the
+ * roadmap, the Draft term, grades or learning tasks, so every cached query
+ * is refreshed afterwards.
+ */
+export function useDecideAiProposal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ proposalId, decision }: { proposalId: string; decision: "apply" | "dismiss" }) =>
+      decision === "apply" ? applyAiProposal(proposalId) : dismissAiProposal(proposalId),
+    onSuccess: (_data, { decision }) => {
+      if (decision === "apply") qc.invalidateQueries();
+      else qc.invalidateQueries({ queryKey: aiKeys.all });
     },
   });
 }

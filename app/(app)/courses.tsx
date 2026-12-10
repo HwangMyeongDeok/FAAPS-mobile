@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
-import { ScreenHeader } from "@/components/ScreenHeader";
+import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { EmptyBlock, ErrorBlock } from "@/components/feedback";
 import { useCourses } from "@/lib/queries/course";
 import { CourseDetailSheet } from "@/modules/curriculum";
@@ -58,9 +58,10 @@ export default function CoursesScreen() {
       <ScreenHeader
         title="Course catalogue"
         subtitle="Search and explore every course in the catalogue"
+        onBack={goBack}
       />
 
-      <View className="px-4 pb-3 pt-2">
+      <View className="px-5 pb-3 pt-3">
         <View className="flex-row items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2 dark:border-line-dark dark:bg-surface-dark">
           <MaterialCommunityIcons name="magnify" size={20} color="#6B7280" />
           <TextInput
@@ -81,7 +82,7 @@ export default function CoursesScreen() {
       </View>
 
       {isError && !isLoading ? (
-        <View className="flex-1 px-4 pt-2">
+        <View className="flex-1 px-5 pt-2">
           <ErrorBlock
             title="Could not load the course list"
             message="Check your connection and try again."
@@ -92,7 +93,7 @@ export default function CoursesScreen() {
         <FlatList
           data={courses}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
           ItemSeparatorComponent={() => <View className="h-2" />}
           refreshControl={
             <RefreshControl

@@ -1,20 +1,7 @@
-import { cn } from "@/lib/utils";
-import { View, type ViewProps } from "react-native";
+import { SkeletonBlock } from "./SkeletonBlock";
 
-interface SkeletonProps extends ViewProps {
-  width?: number | string;
-  height?: number | string;
-}
-
-export function Skeleton({ width, height = 16, className, style, ...props }: SkeletonProps) {
-  return (
-    <View
-      {...props}
-      className={cn("animate-pulse rounded-md bg-muted", className)}
-      style={[
-        { width: width as any, height: height as any },
-        style,
-      ]}
-    />
-  );
-}
+/**
+ * Kept for existing imports — renders the shared `SkeletonBlock` so every
+ * loading placeholder looks the same.
+ */
+export const Skeleton = SkeletonBlock;

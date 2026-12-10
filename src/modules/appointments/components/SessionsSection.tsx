@@ -19,7 +19,6 @@ interface SessionsSectionProps {
   onCancel: (a: BookedAppointment) => void;
 }
 
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 
 /** Upcoming sessions + past/cancelled history. */
@@ -35,12 +34,12 @@ export function SessionsSection({
   return (
     <View className="px-5 pt-6">
       <View className="flex-row items-end justify-between">
-        <Text className="text-[15px]" style={{ color: INK, fontWeight: "700" }}>
-          Buổi gặp sắp tới
+        <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+          Upcoming appointments
         </Text>
         {upcoming.length > 0 ? (
-          <Text className="text-[12px]" style={{ color: MUTED }}>
-            {upcoming.length} đã đặt
+          <Text className="text-[12px] text-ink-muted dark:text-ink-muted-dark">
+            {upcoming.length} booked
           </Text>
         ) : null}
       </View>
@@ -54,8 +53,8 @@ export function SessionsSection({
           <EmptyState
             muted
             icon={<CalendarPlus size={24} color={MUTED} />}
-            title="Chưa có buổi gặp nào"
-            message="Chọn ngày và khung giờ ở trên để đặt buổi gặp đầu tiên với cố vấn."
+            title="No appointments yet"
+            message="Pick a date and time slot above to book your first appointment with your advisor."
           />
         </AppCard>
       ) : (
@@ -75,8 +74,8 @@ export function SessionsSection({
 
       {history.length > 0 ? (
         <View className="mt-5">
-          <Text className="text-[13px]" style={{ color: MUTED, fontWeight: "700" }}>
-            Đã qua / đã huỷ ({history.length})
+          <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "700" }}>
+            Past / cancelled ({history.length})
           </Text>
           <View className="mt-2 gap-2">
             {history.map((a) => {
@@ -84,21 +83,21 @@ export function SessionsSection({
               return (
                 <AppCard key={a.id} padded={false} className="flex-row items-center gap-3 px-4 py-3">
                   <View
-                    className="items-center justify-center rounded-lg px-2 py-1"
-                    style={{ backgroundColor: "#F3F4F6", minWidth: 44 }}
+                    className="items-center justify-center rounded-lg px-2 py-1 bg-raised dark:bg-raised-dark"
+                    style={{ minWidth: 44 }}
                   >
-                    <Text className="text-[13px] tabular-nums" style={{ color: INK, fontWeight: "700" }}>
+                    <Text className="text-[13px] tabular-nums text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
                       {v.day}
                     </Text>
-                    <Text className="text-[9px]" style={{ color: MUTED, fontWeight: "600" }}>
+                    <Text className="text-[9px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
                       {v.mon}
                     </Text>
                   </View>
                   <View className="flex-1">
-                    <Text className="text-[12px] tabular-nums" style={{ color: INK, fontWeight: "600" }}>
+                    <Text className="text-[12px] tabular-nums text-ink dark:text-ink-dark" style={{ fontWeight: "600" }}>
                       {timeOf(a.startTime)} – {timeOf(a.endTime)}
                     </Text>
-                    <Text className="text-[11px]" style={{ color: MUTED }} numberOfLines={1}>
+                    <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
                       {a.reason}
                     </Text>
                   </View>
@@ -129,13 +128,13 @@ export function BookingSuccessBanner({ onDismiss }: { onDismiss: () => void }) {
         </View>
         <View className="flex-1">
           <Text className="text-[13px]" style={{ color: "#047857", fontWeight: "700" }}>
-            Đã đặt buổi gặp
+            Appointment booked
           </Text>
           <Text className="mt-0.5 text-[11px] leading-4" style={{ color: "#047857" }}>
-            Cố vấn sẽ xác nhận qua thông báo. Chi tiết nằm trong danh sách bên dưới.
+            Your advisor will confirm via notification. Details are in the list below.
           </Text>
         </View>
-        <Pressable onPress={onDismiss} hitSlop={10} accessibilityLabel="Đóng thông báo">
+        <Pressable onPress={onDismiss} hitSlop={10} accessibilityLabel="Dismiss notification">
           <X size={16} color="#047857" />
         </Pressable>
       </View>
@@ -174,8 +173,8 @@ export function NoSessionsEmpty() {
       <EmptyState
         muted
         icon={<CalendarPlus size={24} color={MUTED} />}
-        title="Chưa có buổi gặp nào"
-        message="Chọn ngày và khung giờ ở trên để đặt buổi gặp đầu tiên với cố vấn."
+        title="No appointments yet"
+        message="Pick a date and time slot above to book your first appointment with your advisor."
       />
     </AppCard>
   );

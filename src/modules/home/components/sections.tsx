@@ -12,42 +12,42 @@ import { SectionTitle } from "./common";
 export function AiEntryCard() {
   return (
     <View className="px-5 pt-5">
-      <View className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white" style={cardShadow(false)}>
+      <View className="overflow-hidden rounded-2xl border border-line dark:border-line-dark bg-surface dark:bg-surface-dark" style={cardShadow(false)}>
         <View className="flex-row items-center gap-3 px-4 py-3.5">
           <View className="h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: ORANGE }}>
             <MaterialCommunityIcons name="creation" size={20} color="#fff" />
           </View>
           <View className="flex-1">
             <Text className="text-[14px] text-ink" style={{ fontWeight: "700" }}>
-              Trợ lý học vụ AI
+              AI academic assistant
             </Text>
             <Text className="mt-0.5 text-[11px] leading-4 text-ink-muted">
-              Trả lời dựa trên chương trình đào tạo · có trích dẫn
+              Answers based on your curriculum · with citations
             </Text>
           </View>
         </View>
         <View className="flex-row border-t border-rule">
           <Pressable
-            onPress={() => router.push("/(app)/ai-chat")}
+            onPress={() => router.push("/(app)/(tabs)/ai")}
             accessibilityRole="button"
-            accessibilityLabel="Hỏi trợ lý AI"
+            accessibilityLabel="Ask the AI assistant"
             className="flex-1 flex-row items-center justify-center gap-2 py-3.5 active:opacity-70"
           >
             <MaterialCommunityIcons name="message-text-outline" size={17} color={ORANGE} />
             <Text className="text-[13px] font-bold" style={{ color: ORANGE }}>
-              Hỏi AI
+              Ask AI
             </Text>
           </Pressable>
           <View className="w-px bg-rule" />
           <Pressable
             onPress={() => router.push("/(app)/ai-roadmap")}
             accessibilityRole="button"
-            accessibilityLabel="Xem lộ trình AI"
+            accessibilityLabel="View AI roadmap"
             className="flex-1 flex-row items-center justify-center gap-2 py-3.5 active:opacity-70"
           >
             <MaterialCommunityIcons name="map-marker-path" size={17} color={ORANGE} />
             <Text className="text-[13px] font-bold" style={{ color: ORANGE }}>
-              Lộ trình AI
+              AI roadmap
             </Text>
           </Pressable>
         </View>
@@ -60,49 +60,49 @@ export function AiEntryCard() {
 export function AdvisorSection({ advisor, advisorError, isDark, onRetry }: { advisor?: StudentAdvisor | null; advisorError: boolean; isDark: boolean; onRetry: () => void }) {
   return (
     <View className="px-5 pt-5">
-      <SectionTitle title="Cố vấn của bạn" />
-      <View className="mt-3 rounded-2xl border border-[#E5E7EB] bg-white p-4" style={cardShadow(false)}>
+      <SectionTitle title="Your advisor" />
+      <View className="mt-3 rounded-2xl border border-line dark:border-line-dark bg-surface dark:bg-surface-dark p-4" style={cardShadow(false)}>
         {advisorError ? (
           <View className="flex-row items-center gap-3">
             <MaterialCommunityIcons name="cloud-off-outline" size={24} color="#9CA3AF" />
             <View className="flex-1">
               <Text className="text-[13px] text-ink" style={{ fontWeight: "600" }}>
-                Không tải được thông tin cố vấn
+                Couldn't load advisor info
               </Text>
               <Text className="mt-0.5 text-[11px] text-ink-muted">
-                Kiểm tra kết nối và thử lại.
+                Check your connection and try again.
               </Text>
             </View>
-            <Pressable onPress={onRetry} hitSlop={8} className="rounded-full bg-[#F3F4F6] px-3 py-1.5 active:opacity-70">
+            <Pressable onPress={onRetry} hitSlop={8} className="rounded-full bg-raised dark:bg-raised-dark px-3 py-1.5 active:opacity-70">
               <Text className="text-[11px] text-brand-ink" style={{ fontWeight: "700" }}>
-                Thử lại
+                Try again
               </Text>
             </Pressable>
           </View>
         ) : advisor ? (
           <View className="flex-row items-center gap-3">
-            <View className="items-center justify-center rounded-full" style={{ width: 52, height: 52, backgroundColor: "#FFF1E7" }}>
-              <Text className="text-lg" style={{ color: "#B45309", fontWeight: "700" }}>
+            <View className="items-center justify-center rounded-full bg-brand-tint dark:bg-brand-tint-dark" style={{ width: 52, height: 52 }}>
+              <Text className="text-lg text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "700" }}>
                 {initials(advisor.fullName)}
               </Text>
             </View>
             <View className="flex-1">
               <Text className="text-[15px] text-ink" style={{ fontWeight: "700" }}>
-                {advisor.fullName ?? "Cố vấn học tập"}
+                {advisor.fullName ?? "Academic advisor"}
               </Text>
               <Text className="mt-0.5 text-[11px] text-ink-muted" numberOfLines={1}>
-                {advisor.email ?? advisor.specialization ?? advisor.groupName ?? "Chưa có email"}
+                {advisor.email ?? advisor.specialization ?? advisor.groupName ?? "No email yet"}
               </Text>
-              <View className="mt-1.5 self-start rounded-full bg-[#F3F4F6] px-2.5 py-1">
+              <View className="mt-1.5 self-start rounded-full bg-raised dark:bg-raised-dark px-2.5 py-1">
                 <Text className="text-[10px] text-ink-muted" style={{ fontWeight: "600" }}>
-                  {advisor.specialization ?? advisor.groupName ?? "Cố vấn"}
+                  {advisor.specialization ?? advisor.groupName ?? "Advisor"}
                 </Text>
               </View>
             </View>
             <Pressable
-              onPress={() => router.push("/(app)/advising")}
+              onPress={() => router.push("/(app)/(tabs)/appointments?view=tickets")}
               accessibilityRole="button"
-              accessibilityLabel={`Nhắn tin cho ${advisor.fullName ?? "cố vấn"}`}
+              accessibilityLabel={`Message ${advisor.fullName ?? "advisor"}`}
               className="h-11 w-11 items-center justify-center rounded-full active:opacity-70"
               style={{ backgroundColor: ORANGE }}
             >
@@ -111,7 +111,7 @@ export function AdvisorSection({ advisor, advisorError, isDark, onRetry }: { adv
           </View>
         ) : (
           <Text className="text-[13px] text-ink-muted">
-            Bạn chưa được phân công cố vấn học tập. Liên hệ văn phòng học vụ để được hỗ trợ.
+            You haven't been assigned an academic advisor yet. Contact the academic office for help.
           </Text>
         )}
       </View>
@@ -127,8 +127,8 @@ export function RemindersSection({ notifications, unreadCount }: { notifications
   if (items.length === 0) return null;
   return (
     <View className="px-5 pt-5">
-      <SectionTitle title="Nhắc nhở" action={`${unreadCount} mới`} onPress={() => router.push("/(app)/(tabs)/notifications")} />
-      <View className="mt-3 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white">
+      <SectionTitle title="Reminders" action={`${unreadCount} new`} onPress={() => router.push("/(app)/notifications")} />
+      <View className="mt-3 overflow-hidden rounded-2xl border border-line dark:border-line-dark bg-surface dark:bg-surface-dark">
         {items.slice(0, 3).map((n: AppNotification, i: number) => (
           <View key={n.id}>
             <View className="flex-row items-start gap-3 p-4">
@@ -139,9 +139,9 @@ export function RemindersSection({ notifications, unreadCount }: { notifications
                     {n.title}
                   </Text>
                   {!n.isRead ? (
-                    <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: "#FFF1E7" }}>
+                    <View className="rounded-full bg-brand-tint px-2 py-0.5 dark:bg-brand-tint-dark">
                       <Text className="text-[10px] text-brand-ink" style={{ fontWeight: "700" }}>
-                        MỚI
+                        NEW
                       </Text>
                     </View>
                   ) : null}
@@ -168,22 +168,22 @@ export function CatalogPreview({ courses }: { courses: Course[] }) {
   return (
     <View className="pt-5">
       <View className="px-5">
-        <SectionTitle title="Danh mục môn học" action="Xem tất cả" onPress={() => router.push("/(app)/(tabs)/courses")} />
+        <SectionTitle title="Course catalogue" action="See all" onPress={() => router.push("/(app)/courses")} />
       </View>
       <View className="mt-3 flex-row gap-3 px-5">
         {courses.slice(0, 6).map((c) => (
           <Pressable
             key={c.id}
-            onPress={() => router.push("/(app)/(tabs)/courses")}
-            className="w-[200px] rounded-2xl border border-[#E5E7EB] bg-white p-4 active:opacity-90"
+            onPress={() => router.push("/(app)/courses")}
+            className="w-[200px] rounded-2xl border border-line dark:border-line-dark bg-surface dark:bg-surface-dark p-4 active:opacity-90"
           >
             <View className="flex-row items-center justify-between">
-              <Text className="text-[11px]" style={{ color: "#B45309", fontWeight: "700" }}>
+              <Text className="text-[11px] text-brand-ink dark:text-brand-ink-dark" style={{ fontWeight: "700" }}>
                 {c.code}
               </Text>
-              <View className="rounded-full bg-[#F3F4F6] px-2 py-0.5">
+              <View className="rounded-full bg-raised dark:bg-raised-dark px-2 py-0.5">
                 <Text className="text-[10px] text-ink-muted" style={{ fontWeight: "700" }}>
-                  {c.credits} tc
+                  {c.credits} cr
                 </Text>
               </View>
             </View>
@@ -193,7 +193,7 @@ export function CatalogPreview({ courses }: { courses: Course[] }) {
             <View className="mt-3 flex-row items-center gap-1">
               <MaterialCommunityIcons name="arrow-right" size={14} color={ORANGE} />
               <Text className="text-[11px]" style={{ color: ORANGE, fontWeight: "700" }}>
-                Xem chi tiết
+                View details
               </Text>
             </View>
           </Pressable>
@@ -206,7 +206,7 @@ export function CatalogPreview({ courses }: { courses: Course[] }) {
 /** Footer meta strip. */
 export function StudyMetaFooter({ profile, stats }: { profile: StudentProfile; progress?: AcademicProgress | null; stats: { pct: number } }) {
   return (
-    <View className="mx-5 mt-6 rounded-2xl bg-[#F3F4F6] p-4">
+    <View className="mx-5 mt-6 rounded-2xl bg-raised dark:bg-raised-dark p-4">
       <View className="flex-row items-center justify-between">
         <Text className="text-[11px] text-ink-muted" style={{ fontWeight: "600" }}>
           {profile.majorName ?? "FAAPS"}
@@ -217,7 +217,7 @@ export function StudyMetaFooter({ profile, stats }: { profile: StudentProfile; p
         <Progress value={stats.pct} color="primary" />
       </View>
       <Text className="mt-2 text-center text-[10px] text-ink-faint">
-        FAAPS · FPT University HCMC — đồng hành cùng bạn đến ngày tốt nghiệp
+        FAAPS · FPT University HCMC — with you all the way to graduation
       </Text>
     </View>
   );

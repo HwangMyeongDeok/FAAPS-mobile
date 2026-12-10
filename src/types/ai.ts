@@ -2,7 +2,7 @@
  * AI Assistant domain types — mirrors `StudentAiDtos`.
  *
  * Two surfaces share one service layer:
- *   • `ai-chat.tsx`    — a conversational thread with cited sources
+ *   • `AiChatView`     — a conversational thread with cited sources
  *   • `ai-roadmap.tsx` — a generated semester-by-semester study plan
  */
 
@@ -22,6 +22,43 @@ export interface AiChatSource {
   rankPosition: number | null;
 }
 
+/**
+ * `StudentAiDtos.AiChatAttachmentDto` — a link attached to an answer: a
+ * syllabus, a learning-plan resource, a document or a FAAPS page.
+ */
+export interface AiChatAttachment {
+  kind: string;
+  title: string;
+  url: string;
+  description: string | null;
+  courseCode: string | null;
+}
+
+/** What an AI proposal changes. Older proposals have no kind (= ROADMAP). */
+export type AiProposalKind = "ROADMAP" | "DRAFT" | "TASKS" | "GRADES";
+
+/** `StudentAiDtos.AiProposalTermDto` */
+export interface AiProposalTerm {
+  semesterCode: string;
+  totalCredits: number;
+  courses: string[];
+}
+
+/**
+ * `StudentAiDtos.AiPlanProposalDto` — a change the assistant prepared;
+ * `PENDING` until the student applies or dismisses it.
+ */
+export interface AiPlanProposal {
+  id: string;
+  status: "PENDING" | "APPLIED" | "DISMISSED" | string;
+  summary: string | null;
+  changes: string[] | null;
+  warnings: string[] | null;
+  terms: AiProposalTerm[] | null;
+  projectedGraduationTerm: string | null;
+  kind: AiProposalKind | null;
+}
+
 /** `StudentAiDtos.AiChatMessageDto` */
 export interface AiChatMessage {
   id: string;
@@ -37,6 +74,10 @@ export interface AiChatMessage {
   wasHelpful: boolean | null;
   feedback: string | null;
   createdAt: string;
+  /** Links attached to an assistant answer (may be missing on old messages). */
+  attachments?: AiChatAttachment[];
+  /** A change the assistant proposed in this answer, if any. */
+  proposal?: AiPlanProposal | null;
 }
 
 /** `StudentAiDtos.SendAiMessageResultDto` */

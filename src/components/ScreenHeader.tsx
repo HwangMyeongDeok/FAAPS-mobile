@@ -1,6 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, Text, useColorScheme, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+
+import { useThemeColors } from "@/theme/colors";
 
 interface ScreenHeaderProps {
   title: string;
@@ -8,59 +10,17 @@ interface ScreenHeaderProps {
   right?: React.ReactNode;
   /** Renders a back chevron that pops the current screen. */
   onBack?: () => void;
-  /**
-   * Which palette the header wears.
-   *
-   * · "framed" (default) — the current FAAPS warm-paper theme: warm ground
-   *   surfaces, warm hairlines, dark-mode aware. Used by every screen
-   *   rebuilt on the new design language.
-   * · "legacy" — the original shadcn/slate palette, kept for the three tabs
-   *   that have not been restyled yet.
-   */
-  variant?: "framed" | "legacy";
 }
 
-export function ScreenHeader({
-  title,
-  subtitle,
-  right,
-  onBack,
-  variant = "framed",
-}: ScreenHeaderProps) {
-  const scheme = useColorScheme();
-  const isDark = scheme === "dark";
-
-  const framed = variant === "framed";
-
-  // Legacy headers keep the slate palette; framed ones follow the warm ink.
-  const chevronColor = framed
-    ? isDark
-      ? "#F7F2EC"
-      : "#1A1A1A"
-    : isDark
-      ? "#F8FAFC"
-      : "#0F172A";
-  const titleColor = framed
-    ? isDark
-      ? "#F7F2EC"
-      : "#1A1A1A"
-    : isDark
-      ? "#FFFFFF"
-      : "#0F172A";
-  const subtitleColor = framed
-    ? isDark
-      ? "#A79C93"
-      : "#6B7280"
-    : isDark
-      ? "#94A3B8"
-      : "#64748B";
+/**
+ * The one screen header of the app: surface bar, 24px bold title, optional
+ * subtitle, back chevron and right-hand slot.
+ */
+export function ScreenHeader({ title, subtitle, right, onBack }: ScreenHeaderProps) {
+  const c = useThemeColors();
 
   return (
-    <View
-      className={framed
-        ? "border-b border-line bg-surface px-5 pt-4 pb-4 dark:border-line-dark dark:bg-surface-dark"
-        : "bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-5 pt-4 pb-4"}
-    >
+    <View className="border-b border-line bg-surface px-5 pb-4 pt-4 dark:border-line-dark dark:bg-surface-dark">
       <View className="flex-row items-center justify-between">
         {onBack ? (
           <Pressable
@@ -68,18 +28,21 @@ export function ScreenHeader({
             accessibilityRole="button"
             accessibilityLabel="Go back"
             hitSlop={10}
-            className="-ml-2 mr-1 h-10 w-10 items-center justify-center rounded-full active:bg-slate-100 dark:active:bg-slate-800"
+            className="-ml-2 mr-1 h-10 w-10 items-center justify-center rounded-full active:bg-raised dark:active:bg-raised-dark"
           >
-            <MaterialCommunityIcons name="chevron-left" size={26} color={chevronColor} />
+            <MaterialCommunityIcons name="chevron-left" size={26} color={c.ink} />
           </Pressable>
         ) : null}
 
         <View className="flex-1 pr-3">
-          <Text className="text-2xl font-bold" style={{ color: titleColor }}>
+          <Text className="text-2xl font-bold text-ink dark:text-ink-dark" numberOfLines={1}>
             {title}
           </Text>
           {subtitle ? (
-            <Text className="mt-1 text-sm" style={{ color: subtitleColor }}>
+            <Text
+              className="mt-1 text-sm text-ink-muted dark:text-ink-muted-dark"
+              numberOfLines={2}
+            >
               {subtitle}
             </Text>
           ) : null}

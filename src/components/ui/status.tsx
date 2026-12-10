@@ -57,13 +57,13 @@ export function StatusBadge({ status }: { status: string }) {
 
 /** Thin divider used between list rows. */
 export function RowDivider() {
-  return <View className="h-px bg-[#E5E7EB] dark:bg-[#2C2620]" />;
+  return <View className="h-px bg-line dark:bg-line-dark" />;
 }
 
 /** Small caption used under a card title. */
 export function Caption({ children }: { children: React.ReactNode }) {
   return (
-    <Text className="text-[12px] leading-[17px]" style={{ color: "#6B7280" }}>
+    <Text className="text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">
       {children}
     </Text>
   );

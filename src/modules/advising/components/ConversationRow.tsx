@@ -12,7 +12,6 @@ interface ConversationRowProps {
 }
 
 const ORANGE = "#F37021";
-const INK = "#1A1A1A";
 const MUTED = "#6B7280";
 
 /** One inbox card: icon, title, status badge + relative time. */
@@ -31,22 +30,25 @@ export function ConversationRow({ conversation, onPress }: ConversationRowProps)
     >
       <AppCard className="flex-row items-center gap-3">
         <View
-          className="h-11 w-11 items-center justify-center rounded-full"
-          style={{ backgroundColor: open ? "#FFF1E7" : "#F3F4F6" }}
+          className={
+            open
+              ? "h-11 w-11 items-center justify-center rounded-full bg-brand-tint dark:bg-brand-tint-dark"
+              : "h-11 w-11 items-center justify-center rounded-full bg-raised dark:bg-raised-dark"
+          }
         >
           <MessageCircle size={19} color={open ? ORANGE : MUTED} />
         </View>
         <View className="flex-1">
           <Text
-            className="text-[15px] leading-5"
-            style={{ color: INK, fontWeight: open ? "700" : "600" }}
+            className="text-[15px] leading-5 text-ink dark:text-ink-dark"
+            style={{ fontWeight: open ? "700" : "600" }}
             numberOfLines={1}
           >
             {conversation.title}
           </Text>
           <View className="mt-1.5 flex-row items-center gap-2">
             <StatusBadge status={conversation.status} />
-            <Text className="text-[11px]" style={{ color: MUTED }}>
+            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
               {timeAgo(conversation.updatedAt)}
             </Text>
           </View>
