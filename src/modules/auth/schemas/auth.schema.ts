@@ -17,7 +17,6 @@ const accountFields = {
   password: z.string().min(8, "Password must be at least 8 characters"),
   studentCode: z.string().min(6, "Invalid student ID"),
 };
-
 export const signUpSchema = z
   .object({
     full_name: z.string().min(2, "Name must be at least 2 characters"),
@@ -43,37 +42,15 @@ export const updatePasswordSchema = z
   });
 
 /**
- * Register form — mirrors the backend `RegisterRequest`.
+ * Register form rules live in `register.schema.ts`.
  *
- * The backend (`StudentRegistrationController.RegisterRequest`) requires:
- *   fullName, email, password, dateOfBirth, studentCode, phone
- * and accepts an optional `curriculumVersionId`.
- *
- * `dateOfBirth` is sent as an ISO local date (`yyyy-MM-dd`) because the
- * backend binds it to a `LocalDate`.
+ * They are not re-exported here to keep a single export path
+ * (`@/modules/auth/schemas` → `register.schema`).
  */
-export const registerSchema = z
-  .object({
-    fullName: z.string().min(2, "Full name must be at least 2 characters"),
-    email: accountFields.email,
-    password: accountFields.password,
-    confirmPassword: z.string(),
-    studentCode: accountFields.studentCode,
-    phone: z.string().min(8, "Phone number must be at least 8 digits"),
-    dateOfBirth: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date of birth must be in YYYY-MM-DD format"),
-    curriculumVersionId: z.string().optional(),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
-    path: ["confirmPassword"],
-  });
 
 export type SignInInput = z.infer<typeof signInSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;
 export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>;
-export type RegisterInput = z.infer<typeof registerSchema>;
 
 /**
  * Forgot-password form — a single email field.

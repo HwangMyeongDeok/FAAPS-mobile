@@ -5,8 +5,12 @@
  * The values mirror the semantic tokens in `tailwind.config.js` (ground,
  * surface, line, ink, …). Keep both in sync: classes for layout, this hook
  * for props, so light and dark always match.
+ *
+ * The active scheme comes from `useThemeStore` (light / dark / system) so
+ * that forcing a theme in-app repaints these colours too, not only the
+ * NativeWind classes.
  */
-import { useColorScheme } from "react-native";
+import { useThemeScheme, type ResolvedScheme } from "@/stores/theme";
 
 export interface ThemeColors {
   ground: string;
@@ -75,8 +79,13 @@ const dark: ThemeColors = {
 
 export const themeColors = { light, dark };
 
+/** Colours for a known scheme (usable outside React, e.g. navigator options). */
+export function colorsFor(scheme: ResolvedScheme): ThemeColors {
+  return scheme === "dark" ? dark : light;
+}
+
 export function useThemeColors(): ThemeColors {
-  return useColorScheme() === "dark" ? dark : light;
+  return colorsFor(useThemeScheme());
 }
 
 /** Soft card shadow; disappears in dark mode where it reads as a smudge. */

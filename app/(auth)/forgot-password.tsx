@@ -40,7 +40,6 @@ import {
 import { useThemeColors } from "@/theme/colors";
 const FPT_ORANGE = "#F37021";
 const MUTED = "#6B7280";
-const DANGER = "#EF4444";
 const SUCCESS = "#10B981";
 
 export default function ForgotPasswordScreen() {
@@ -113,23 +112,15 @@ export default function ForgotPasswordScreen() {
               Forgot password
             </Text>
             <Text className="mt-1.5 text-[14px] leading-5 text-ink-muted dark:text-ink-muted-dark">
-              Enter your FPT email and we'll send you a link to reset your
+              Enter your FPT email and we{"\u2019"}ll send you a link to reset your
               password.
             </Text>
           </View>
 
           <AuthCard title="Send reset link">
             {sentMessage ? (
-              <View
-                className="mb-4 flex-row items-start gap-2 px-3.5 py-3"
-                style={{
-                  borderRadius: 12,
-                  backgroundColor: "#ECFDF5",
-                  borderWidth: 1,
-                  borderColor: "#A7F3D0",
-                }}
-              >
-                <Text className="flex-1 text-[12px] leading-4" style={{ color: "#047857" }}>
+              <View className="mb-4 flex-row items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 dark:border-emerald-800 dark:bg-emerald-950">
+                <Text className="flex-1 text-[12px] leading-4 text-emerald-700 dark:text-emerald-300">
                   {sentMessage}
                 </Text>
               </View>
@@ -154,17 +145,9 @@ export default function ForgotPasswordScreen() {
             />
 
             {submitError ? (
-              <View
-                className="mt-4 flex-row items-start gap-2 px-3.5 py-3"
-                style={{
-                  borderRadius: 12,
-                  backgroundColor: "#FEF2F2",
-                  borderWidth: 1,
-                  borderColor: "#FECACA",
-                }}
-              >
-                <AlertCircle size={16} color={DANGER} style={{ marginTop: 1 }} />
-                <Text className="flex-1 text-[12px] leading-4" style={{ color: DANGER }}>
+              <View className="mt-4 flex-row items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 dark:border-red-800 dark:bg-red-950">
+                <AlertCircle size={16} className="text-red-600 dark:text-red-300" color={c.danger} style={{ marginTop: 1 }} />
+                <Text className="flex-1 text-[12px] leading-4 text-red-700 dark:text-red-300">
                   {submitError}
                 </Text>
               </View>

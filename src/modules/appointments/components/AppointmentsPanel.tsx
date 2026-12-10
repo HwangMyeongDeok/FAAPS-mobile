@@ -273,7 +273,6 @@ export function AppointmentsPanel({ onUpcomingCount }: AppointmentsPanelProps) {
             cancelReason={cancelReason}
             cancelCustom={cancelCustom}
             pending={cancel.isPending}
-            isDark={isDark}
             onPickReason={(r) => {
               setCancelReason(r);
               setCancelCustom("");

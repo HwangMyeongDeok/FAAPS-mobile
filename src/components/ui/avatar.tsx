@@ -29,7 +29,7 @@ export function Avatar({ src, name = "?", size = "md", className }: AvatarProps)
   return (
     <View
       className={cn(
-        "rounded-full bg-muted items-center justify-center overflow-hidden shrink-0",
+        "rounded-full bg-raised dark:bg-raised-dark items-center justify-center overflow-hidden shrink-0",
         sizeMap[size],
         className
       )}
@@ -37,7 +37,7 @@ export function Avatar({ src, name = "?", size = "md", className }: AvatarProps)
       {src ? (
         <Image source={{ uri: src }} className="h-full w-full" />
       ) : (
-        <Text className="font-semibold text-muted-foreground">
+        <Text className="font-semibold text-ink-muted dark:text-ink-muted-dark">
           {initials(name)}
         </Text>
       )}

@@ -11,21 +11,21 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import {
-  getCurrentSession,
-  restoreSession,
-  signIn as signInRequest,
-  signOut as signOutRequest,
-} from "@/lib/api/auth";
+import { bootstrapSession, signIn as signInRequest, signOut as signOutRequest } from "@/lib/api/auth";
 import { clearSession, writeSession } from "@/lib/api/token";
 import type { AuthCredentials, AuthSession } from "@/types";
 
 interface AuthState {
   session: AuthSession | null;
   status: "unknown" | "unauthenticated" | "authenticating" | "authenticated";
+  /** Set when the refresh failed: sign-in shows "your session has ended". */
+  sessionExpired: boolean;
   hydrate: () => Promise<void>;
   signIn: (credentials: AuthCredentials) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Called by the HTTP layer when a refresh attempt failed for good. */
+  markSessionExpired: () => void;
+  clearExpiredNotice: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -33,16 +33,16 @@ export const useAuthStore = create<AuthState>()(
     (set) => ({
       session: null,
       status: "unknown",
+      sessionExpired: false,
 
       hydrate: async () => {
         // `persist` restores the snapshot from storage; it is only a hint.
-        // The cookie jar is the real session, so ask the backend who we are
-        // and fall back to a refresh when the session cookie expired.
-        const restored = await restoreSession();
-        const current = restored ?? (await getCurrentSession());
+        // `/auth/me` first, refresh only on 401 (see bootstrapSession) so the
+        // refresh token is not rotated on every launch.
+        const current = await bootstrapSession();
         if (current) {
           await writeSession(current);
-          set({ session: current, status: "authenticated" });
+          set({ session: current, status: "authenticated", sessionExpired: false });
         } else {
           await clearSession();
           set({ session: null, status: "unauthenticated" });
@@ -50,7 +50,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       signIn: async (credentials) => {
-        set({ status: "authenticating" });
+        set({ status: "authenticating", sessionExpired: false });
         try {
           const session = await signInRequest(credentials);
           await writeSession(session);
@@ -63,17 +63,19 @@ export const useAuthStore = create<AuthState>()(
 
       signOut: async () => {
         // Local-first: the session must always be dropped locally, even if
-        // the server call fails. `signOutRequest` already swallows the 404
-        // from the missing `/api/auth/logout` endpoint (GAP-1), and the
-        // try/catch here guards against any other transport failure.
+        // the server call fails. The caller surfaces a server-side failure.
         try {
           await signOutRequest();
-        } catch {
-          /* best-effort server-side invalidation */
+        } finally {
+          await clearSession();
+          set({ session: null, status: "unauthenticated", sessionExpired: false });
         }
-        await clearSession();
-        set({ session: null, status: "unauthenticated" });
       },
+
+      markSessionExpired: () =>
+        set({ session: null, status: "unauthenticated", sessionExpired: true }),
+
+      clearExpiredNotice: () => set({ sessionExpired: false }),
     }),
     {
       name: "faaps.auth",

@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
 import { StatusBadge } from "@/components/ui/status";
 import type { BookedAppointment } from "@/types";
+import { useThemeColors } from "@/theme/colors";
 import { shortDate, dateOf, timeOf } from "../format";
 import { AppointmentCard } from "./AppointmentCard";
 
@@ -114,28 +115,29 @@ export function SessionsSection({
 
 /** Green success banner shown right after a booking. */
 export function BookingSuccessBanner({ onDismiss }: { onDismiss: () => void }) {
+  const c = useThemeColors();
   return (
     <View className="px-5 pt-4">
       <View
         className="flex-row items-center gap-3 rounded-2xl px-4 py-3.5"
-        style={{ backgroundColor: "#ECFDF5", borderWidth: 1, borderColor: "#A7F3D0" }}
+        style={{ backgroundColor: c.successTint, borderWidth: 1, borderColor: c.success }}
       >
         <View
           className="h-9 w-9 items-center justify-center rounded-full"
-          style={{ backgroundColor: "#10B981" }}
+          style={{ backgroundColor: c.success }}
         >
-          <Check size={18} color="#FFFFFF" />
+          <Check size={18} color={c.onBrand} />
         </View>
         <View className="flex-1">
-          <Text className="text-[13px]" style={{ color: "#047857", fontWeight: "700" }}>
+          <Text className="text-[13px]" style={{ color: c.success, fontWeight: "700" }}>
             Appointment booked
           </Text>
-          <Text className="mt-0.5 text-[11px] leading-4" style={{ color: "#047857" }}>
+          <Text className="mt-0.5 text-[11px] leading-4" style={{ color: c.success }}>
             Your advisor will confirm via notification. Details are in the list below.
           </Text>
         </View>
         <Pressable onPress={onDismiss} hitSlop={10} accessibilityLabel="Dismiss notification">
-          <X size={16} color="#047857" />
+          <X size={16} color={c.success} />
         </Pressable>
       </View>
     </View>
@@ -144,12 +146,13 @@ export function BookingSuccessBanner({ onDismiss }: { onDismiss: () => void }) {
 
 /** Bottom toast for non-blocking errors. */
 export function AppointmentToast({ message }: { message: string }) {
+  const c = useThemeColors();
   return (
     <View pointerEvents="none" className="absolute inset-x-0 bottom-6 items-center px-6">
       <View
         className="w-full max-w-md flex-row items-center gap-2.5 rounded-xl px-4 py-3"
         style={{
-          backgroundColor: "#1A1A1A",
+          backgroundColor: c.ink,
           shadowColor: "#000",
           shadowOpacity: 0.25,
           shadowRadius: 12,
@@ -157,8 +160,8 @@ export function AppointmentToast({ message }: { message: string }) {
           elevation: 6,
         }}
       >
-        <AlertCircle size={18} color="#FCA5A5" />
-        <Text className="flex-1 text-[12px] leading-4" style={{ color: "#FFFFFF" }}>
+        <AlertCircle size={18} color={c.danger} />
+        <Text className="flex-1 text-[12px] leading-4" style={{ color: c.ground }}>
           {message}
         </Text>
       </View>

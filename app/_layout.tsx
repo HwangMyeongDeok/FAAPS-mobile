@@ -3,29 +3,74 @@ import "../global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useMemo } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useEffect, useMemo, useRef } from "react";
+import { ActivityIndicator, Appearance, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { useAuthStore } from "@/stores/auth";
+import { useThemeStore, useThemeScheme } from "@/stores/theme";
 import { useAppFocusManager } from "@/hooks/useAppFocusManager";
 import { useWebDarkMode } from "@/hooks/useWebDarkMode";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { onSessionExpired, setApiErrorListener } from "@/lib/http";
+import { toast } from "@/lib/toast";
+import { apiErrorMessage, apiErrorStatus } from "@/lib/apiError";
+import { colorsFor } from "@/theme/colors";
+import { LoopbackBanner } from "@/components/LoopbackBanner";
+import { Toaster } from "@/components/Toaster";
 
 export default function RootLayout() {
-  // Boot the auth store from persistent storage on first mount.
   const hydrate = useAuthStore((s) => s.hydrate);
+  const markSessionExpired = useAuthStore((s) => s.markSessionExpired);
   const status = useAuthStore((s) => s.status);
+  const hydrateTheme = useThemeStore((s) => s.hydrate);
+  const setSystemScheme = useThemeStore((s) => s.setSystemScheme);
+  const scheme = useThemeScheme();
+  const palette = colorsFor(scheme);
 
+  // Dùng useRef để chặn việc gọi hydrate 2 lần trong React 18 Strict Mode
+  const hasHydrated = useRef(false);
+
+  // Pause polling while the app is in the background, and keep the OS
+  // appearance in sync with the "system" theme option.
+  useOnlineStatus();
+  useAppFocusManager();
   useWebDarkMode();
 
-  // Tell TanStack Query when the app is actually in the foreground, so
-  // polling queries (e.g. the unread notification count) pause while the
-  // app is in the background instead of draining the battery.
-  useAppFocusManager();
-
   useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+    if (!hasHydrated.current) {
+      hasHydrated.current = true;
+      hydrateTheme();
+      hydrate();
+    }
+    // Intentionally runs once: hydrate must not repeat on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Any request whose refresh failed lands back on sign-in with a notice.
+  useEffect(() => onSessionExpired(() => markSessionExpired()), [markSessionExpired]);
+
+  // Global error reporting (the mobile equivalent of the web axios interceptor):
+  // silent for the expected auth-bootstrap misses and for 400s, which forms show inline.
+  useEffect(() => {
+    setApiErrorListener((error, path) => {
+      const suppressed = ["/api/auth/me", "/api/auth/csrf", "/api/auth/refresh"].some((p) => path.includes(p));
+      if (suppressed) return;
+      const status = apiErrorStatus(error);
+      if (status === 400) return;
+      if (status === 401 && path.includes("/api/auth/")) return;
+      toast.error(apiErrorMessage(error));
+    });
+    return () => setApiErrorListener(null);
+  }, []);
+
+  // Track the OS scheme so "system" mode follows it live.
+  useEffect(() => {
+    const sub = Appearance.addChangeListener(({ colorScheme }) =>
+      setSystemScheme(colorScheme === "dark" ? "dark" : "light"),
+    );
+    return () => sub.remove();
+  }, [setSystemScheme]);
 
   const queryClient = useMemo(
     () =>
@@ -43,12 +88,10 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
-        <StatusBar style="auto" />
+        <StatusBar style={scheme === "dark" ? "light" : "dark"} />
         {status === "unknown" ? (
-          // Wait for the persisted session to be restored before deciding
-          // where to route — show a spinner instead of a blank screen.
           <View className="flex-1 items-center justify-center bg-ground dark:bg-ground-dark">
-            <ActivityIndicator color="#F37021" size="large" />
+            <ActivityIndicator color={palette.brand} size="large" />
           </View>
         ) : (
           <Stack screenOptions={{ headerShown: false }}>
@@ -56,6 +99,9 @@ export default function RootLayout() {
             <Stack.Screen name="(app)" />
           </Stack>
         )}
+        {/* Rendered last so the blocking overlay sits above the router. */}
+        <LoopbackBanner />
+        <Toaster />
       </SafeAreaProvider>
     </QueryClientProvider>
   );

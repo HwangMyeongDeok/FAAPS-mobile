@@ -39,7 +39,7 @@ export function CardDescription({ className, ...props }: ViewProps) {
   return (
     <View
       {...props}
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn("text-sm text-ink-muted dark:text-ink-muted-dark", className)}
     />
   );
 }

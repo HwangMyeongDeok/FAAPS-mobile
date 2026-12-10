@@ -1,1 +1,4 @@
 {"ts":1795478579,"session_id":"866b5596","ide":"antigravity","task_type":"feature","tokens_used":0,"tokens_baseline":0,"files_consulted":22,"files_avoided":0,"graph_hits":0}
+{"ts":1796917998,"session_id":"b72b0a24","ide":"cursor","task_type":"implement","tokens_used":2800,"tokens_baseline":22000,"files_consulted":1600,"files_avoided":700,"graph_hits":9}
+{"ts":1796924696,"session_id":"fc290a8c","ide":"cursor","task_type":"refactor","tokens_used":900,"tokens_baseline":6000,"files_consulted":700,"files_avoided":300,"graph_hits":3}
+{"ts":1796946241,"session_id":"efe62067","ide":"cursor","task_type":"implement","tokens_used":3100,"tokens_baseline":21000,"files_consulted":2100,"files_avoided":800,"graph_hits":11}

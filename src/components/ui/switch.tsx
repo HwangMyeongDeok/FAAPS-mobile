@@ -35,7 +35,7 @@ export function Switch({ checked = false, onCheckedChange, disabled, className }
       accessibilityState={{ checked, disabled }}
       className={cn(
         "h-6 w-11 shrink-0 items-center rounded-full p-1",
-        checked ? "bg-primary" : "bg-muted",
+        checked ? "bg-primary" : "bg-raised dark:bg-raised-dark",
         disabled && "opacity-50",
         className
       )}

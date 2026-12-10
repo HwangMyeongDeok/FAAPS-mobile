@@ -106,7 +106,7 @@ export function CurriculumSelect({
               Curriculum
             </Text>
             <Text className="mt-1 text-[13px] text-ink-muted dark:text-ink-muted-dark">
-              Choose the curriculum you're enrolled in.
+              Choose the curriculum you{"\u2019"}re enrolled in.
             </Text>
 
             <ScrollView className="mt-4" showsVerticalScrollIndicator={false}>

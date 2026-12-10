@@ -12,6 +12,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Sheet } from "@/components/ui";
 import { Progress } from "@/components/ui/progress";
 import { useCourseLearningPlan, useToggleCourseLearningTask } from "@/lib/queries/course-learning-plan";
+import { useThemeColors } from "@/theme/colors";
 import type { CoursePlanTask } from "@/types/course-learning-plan";
 import { ORANGE, ORANGE_DEEP, dueLabel, isOverdue, progressLabel, progressOf } from "../format";
 
@@ -150,6 +151,7 @@ function TaskRow({
   busy: boolean;
   onToggle: () => void;
 }) {
+  const c = useThemeColors();
   const due = dueLabel(task.dueDate);
   const late = isOverdue(task.dueDate, task.completed);
 
@@ -157,7 +159,7 @@ function TaskRow({
     <View
       className="flex-row items-start gap-3 bg-surface px-3.5 py-3 dark:bg-surface-dark"
       style={
-        isLast ? undefined : { borderBottomWidth: 1, borderBottomColor: "#E5E7EB" }
+        isLast ? undefined : { borderBottomWidth: 1, borderBottomColor: c.line }
       }
     >
       <Pressable
@@ -190,7 +192,7 @@ function TaskRow({
         <Text
           className="text-[13px] leading-[18px]"
           style={{
-            color: task.completed ? "#6B7280" : "#1A1A1A",
+            color: task.completed ? c.inkMuted : c.ink,
             fontWeight: task.completed ? "400" : "600",
             textDecorationLine: task.completed ? "line-through" : "none",
           }}

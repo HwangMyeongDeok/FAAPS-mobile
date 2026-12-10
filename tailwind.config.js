@@ -10,9 +10,11 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // shadcn-style HSL tokens, defined as RGB hex so NativeWind
-        // can compile them with `class` variants (HSL doesn't work with
-        // darkMode: 'class' in NativeWind v4 out of the box).
+        // shadcn-style tokens kept for the primitives ported from web.
+        // They are single-value hues, so any use MUST also carry a `dark:`
+        // variant of the matching semantic token (e.g. `bg-background
+        // dark:bg-ground-dark`). New code should prefer the semantic tokens
+        // below instead.
         border: "hsl(214.3 31.8% 91.4%)",
         input: "hsl(214.3 31.8% 91.4%)",
         ring: "#F37021",

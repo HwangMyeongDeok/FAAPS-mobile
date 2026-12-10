@@ -1,15 +1,16 @@
-import { format, formatDistanceToNow, parseISO } from "date-fns";
+/**
+ * Shared formatting helpers.
+ *
+ * Date/time values go through `src/lib/date.ts`, which pins every
+ * timestamp to Asia/Ho_Chi_Minh (UTC+7) instead of the device timezone.
+ */
+import {
+  formatDate,
+  formatDateTime,
+  formatRelative,
+} from "@/lib/date";
 
-/** "07:42 30/09/2026" */
-export const formatDateTime = (iso: string) =>
-  format(parseISO(iso), "HH:mm dd/MM/yyyy");
-
-/** "30/09/2026" */
-export const formatDate = (iso: string) => format(parseISO(iso), "dd/MM/yyyy");
-
-/** "about 2 hours ago" */
-export const formatRelative = (iso: string) =>
-  formatDistanceToNow(parseISO(iso), { addSuffix: true });
+export { formatDate, formatDateTime, formatRelative };
 
 /** A GPA shown with two decimals, falling back to "—" */
 export const formatGpa = (gpa?: number | null) =>

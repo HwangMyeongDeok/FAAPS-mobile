@@ -1,6 +1,7 @@
 /**
  * Learning plans module — pure helpers shared by the screens and cards.
  */
+import { formatDate, fromDateKey, todayKey } from "@/lib/date";
 
 export const ORANGE = "#F37021";
 export const ORANGE_DEEP = "#B45309";
@@ -8,9 +9,8 @@ export const ORANGE_DEEP = "#B45309";
 /** "30/09/2026" — the backend sends a `LocalDate` as `yyyy-MM-dd`. */
 export function formatDueDate(dueDate: string | null): string | null {
   if (!dueDate) return null;
-  const [y, m, d] = dueDate.split("-");
-  if (!y || !m || !d) return dueDate;
-  return `${d}/${m}/${y}`;
+  const formatted = formatDate(dueDate);
+  return formatted === "—" ? dueDate : formatted;
 }
 
 /**
@@ -41,21 +41,14 @@ export function progressLabel(completed: number, total: number): string {
  */
 export function isOverdue(dueDate: string | null, completed: boolean): boolean {
   if (!dueDate || completed) return false;
-  const today = new Date();
-  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(
-    today.getDate(),
-  ).padStart(2, "0")}`;
-  return dueDate < todayIso;
+  return dueDate < todayKey();
 }
 
 /** "Today", "Tomorrow" or "30/09/2026" — a friendly due-date label. */
 export function dueLabel(dueDate: string | null): string | null {
   if (!dueDate) return null;
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const [y, m, d] = dueDate.split("-").map((v) => Number(v));
-  if (!y || !m || !d) return formatDueDate(dueDate);
-  const due = new Date(y, m - 1, d);
+  const today = fromDateKey(todayKey());
+  const due = fromDateKey(dueDate);
   const diffDays = Math.round((due.getTime() - today.getTime()) / 86_400_000);
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Tomorrow";
