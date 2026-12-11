@@ -300,18 +300,62 @@ export interface BookedAppointment {
   studentCode: string;
   advisorId: string;
   advisorName: string;
+  /** advising_requests.id when the appointment came from a ticket. */
+  advisingRequestId?: string | null;
   startTime: string;
   endTime: string;
   reason: string;
   status: string;
   decisionNote: string | null;
+  consultationSummary?: string | null;
   createdAt: string;
+  consultationMode?: "CHAT" | "MEET" | "OFFLINE" | null;
+  location?: string | null;
+  meetingLink?: string | null;
+  confirmedAt?: string | null;
+  reportSubmittedAt?: string | null;
 }
 
+/** `ConsultationModePicker` on web: how the session happens. */
+export type ConsultationMode = "CHAT" | "MEET" | "OFFLINE";
+
+/** `AppointmentDtos.BookAppointmentDto` */
 export interface BookAppointmentInput {
+  /** Optional: the backend falls back to the student's assigned advisor. */
   advisorId?: string;
+  /** ISO local date-time of the first slot, sent back exactly as received. */
   startTime: string;
+  /** ISO local date-time of the last slot's end (multi-slot booking). */
+  endTime?: string;
   reason: string;
+  /** Required by the backend (`@NotBlank`). */
+  consultationMode: ConsultationMode;
+  /** Required when `consultationMode` is OFFLINE. */
+  preferredLocation?: string;
+  /** Links the appointment to one of the student's advising tickets. */
+  advisingRequestId?: string;
+}
+
+/**
+ * `AdvisorOptionDto` from `GET /student/appointments/advisors`.
+ *
+ * The backend sorts the assigned advisor first, then by name, and fills
+ * `majors` / `cohorts` from cohort and student assignments. It has no
+ * "same major group" flag, so the client must not invent one.
+ */
+export interface AdvisorOption {
+  /** users.id — advisors.user_id. */
+  id: string;
+  fullName: string;
+  email: string | null;
+  /** The advisor hard-assigned to this student. */
+  assigned?: boolean;
+  /** Major codes the advisor covers (e.g. "SE", "AI"). */
+  majors?: string[];
+  /** Cohort codes the advisor covers (e.g. "K18"). */
+  cohorts?: string[];
+  /** Free slots on the selected day, filled client-side (not by the backend). */
+  slots?: AvailableSlot[];
 }
 
 // ------------------------------------------------------------

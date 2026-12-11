@@ -1,8 +1,16 @@
 /**
  * Appointments service — booking a 1-1 session with the advisor.
+ *
+ * Ported from faaps-fe `src/modules/appointment/services/appointmentService.ts`
+ * (the student-facing half). Times are sent back exactly as the backend
+ * produced them: `available-slots` answers Vietnam wall-clock strings without
+ * a zone, and `AppointmentBookingHelper.parseDateTime` converts zoned input to
+ * the server timezone. Round-tripping the string unchanged keeps the booking
+ * at the slot the advisor published, whatever timezone the device is in.
  */
 import { http } from "@/lib/http";
 import type {
+  AdvisorOption,
   AvailableSlot,
   BookAppointmentInput,
   BookedAppointment,
@@ -20,26 +28,53 @@ export async function getAvailability(
 ): Promise<AvailableSlot[]> {
   const query = new URLSearchParams({ date });
   if (advisorId) query.set("advisorId", advisorId);
-  return http.get<AvailableSlot[]>(`/api/appointments/available-slots?${query}`);
+  const slots = await http.get<AvailableSlot[]>(
+    `/api/appointments/available-slots?${query}`,
+  );
+  return slots ?? [];
+}
+
+/**
+ * `GET /api/student/appointments/advisors`
+ *
+ * Already sorted by the backend (assigned advisor first, then name). The
+ * response is a plain array, but older builds wrapped it in `{ data }`.
+ */
+export async function getBookableAdvisors(): Promise<AdvisorOption[]> {
+  const data = await http.get<AdvisorOption[] | { data: AdvisorOption[] }>(
+    "/api/student/appointments/advisors",
+  );
+  if (Array.isArray(data)) return data;
+  return data?.data ?? [];
 }
 
 /** `GET /api/student/appointments` */
 export async function getMyAppointments(): Promise<BookedAppointment[]> {
-  return http.get<BookedAppointment[]>("/api/student/appointments");
+  const appointments = await http.get<BookedAppointment[]>("/api/student/appointments");
+  return appointments ?? [];
 }
 
 /**
  * `POST /api/student/appointments`
  *
- * `startTime` is an ISO local date-time, e.g. `2026-11-12T09:00:00`.
+ * `startTime` / `endTime` are ISO local date-times in Vietnam time,
+ * e.g. `2026-11-12T09:00:00`. `consultationMode` is required by the backend.
  */
 export async function bookAppointment(
   input: BookAppointmentInput,
 ): Promise<BookedAppointment> {
   return http.post<BookedAppointment>("/api/student/appointments", {
-    advisorId: input.advisorId,
+    // Omit empty optionals instead of sending null: `advisorId: null` would be
+    // read as "no advisor" and the backend falls back to the assigned one.
+    ...(input.advisorId ? { advisorId: input.advisorId } : {}),
     startTime: input.startTime,
+    ...(input.endTime ? { endTime: input.endTime } : {}),
     reason: input.reason,
+    consultationMode: input.consultationMode,
+    ...(input.consultationMode === "OFFLINE" && input.preferredLocation
+      ? { preferredLocation: input.preferredLocation }
+      : {}),
+    ...(input.advisingRequestId ? { advisingRequestId: input.advisingRequestId } : {}),
   });
 }
 
