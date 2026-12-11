@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ChevronDown,
   ClipboardCheck,
+  GraduationCap,
   LogOut,
   Mail,
   Phone,
@@ -251,6 +252,16 @@ export default function ProfileScreen() {
               title="Curriculum"
               subtitle={data.majorName ?? data.cohort ?? "Training programme"}
               onPress={() => router.push("/(app)/curriculum")}
+            />
+            <MenuRow
+              icon={GraduationCap}
+              title="Major & curriculum"
+              subtitle={
+                data.curriculumVersionId
+                  ? `${data.majorCode ?? ""}${data.cohort ? ` · ${data.cohort}` : ""} · change it here`
+                  : "Choose your major and curriculum"
+              }
+              onPress={() => router.push("/(app)/setup?step=curriculum")}
             />
             <MenuRow
               icon={ClipboardCheck}

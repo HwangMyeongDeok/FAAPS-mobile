@@ -56,7 +56,8 @@ export default function AppLayout() {
   }
 
   const onGateScreen =
-    pathname?.includes("complete-profile") || pathname?.includes("force-change-password");
+    pathname?.includes("setup") ||
+    pathname?.includes("force-change-password");
 
   // Web ForceChangePasswordModal: default-password accounts must change first.
   if (session?.mustChangePassword && !pathname?.includes("force-change-password")) {
@@ -64,10 +65,17 @@ export default function AppLayout() {
   }
 
   const profile = profileQuery.data;
-  // Web RequireStudentProfile: no studentCode -> complete registration, never tabs.
+  // F3: the first-login setup is one wizard. It gates on server data only:
+  //   · no Student ID                -> step 1 (details)
+  //   · no curriculum / FLM / transcript / not completed -> later steps
+  // Web splits this across RequireStudentProfile + the blocking
+  // StudentOnboardingModal; mobile keeps it in one full-screen flow.
   // On profile error, let screens show their own retry (avoids redirect loop).
-  if (!onGateScreen && profile && !profile.studentCode) {
-    return <Redirect href="/(app)/complete-profile" />;
+  const needsSetup =
+    !!profile &&
+    (!profile.studentCode || !profile.curriculumVersionId || !profile.onboardingCompleted);
+  if (!onGateScreen && needsSetup) {
+    return <Redirect href="/(app)/setup" />;
   }
   if (!onGateScreen && profileQuery.isLoading && !profile) {
     return (
@@ -86,9 +94,8 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="complete-profile" />
+      <Stack.Screen name="setup" />
       <Stack.Screen name="force-change-password" />
-      <Stack.Screen name="pick-curriculum" />
       <Stack.Screen name="curriculum" />
       <Stack.Screen name="courses" />
       <Stack.Screen name="study-plan" />
