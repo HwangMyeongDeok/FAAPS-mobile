@@ -91,7 +91,7 @@ export default function HomeScreen() {
         <DashboardTopBar unreadCount={unreadCount} onNotif={() => router.push("/(app)/notifications")} />
         {!profile.curriculumVersionId ? (
           <Pressable
-            onPress={() => router.push("/(app)/pick-curriculum")}
+            onPress={() => router.push("/(app)/setup")}
             accessibilityRole="button"
             accessibilityLabel="Choose your curriculum"
             className="mx-5 mb-3 flex-row items-center gap-3 rounded-2xl border border-line bg-brand-tint px-4 py-3.5 active:opacity-80 dark:border-line-dark dark:bg-brand-tint-dark"

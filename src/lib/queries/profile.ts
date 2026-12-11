@@ -19,8 +19,12 @@ import {
 import {
   changeCurriculum,
   completeOnboarding,
+  completeProfileOnboarding,
   getCurriculumChoices,
+  getFlmPreferences,
+  saveFlmPreferences,
   type CompleteOnboardingBody,
+  type SaveFlmPreferencesBody,
 } from "@/lib/api/onboarding";
 import type { UpdateProfileInput } from "@/types";
 
@@ -67,8 +71,49 @@ export function useUpdateMyProfile() {
 }
 
 export const onboardingKeys = {
+  all: ["onboarding"] as const,
   curriculums: ["student", "registration", "curriculums"] as const,
+  flm: () => ["onboarding", "flm-preferences"] as const,
 };
+
+/** Specialization/electives (FLM) of the signed-in student. */
+export function useFlmPreferences(enabled = true) {
+  return useQuery({
+    queryKey: onboardingKeys.flm(),
+    queryFn: getFlmPreferences,
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
+export function useSaveFlmPreferences() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SaveFlmPreferencesBody) => saveFlmPreferences(body),
+    onSuccess: (data) => {
+      qc.setQueryData(onboardingKeys.flm(), data);
+      // The saved combo can be overridden by the transcript, so the derived
+      // curriculum courses are stale too.
+      qc.invalidateQueries({ queryKey: ["curriculum"] });
+    },
+  });
+}
+
+/**
+ * `POST /student/profile/onboarding/complete` — the end of the F3 wizard.
+ * On success the profile carries `onboardingCompleted: true`, which is what
+ * the app layout reads to stop gating the student.
+ */
+export function useCompleteProfileOnboarding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => completeProfileOnboarding(),
+    onSuccess: async (data) => {
+      qc.setQueryData(profileKeys.me(), data);
+      await qc.invalidateQueries({ queryKey: profileKeys.all });
+    },
+  });
+}
 
 export function useCurriculumChoices(enabled = true) {
   return useQuery({
