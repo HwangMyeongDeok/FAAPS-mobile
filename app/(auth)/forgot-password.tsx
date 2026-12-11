@@ -30,6 +30,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { forgotPassword } from "@/lib/api/auth";
+import { apiErrorMessage } from "@/lib/apiError";
 import { AuthCard } from "@/modules/auth/components/AuthCard";
 import { AuthField } from "@/modules/auth/components/AuthField";
 import {
@@ -58,18 +59,21 @@ export default function ForgotPasswordScreen() {
     defaultValues: { email: "" },
   });
 
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(auth)/sign-in");
+  };
+
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError(null);
     setSentMessage(null);
     try {
-      const result = await forgotPassword(values.email);
-      setSentMessage(result.message);
+      await forgotPassword(values.email);
+      // F2/task wording: always this generic sentence on success — never
+      // reveal whether the email exists (backend is generic too).
+      setSentMessage("If the email exists, a link has been sent");
     } catch (error) {
-      setSubmitError(
-        error instanceof Error
-          ? error.message
-          : "Couldn't send the request. Please try again.",
-      );
+      setSubmitError(apiErrorMessage(error, "Couldn't send the request. Please try again."));
     }
   });
 
@@ -94,9 +98,9 @@ export default function ForgotPasswordScreen() {
           {/* Header */}
           <View className="px-5 pb-2 pt-4">
             <Pressable
-              onPress={() => router.back()}
+              onPress={goBack}
               accessibilityRole="button"
-              accessibilityLabel="Back"
+              accessibilityLabel="Back to sign in"
               hitSlop={10}
               className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
               style={{ backgroundColor: c.raised }}

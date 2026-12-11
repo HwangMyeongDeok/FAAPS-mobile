@@ -19,6 +19,7 @@
  * The curriculum is NOT part of registration: the major is chosen later in
  * Profile, exactly like on web.
  */
+import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "expo-router";
 import {
@@ -35,7 +36,7 @@ import {
   Phone,
   User,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
   ActivityIndicator,
@@ -52,7 +53,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { registerStudent } from "@/lib/api/registration";
 import { apiErrorMessage } from "@/lib/apiError";
+import { PasswordChecklist } from "@/modules/auth/components/PasswordChecklist";
 import { registerSchema, type RegisterInput } from "@/modules/auth/schemas";
+import { useAuthStore } from "@/stores/auth";
 import { useThemeColors } from "@/theme/colors";
 
 const FPT_ORANGE = "#F37021";
@@ -95,7 +98,6 @@ function Field({
   rightElement?: React.ReactNode;
 } & React.ComponentProps<typeof TextInput>) {
   const c = useThemeColors();
-  const [focused, setFocused] = useState(false);
 
   return (
     <View>
@@ -103,22 +105,19 @@ function Field({
         {label}
       </Text>
       <View
-        className="flex-row items-center px-3.5"
+        className="flex-row items-center px-3.5 bg-surface dark:bg-surface-dark"
         style={{
           minHeight: 48,
           borderRadius: 12,
           borderWidth: 1,
-          borderColor: error ? c.danger : focused ? FPT_ORANGE : c.line,
-          backgroundColor: c.surface,
+          borderColor: error ? c.danger : c.line,
         }}
       >
         <View className="mr-2.5">{icon}</View>
         <TextInput
           {...inputProps}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           placeholderTextColor={c.inkFaint}
-          className="flex-1 py-3 text-[14px] text-ink dark:text-ink-dark"
+          className="flex-1 bg-transparent py-3 text-[14px] text-ink outline-none dark:text-ink-dark"
         />
         {rightElement}
       </View>
@@ -136,21 +135,36 @@ function Field({
   );
 }
 
-/** Keeps a free-typed date readable: digits only, dashed as YYYY-MM-DD. */
-function maskDate(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 8);
-  if (digits.length <= 4) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
-  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+/** `yyyy-MM-dd` in local time, the shape the backend `LocalDate` expects. */
+function toIsoDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Parse a stored `yyyy-MM-dd` for the picker; default to 18 years ago when empty. */
+function fromIsoDate(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const fallback = new Date();
+  fallback.setFullYear(fallback.getFullYear() - 18);
+  return fallback;
+}
+
+function formatDobLabel(value: string): string {
+  return value
+    ? fromIsoDate(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+    : "Select your date of birth";
 }
 
 export default function RegisterScreen() {
   const c = useThemeColors();
   const router = useRouter();
 
+  const setSession = useAuthStore((s) => s.setSession);
   const [step, setStep] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [done] = useState(false);
+  const [showDobPicker, setShowDobPicker] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -177,6 +191,10 @@ export default function RegisterScreen() {
 
   /** Back: previous step inside the wizard, otherwise leave the screen. */
   const goBack = () => {
+    if (showDobPicker) {
+      setShowDobPicker(false);
+      return;
+    }
     if (done) {
       router.replace("/(auth)/sign-in");
       return;
@@ -196,7 +214,7 @@ export default function RegisterScreen() {
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (step > 0 || done) {
+      if (step > 0 || showDobPicker || done) {
         goBack();
         return true;
       }
@@ -204,7 +222,7 @@ export default function RegisterScreen() {
     });
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, done]);
+  }, [step, showDobPicker, done]);
 
   const next = async () => {
     const valid = await trigger(STEPS[step].fields as unknown as (keyof RegisterInput)[]);
@@ -214,7 +232,7 @@ export default function RegisterScreen() {
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError(null);
     try {
-      await registerStudent({
+      const session = await registerStudent({
         fullName: values.fullName.trim(),
         email: values.email.trim(),
         password: values.password,
@@ -222,7 +240,8 @@ export default function RegisterScreen() {
         phone: values.phone.trim(),
         dateOfBirth: values.dateOfBirth,
       });
-      setDone(true);
+      await setSession(session);
+      router.replace("/(app)/(tabs)");
     } catch (error) {
       setSubmitError(apiErrorMessage(error, "Couldn't create your account. Please try again."));
     }
@@ -359,18 +378,111 @@ export default function RegisterScreen() {
                       control={control}
                       name="dateOfBirth"
                       render={({ field: { onChange, onBlur, value } }) => (
-                        <Field
-                          label="Date of birth"
-                          icon={<Calendar size={17} color={c.inkMuted} />}
-                          value={value}
-                          onBlur={onBlur}
-                          onChangeText={(text) => onChange(maskDate(text))}
-                          placeholder="YYYY-MM-DD"
-                          keyboardType="number-pad"
-                          maxLength={10}
-                          hint="You must be at least 17 years old."
-                          error={errors.dateOfBirth?.message}
-                        />
+                        <View>
+                          <Text className="mb-1.5 text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }}>
+                            Date of birth
+                          </Text>
+                          {Platform.OS === "web" ? (
+                            /* Web has no native picker: use the browser's own date input. */
+                            <View
+                              className="flex-row items-center px-3.5 bg-surface dark:bg-surface-dark"
+                              style={{
+                                minHeight: 48,
+                                borderRadius: 12,
+                                borderWidth: 1,
+                                borderColor: errors.dateOfBirth ? c.danger : c.line,
+                              }}
+                            >
+                              <Calendar size={17} color={c.inkMuted} />
+                              {createElement("input", {
+                                type: "date",
+                                value: value ?? "",
+                                disabled: isSubmitting,
+                                min: "1900-01-01",
+                                max: toIsoDate(new Date()),
+                                onChange: (event: { target: { value: string } }) =>
+                                  onChange(event.target.value),
+                                onBlur,
+                                "aria-label": "Select date of birth",
+                                style: {
+                                  flex: 1,
+                                  minWidth: 0,
+                                  marginLeft: 10,
+                                  padding: "10px 0",
+                                  border: "none",
+                                  outline: "none",
+                                  background: "transparent",
+                                  fontSize: 14,
+                                  fontFamily: "inherit",
+                                  color: value ? c.ink : c.inkFaint,
+                                  colorScheme: c.surface === "#1B1815" ? "dark" : "light",
+                                },
+                              })}
+                            </View>
+                          ) : (
+                            <>
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel="Select date of birth"
+                                disabled={isSubmitting}
+                                onPress={() => setShowDobPicker(true)}
+                                onBlur={onBlur}
+                                className="flex-row items-center px-3.5 active:opacity-80 bg-surface dark:bg-surface-dark"
+                                style={{
+                                  minHeight: 48,
+                                  borderRadius: 12,
+                                  borderWidth: 1,
+                                  borderColor: errors.dateOfBirth ? c.danger : c.line,
+                                }}
+                              >
+                                <Calendar size={17} color={c.inkMuted} />
+                                <Text className="ml-2.5 flex-1 py-3 text-[14px] text-ink dark:text-ink-dark" style={{ color: value ? c.ink : c.inkFaint }}>
+                                  {formatDobLabel(value)}
+                                </Text>
+                              </Pressable>
+                              {showDobPicker ? (
+                                <View className="mt-2">
+                                  <DateTimePicker
+                                    value={fromIsoDate(value)}
+                                    mode="date"
+                                    display={Platform.OS === "ios" ? "spinner" : "default"}
+                                    maximumDate={new Date()}
+                                    minimumDate={new Date(1900, 0, 1)}
+                                    onChange={(event: DateTimePickerEvent, selected?: Date) => {
+                                      if (Platform.OS !== "ios") setShowDobPicker(false);
+                                      if (event.type === "set" && selected) onChange(toIsoDate(selected));
+                                    }}
+                                  />
+                                  {Platform.OS === "ios" ? (
+                                    <Pressable
+                                      onPress={() => setShowDobPicker(false)}
+                                      accessibilityRole="button"
+                                      accessibilityLabel="Confirm date of birth"
+                                      className="mt-2 h-12 items-center justify-center rounded-xl active:opacity-85"
+                                      style={{ backgroundColor: FPT_ORANGE }}
+                                    >
+                                      <Text className="text-[15px] text-white" style={{ fontWeight: "600" }}>
+                                        Done
+                                      </Text>
+                                    </Pressable>
+                                  ) : null}
+                                </View>
+                              ) : null}
+                            </>
+                          )}
+                          {errors.dateOfBirth?.message ? (
+                            <View className="mt-1 flex-row items-center gap-1.5">
+                              <AlertCircle size={13} color={c.danger} />
+                              <Text className="flex-1 text-[12px] leading-4" style={{ color: c.danger }}>
+                                {errors.dateOfBirth.message}
+                              </Text>
+                            </View>
+                          ) : (
+                            <Text className="mt-1 text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">
+                              You must be at least 17 years old.
+                            </Text>
+                          )}
+                        </View>
                       )}
                     />
 
@@ -513,6 +625,7 @@ export default function RegisterScreen() {
                       At least 8 characters with an uppercase letter, a lowercase letter, a digit and
                       a special character. It must not contain your Student ID, name or email.
                     </Text>
+                    <PasswordChecklist control={control} />
                   </>
                 ) : null}
               </View>

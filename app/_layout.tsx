@@ -2,6 +2,7 @@ import "../global.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef } from "react";
 import { ActivityIndicator, Appearance, View } from "react-native";
@@ -18,6 +19,8 @@ import { apiErrorMessage, apiErrorStatus } from "@/lib/apiError";
 import { colorsFor } from "@/theme/colors";
 import { LoopbackBanner } from "@/components/LoopbackBanner";
 import { Toaster } from "@/components/Toaster";
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   const hydrate = useAuthStore((s) => s.hydrate);
@@ -49,6 +52,12 @@ export default function RootLayout() {
 
   // Any request whose refresh failed lands back on sign-in with a notice.
   useEffect(() => onSessionExpired(() => markSessionExpired()), [markSessionExpired]);
+
+  useEffect(() => {
+    if (status !== "unknown") {
+      void SplashScreen.hideAsync().catch(() => undefined);
+    }
+  }, [status]);
 
   // Global error reporting (the mobile equivalent of the web axios interceptor):
   // silent for the expected auth-bootstrap misses and for 400s, which forms show inline.

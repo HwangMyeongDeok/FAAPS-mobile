@@ -3,7 +3,7 @@
  * Container keeps data hooks; visuals live in `src/modules/home/`.
  */
 import { useMemo } from "react";
-import { RefreshControl, ScrollView, Text, View, useColorScheme } from "react-native";
+import { Pressable, RefreshControl, ScrollView, Text, View, useColorScheme } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -89,6 +89,23 @@ export default function HomeScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ORANGE} />}
       >
         <DashboardTopBar unreadCount={unreadCount} onNotif={() => router.push("/(app)/notifications")} />
+        {!profile.curriculumVersionId ? (
+          <Pressable
+            onPress={() => router.push("/(app)/pick-curriculum")}
+            accessibilityRole="button"
+            accessibilityLabel="Choose your curriculum"
+            className="mx-5 mb-3 flex-row items-center gap-3 rounded-2xl border border-line bg-brand-tint px-4 py-3.5 active:opacity-80 dark:border-line-dark dark:bg-brand-tint-dark"
+          >
+            <MaterialCommunityIcons name="book-open-variant" size={22} color={ORANGE} />
+            <View className="flex-1">
+              <Text className="text-sm font-bold text-ink dark:text-ink-dark">Choose your curriculum</Text>
+              <Text className="mt-0.5 text-xs leading-4 text-ink-muted dark:text-ink-muted-dark">
+                You can use FAAPS now, but picking your major and cohort unlocks your study plan.
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={isDark ? "#A79C93" : "#6B7280"} />
+          </Pressable>
+        ) : null}
         <DashboardHero profile={profile} gpa={gpa} stats={safeStats} />
         <KpiGrid profile={profile} gpa={gpa} stats={safeStats} />
         <UpcomingSection appointments={appointments} advisor={advisor} />

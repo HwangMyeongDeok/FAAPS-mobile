@@ -29,6 +29,9 @@ export interface AuthSession {
   email: string;
   role: RoleCode | string;
   status: UserStatus | string;
+  /** Backend `AuthSession.mustChangePassword` (default password still in use). */
+  mustChangePassword?: boolean;
+  avatarUrl?: string | null;
 }
 
 export interface AuthCredentials {
@@ -72,6 +75,9 @@ export interface StudentProfile {
   majorId: string | null;
   majorCode: string | null;
   majorName: string | null;
+  majorGroupId: string | null;
+  majorGroupCode: string | null;
+  majorGroupName: string | null;
   curriculumVersionId: string | null;
   cohort: string | null;
   currentSemester: number | null;
@@ -79,6 +85,7 @@ export interface StudentProfile {
   totalCreditsEarned: number | null;
   academicStatus: AcademicStatus | string | null;
   dateOfBirth: string | null;
+  onboardingCompleted?: boolean;
 }
 
 export interface UpdateProfileInput {

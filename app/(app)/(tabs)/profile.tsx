@@ -76,12 +76,14 @@ const viewOf = (param: string | undefined): ProfileView =>
  */
 export default function ProfileScreen() {
   const { view: viewParam } = useLocalSearchParams<{ view?: string }>();
-  const [view, setView] = useState<ProfileView>(() => viewOf(viewParam));
-  const [lastParam, setLastParam] = useState(viewParam);
-  if (viewParam !== lastParam) {
-    setLastParam(viewParam);
-    setView(viewOf(viewParam));
-  }
+  // The `?view=` param wins until the user taps a tab for that same param.
+  // Deriving it keeps render pure: the old `if (viewParam !== lastParam)
+  // setView(...)` during render made React warn "Cannot update a component
+  // while rendering a different component".
+  const [picked, setPicked] = useState<{ param?: string; view: ProfileView } | null>(null);
+  const view: ProfileView =
+    picked && picked.param === viewParam ? picked.view : viewOf(viewParam);
+  const setView = (next: ProfileView) => setPicked({ param: viewParam, view: next });
 
   const signOut = useAuthStore((s) => s.signOut);
   const c = useThemeColors();

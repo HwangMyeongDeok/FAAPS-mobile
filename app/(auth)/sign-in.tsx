@@ -2,7 +2,6 @@ import { LogIn, Sparkles } from "lucide-react-native";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   Text,
   TextInput,
@@ -12,21 +11,18 @@ import { Redirect, router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Badge, Button } from "@/components/ui";
-import {
-  UNSUPPORTED_ROLE_ALERT_TITLE,
-  UNSUPPORTED_ROLE_MESSAGE,
-  isRoleSupportedByMobile,
-} from "@/modules/auth";
+import { isRoleSupportedByMobile } from "@/modules/auth";
 import { useAuthStore } from "@/stores/auth";
-import { loginErrorNotice, SESSION_EXPIRED_NOTICE, type LoginNotice } from "@/lib/authErrors";
+import { loginErrorNotice, INVALID_CREDENTIALS_NOTICE, SESSION_EXPIRED_NOTICE, type LoginNotice } from "@/lib/authErrors";
 import { useThemeColors } from "@/theme/colors";
 
 export default function SignIn() {
   const signIn = useAuthStore((s) => s.signIn);
-  const signOut = useAuthStore((s) => s.signOut);
   const status = useAuthStore((s) => s.status);
   const role = useAuthStore((s) => s.session?.role);
   const sessionExpired = useAuthStore((s) => s.sessionExpired);
+  const credentialsRejected = useAuthStore((s) => s.credentialsRejected);
+  const pendingRoute = useAuthStore((s) => s.pendingRoute);
   const loading = status === "authenticating";
   const c = useThemeColors();
 
@@ -34,18 +30,29 @@ export default function SignIn() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<LoginNotice | null>(null);
 
-  // A failed refresh lands here with an explanation, not silently.
-  const notice: LoginNotice | null = error ?? (sessionExpired ? SESSION_EXPIRED_NOTICE : null);
+  // A failed refresh lands here with an explanation, not silently. A refused
+  // non-student login is shown as a plain wrong-password notice.
+  const notice: LoginNotice | null =
+    error ??
+    (sessionExpired
+      ? SESSION_EXPIRED_NOTICE
+      : credentialsRejected
+        ? INVALID_CREDENTIALS_NOTICE
+        : null);
 
   // Only a student session may leave this screen. The `(app)` guard sends
   // advisor/admin sessions back here (e.g. a web admin login shares the
   // backend cookie in the same browser), so redirecting them again would
   // bounce between the two screens forever ("Maximum update depth exceeded").
+  //
+  // Default landing is the Dashboard tab: `/(app)/(tabs)` resolves to its
+  // `index` screen. A deep link captured while signed out wins.
   if (status === "authenticated" && isRoleSupportedByMobile(role)) {
-    return <Redirect href="/(app)" />;
+    return <Redirect href={(pendingRoute ?? "/(app)/(tabs)") as never} />;
   }
 
   const onSubmit = async () => {
+    if (loading) return;
     const mail = email.trim();
     if (!mail || !password) {
       setError({
@@ -57,19 +64,9 @@ export default function SignIn() {
     }
     setError(null);
     try {
+      // A non-student role is already refused inside the store: it never
+      // reaches "authenticated", so the dashboard is never shown.
       await signIn({ email: mail, password });
-
-      // The mobile app only ships the student experience. If an advisor or
-      // an admin signed in, the session is valid but every screen under
-      // `app/(app)/` would be wrong (or empty). Refuse the session and
-      // point them at the web client instead of showing a broken app.
-      const signedInRole = useAuthStore.getState().session?.role;
-      if (!isRoleSupportedByMobile(signedInRole)) {
-        // Best-effort server logout: the local session is dropped either way.
-        await signOut().catch(() => undefined);
-        Alert.alert(UNSUPPORTED_ROLE_ALERT_TITLE, UNSUPPORTED_ROLE_MESSAGE);
-        return;
-      }
     } catch (err) {
       setError(loginErrorNotice(err));
     }

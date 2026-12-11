@@ -21,11 +21,51 @@ export const SESSION_EXPIRED_NOTICE: LoginNotice = {
   tone: "info",
 };
 
+/**
+ * The generic wrong-credentials notice. Also used when the credentials were
+ * correct but the account's role is not one this student-only app supports:
+ * the app must not reveal which half was right.
+ */
+export const INVALID_CREDENTIALS_NOTICE: LoginNotice = {
+  title: "Could not sign in",
+  message: "Invalid credentials. Please check your email and password.",
+  tone: "error",
+};
+
 /** Turns a failed sign-in request into text the user can act on. */
 export const loginErrorNotice = (error: unknown): LoginNotice => {
   const title = "Could not sign in";
   const status = apiErrorStatus(error);
   const code = apiErrorCode(error);
+  const backendMessage =
+    error instanceof Error && error.message ? error.message : undefined;
+
+  // Machine codes first: several (inactive, locked, rate-limited) arrive
+  // with 403/423/429 and must not fall through to the generic branches.
+  if (code === "ACCOUNT_INACTIVE") {
+    return {
+      title: "Account is not active",
+      message: "This account is suspended or inactive. Contact an administrator.",
+      tone: "error",
+    };
+  }
+  if (code === "ACCOUNT_LOCKED" || code === "ACCOUNT_LOCKED_TEMPORARILY" || status === 423) {
+    return {
+      title: "Account locked",
+      message: backendMessage ?? "Too many failed attempts. Please try again later or contact an administrator.",
+      tone: "error",
+    };
+  }
+  if (code === "RATE_LIMITED" || status === 429) {
+    return {
+      title,
+      message: backendMessage ?? "Too many attempts. Please wait a few minutes and try again.",
+      tone: "error",
+    };
+  }
+  if (code === "INVALID_REFRESH_TOKEN") {
+    return SESSION_EXPIRED_NOTICE;
+  }
 
   if (status === 0) {
     return {
@@ -35,14 +75,7 @@ export const loginErrorNotice = (error: unknown): LoginNotice => {
     };
   }
   if (code === "INVALID_CREDENTIALS" || status === 401) {
-    return { title, message: "Invalid email or password.", tone: "error" };
-  }
-  if (code === "ACCOUNT_INACTIVE") {
-    return {
-      title: "Account is not active",
-      message: "This account is suspended or inactive. Contact an administrator.",
-      tone: "error",
-    };
+    return INVALID_CREDENTIALS_NOTICE;
   }
   if (code === "ACCOUNT_STORAGE_UNAVAILABLE" || status >= 500) {
     return {

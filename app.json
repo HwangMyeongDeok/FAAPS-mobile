@@ -8,7 +8,13 @@
     "userInterfaceStyle": "automatic",
     "scheme": "faaps",
     "splash": {
-      "backgroundColor": "#0F172A"
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAFAFA",
+      "dark": {
+        "image": "./assets/splash-icon.png",
+        "backgroundColor": "#121212"
+      }
     },
     "ios": {
       "supportsTablet": true,
@@ -42,7 +48,9 @@
           }
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-splash-screen",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": false
