@@ -88,9 +88,27 @@ export interface StudentProfile {
   onboardingCompleted?: boolean;
 }
 
-export interface UpdateProfileInput {
+/**
+ * `UserProfileService.UserProfile` (`GET /api/profile`) — the account fields
+ * shared by every role. The academic fields live in `StudentProfile`.
+ */
+export interface UserIdentity {
+  id: string;
+  email: string;
   fullName: string;
-  phone?: string;
+  phone: string | null;
+  dateOfBirth: string | null;
+  role: string;
+  status: string;
+  authProvider: "LOCAL" | "GOOGLE" | string;
+  avatarUrl: string | null;
+}
+
+/** Body of `PUT /api/profile`. A null date of birth keeps the stored one. */
+export interface UpdateIdentityInput {
+  fullName: string;
+  phone: string | null;
+  dateOfBirth: string | null;
 }
 
 /** `StudentAdvisorService.Advisor` */

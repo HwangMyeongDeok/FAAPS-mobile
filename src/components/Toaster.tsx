@@ -73,12 +73,16 @@ export function Toaster() {
   return (
     <Animated.View
       pointerEvents="none"
+      // Inline on purpose: NativeWind ignores className on Animated.View, which
+      // left the toast in the layout flow, pushing the screen up.
       style={{
+        position: "absolute",
+        left: 16,
+        right: 16,
+        top: insets.top + 12,
         transform: [{ translateY }],
         opacity: progress,
-        top: insets.top + 12,
       }}
-      className="absolute left-4 right-4"
     >
       <View className="flex-row items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm dark:border-line-dark dark:bg-surface-dark">
         {icon}

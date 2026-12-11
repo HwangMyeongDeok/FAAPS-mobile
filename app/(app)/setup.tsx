@@ -158,6 +158,8 @@ export default function SetupScreen() {
 
   /** Re-derive after a refetch (focus, retry, 409): never move the user backwards. */
   const resync = useCallback(() => {
+    // Profile opened one step on purpose: stay on it.
+    if (forcedStep) return;
     const target = firstIncompleteStep(setupState);
     setStep((current) => {
       if (!current) return target;
@@ -165,7 +167,7 @@ export default function SetupScreen() {
       if (doneSteps.has(current)) return target;
       return stepIndexOf(target) > stepIndexOf(current) ? target : current;
     });
-  }, [setupState, doneSteps]);
+  }, [setupState, doneSteps, forcedStep]);
 
   /* ── Refetch on focus: finishing on web while the app is open ───────── */
   // The callback runs with a stale closure, so it calls the latest
@@ -333,26 +335,26 @@ export default function SetupScreen() {
       setShowDobPicker(false);
       return;
     }
-    if (index > 0) {
+    if (index > 0 && !forcedStep) {
       setStepError(null);
       setStep(WIZARD_STEPS[index - 1].key);
       return;
     }
     if (router.canGoBack()) router.back();
-    else router.replace("/(app)/(tabs)");
-  }, [index, showDobPicker]);
+    else router.replace(forcedStep ? "/(app)/(tabs)/profile" : "/(app)/(tabs)");
+  }, [index, showDobPicker, forcedStep]);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (showDobPicker || index > 0) {
+      if (showDobPicker || (index > 0 && !forcedStep)) {
         goBack();
         return true;
       }
       return false;
     });
     return () => sub.remove();
-  }, [goBack, index, showDobPicker]);
+  }, [goBack, index, showDobPicker, forcedStep]);
 
   /* ── Loading / error shells ─────────────────────────────────────────── */
   if (profileQuery.isLoading && !profile) {
@@ -415,10 +417,10 @@ export default function SetupScreen() {
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
       <ScreenHeader
         title={current.title}
-        subtitle={`Step ${index + 1} of ${WIZARD_STEPS.length}`}
+        subtitle={forcedStep ? undefined : `Step ${index + 1} of ${WIZARD_STEPS.length}`}
         onBack={goBack}
       />
-      <StepIndicator current={activeStep} done={doneSteps} />
+      {forcedStep ? null : <StepIndicator current={activeStep} done={doneSteps} />}
 
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}

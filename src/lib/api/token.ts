@@ -26,7 +26,7 @@ export async function readSession(): Promise<AuthSession | null> {
 /** Persist the session snapshot. */
 export async function writeSession(session: AuthSession): Promise<void> {
   try {
-    await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify(session));
+    await AsyncStorage.setItem(SESSIONS_KEY, JSON.stringify({ ...session, avatarUrl: null }));
   } catch {
     /* storage is best-effort */
   }

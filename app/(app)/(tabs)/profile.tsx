@@ -1,19 +1,16 @@
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   BookOpen,
   ChevronRight,
   ChevronDown,
   ClipboardCheck,
   GraduationCap,
+  KeyRound,
   LogOut,
-  Mail,
-  Phone,
-  Save,
+  ShieldCheck,
   UserRound,
   Users,
 } from "lucide-react-native";
-import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -25,20 +22,20 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router, useLocalSearchParams } from "expo-router";
-import { z } from "zod";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 
-import { AppBadge } from "@/components/ui/AppBadge";
-import { AppButton } from "@/components/ui/AppButton";
+import { AppBadge, type BadgeTone } from "@/components/ui/AppBadge";
 import { AppCard } from "@/components/ui/AppCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { ErrorBlock } from "@/components/feedback";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
-import { Field, Row, Section } from "@/modules/profile";
+import { Row, Section } from "@/modules/profile";
 import { MenuGroup, MenuRow, MUTED } from "@/modules/profile/components/MenuList";
-import { useMyAdvisor, useMyProfile, useUpdateMyProfile } from "@/lib/queries/profile";
+import { PersonalInfoSection } from "@/modules/profile/components/PersonalInfoSection";
+import { ProfileAvatar } from "@/modules/profile/components/ProfileAvatar";
+import { useMyAdvisor, useMyIdentity, useMyProfile } from "@/lib/queries/profile";
 import {
   TranscriptImportFab,
   TranscriptImportHistory,
@@ -49,21 +46,15 @@ import { useThemeColors } from "@/theme/colors";
 import { toast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
 
-const profileSchema = z.object({
-  fullName: z.string().min(2, "Full name must be at least 2 characters"),
-  phone: z.string().min(8, "Phone number is too short").or(z.literal("")),
-});
-
-type ProfileForm = z.infer<typeof profileSchema>;
-
-const initialsOf = (name: string | null | undefined) =>
-  (name ?? "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(-2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
+/** Same labels as web; the last two only exist in the backend enum. */
+const ACADEMIC_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
+  ACTIVE: { label: "Active", tone: "success" },
+  PROBATION: { label: "Probation", tone: "warning" },
+  SUSPENDED: { label: "Suspended", tone: "danger" },
+  GRADUATED: { label: "Graduated", tone: "primary" },
+  WITHDRAWN: { label: "Withdrawn", tone: "neutral" },
+  LEAVE_OF_ABSENCE: { label: "Leave of absence", tone: "neutral" },
+};
 
 type ProfileView = "profile" | "import";
 
@@ -104,19 +95,23 @@ export default function ProfileScreen() {
     }
   };
 
-  const { data, isLoading, isError, refetch } = useMyProfile();
+  const profileQuery = useMyProfile();
+  const identityQuery = useMyIdentity();
   const { data: advisor, isError: advisorError, refetch: refetchAdvisor } = useMyAdvisor();
-  const updateProfile = useUpdateMyProfile();
+  const data = profileQuery.data;
+  const identity = identityQuery.data;
 
-  const [editing, setEditing] = useState(false);
   const [openInfo, setOpenInfo] = useState(false);
 
-  const form = useForm<ProfileForm>({
-    resolver: zodResolver(profileSchema),
-    values: data ? { fullName: data.fullName, phone: data.phone ?? "" } : undefined,
-  });
-
-  const [fullName, phone] = useWatch({ control: form.control, name: ["fullName", "phone"] });
+  // Tabs stay mounted, so coming back does not refetch by itself. Reload here
+  // to pick up edits made on web.
+  const { refetch: refetchProfile } = profileQuery;
+  const { refetch: refetchIdentity } = identityQuery;
+  const reload = useCallback(() => {
+    void refetchProfile();
+    void refetchIdentity();
+  }, [refetchProfile, refetchIdentity]);
+  useFocusEffect(reload);
 
   const chrome = (
     <>
@@ -157,7 +152,7 @@ export default function ProfileScreen() {
     );
   }
 
-  if (isLoading) {
+  if (profileQuery.isLoading || identityQuery.isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
         {chrome}
@@ -173,7 +168,7 @@ export default function ProfileScreen() {
       </SafeAreaView>
     );
   }
-  if (isError || !data) {
+  if (!data || !identity) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
         {chrome}
@@ -181,17 +176,20 @@ export default function ProfileScreen() {
           <ErrorBlock
             title="Could not load your profile"
             message="Check your connection and try again."
-            onRetry={() => refetch()}
+            onRetry={reload}
           />
         </View>
       </SafeAreaView>
     );
   }
 
-  const onSubmit = form.handleSubmit(async (values) => {
-    await updateProfile.mutateAsync({ fullName: values.fullName, phone: values.phone });
-    setEditing(false);
-  });
+  const academicStatus = data.academicStatus
+    ? (ACADEMIC_STATUS[data.academicStatus] ?? {
+        label: data.academicStatus.replace(/_/g, " "),
+        tone: "neutral" as const,
+      })
+    : null;
+  const usesGoogle = identity.authProvider?.toUpperCase() === "GOOGLE";
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
@@ -204,27 +202,38 @@ export default function ProfileScreen() {
         >
           {/* Identity */}
           <AppCard className="items-center px-5 py-6">
-            <View
-              className="h-24 w-24 items-center justify-center rounded-full bg-primary"
-            >
-              <Text className="text-[30px] text-white" style={{ fontWeight: "700" }}>
-                {initialsOf(data.fullName)}
-              </Text>
-            </View>
+            <ProfileAvatar fullName={identity.fullName} avatarUrl={identity.avatarUrl} />
             <Text className="mt-3 text-[18px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-              {data.fullName}
+              {identity.fullName}
             </Text>
             <Text className="mt-0.5 text-[13px] text-ink-muted dark:text-ink-muted-dark">
-              {data.email}
+              {identity.email}
             </Text>
             <View className="mt-2.5 flex-row items-center gap-2">
-              <AppBadge
-                label={data.accountStatus ?? "ACTIVE"}
-                tone={data.accountStatus === "ACTIVE" ? "success" : "neutral"}
-                dot
-              />
               {data.studentCode ? <AppBadge label={data.studentCode} tone="primary" /> : null}
             </View>
+          </AppCard>
+
+          {/* Academic snapshot */}
+          <AppCard className="mt-4 px-5 py-4">
+            <View className="mb-1 flex-row items-center justify-between">
+              <Text className="text-base font-semibold text-ink dark:text-ink-dark">Academic</Text>
+              {academicStatus ? (
+                <AppBadge label={academicStatus.label} tone={academicStatus.tone} dot />
+              ) : null}
+            </View>
+            <Row label="Student ID" value={data.studentCode ?? "—"} />
+            <Row label="Major group" value={data.majorGroupName ?? data.majorGroupCode ?? "Not assigned yet"} />
+            <Row
+              label="Major & cohort"
+              value={data.majorCode ? `${data.majorCode}${data.cohort ? ` · ${data.cohort}` : ""}` : "Not set"}
+            />
+            <Row label="Current term" value={data.currentSemester != null ? `Semester ${data.currentSemester}` : "—"} />
+            <Row
+              label="Current GPA"
+              value={data.currentGpa != null ? `${Number(data.currentGpa).toFixed(2)} / 10` : "No grades"}
+            />
+            <Row label="Credits earned" value={`${data.totalCreditsEarned ?? 0} cr`} last />
           </AppCard>
 
           {/* Menu */}
@@ -234,12 +243,9 @@ export default function ProfileScreen() {
           <MenuGroup>
             <MenuRow
               icon={UserRound}
-              title="Profile"
-              subtitle="Name, email, phone number"
-              onPress={() => {
-                setOpenInfo(true);
-                setEditing(false);
-              }}
+              title="Personal information"
+              subtitle="Name, phone number, date of birth"
+              onPress={() => setOpenInfo(true)}
             />
             <MenuRow
               icon={Users}
@@ -269,6 +275,24 @@ export default function ProfileScreen() {
               subtitle="Per-course study plans and tasks"
               onPress={() => router.push("/(app)/learning-plans")}
             />
+            {usesGoogle ? (
+              <View
+                className="flex-row items-start gap-3 px-4 py-3.5"
+                style={{ borderBottomWidth: 1, borderBottomColor: c.line }}
+              >
+                <ShieldCheck size={18} color={c.inkMuted} />
+                <Text className="flex-1 text-[12px] leading-[18px] text-ink-muted dark:text-ink-muted-dark">
+                  Your account signs in through Google. Manage your password in your Google account.
+                </Text>
+              </View>
+            ) : (
+              <MenuRow
+                icon={KeyRound}
+                title="Change password"
+                subtitle="Update the password you sign in with"
+                onPress={() => router.push("/(app)/change-password")}
+              />
+            )}
             <MenuRow icon={LogOut} title="Sign out" onPress={onSignOut} destructive isLast />
           </MenuGroup>
 
@@ -291,7 +315,7 @@ export default function ProfileScreen() {
             </Text>
           </AppCard>
 
-          {/* Inline detail for "Hồ sơ" — keeps the list short */}
+          {/* Inline detail — keeps the list short */}
           {openInfo ? (
             <>
               <Pressable
@@ -306,70 +330,7 @@ export default function ProfileScreen() {
                 </Text>
               </Pressable>
 
-              <Section title="Basic information">
-                {editing ? (
-                  <>
-                    <Field
-                      label="Full name"
-                      value={fullName ?? ""}
-                      editable
-                      onChangeText={(t) => form.setValue("fullName", t, { shouldValidate: true })}
-                      error={form.formState.errors.fullName?.message}
-                    />
-                    <Field
-                      label="Phone number"
-                      value={phone ?? ""}
-                      editable
-                      onChangeText={(t) => form.setValue("phone", t, { shouldValidate: true })}
-                      error={form.formState.errors.phone?.message}
-                      keyboardType="phone-pad"
-                      last
-                    />
-                    <View className="mt-3 flex-row gap-3">
-                      <View className="flex-1">
-                        <AppButton
-                          label="Cancel"
-                          variant="outline"
-                          onPress={() => {
-                            form.reset();
-                            setEditing(false);
-                          }}
-                        />
-                      </View>
-                      <View className="flex-1">
-                        <AppButton
-                          label="Save"
-                          onPress={onSubmit}
-                          loading={updateProfile.isPending}
-                          icon={<Save size={16} color="#FFFFFF" />}
-                        />
-                      </View>
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <ContactRow icon={UserRound} label={data.fullName} note="Full name" />
-                    <ContactRow icon={Mail} label={data.email} note="Email · managed by the university" />
-                    <ContactRow
-                      icon={Phone}
-                      label={data.phone || "Not provided"}
-                      note="Phone number"
-                      last
-                    />
-                    <View className="mt-3">
-                      <AppButton label="Edit" variant="accentOutline" onPress={() => setEditing(true)} />
-                    </View>
-                  </>
-                )}
-              </Section>
-
-              <Section title="Academic programme">
-                <Row label="Student ID" value={data.studentCode ?? "—"} />
-                <Row label="Major" value={data.majorName ?? "—"} />
-                <Row label="Curriculum" value={data.cohort ?? "—"} />
-                <Row label="Current semester" value={String(data.currentSemester ?? "—")} />
-                <Row label="Academic status" value={data.academicStatus ?? "—"} last />
-              </Section>
+              <PersonalInfoSection identity={identity} />
 
               <Section title="Academic advisor">
                 {advisorError ? (
@@ -428,38 +389,5 @@ export default function ProfileScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-  );
-}
-
-/** One read-only contact line with a small icon. */
-function ContactRow({
-  icon: Icon,
-  label,
-  note,
-  last,
-}: {
-  icon: typeof Mail;
-  label: string;
-  note: string;
-  last?: boolean;
-}) {
-  const c = useThemeColors();
-  return (
-    <View
-      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: c.line }}
-      className="flex-row items-center gap-3 py-3"
-    >
-      <View className="h-8 w-8 items-center justify-center rounded-lg bg-raised dark:bg-raised-dark">
-        <Icon size={15} color={c.inkMuted} />
-      </View>
-      <View className="flex-1">
-        <Text className="text-[14px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }} numberOfLines={1}>
-          {label}
-        </Text>
-        <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
-          {note}
-        </Text>
-      </View>
-    </View>
   );
 }

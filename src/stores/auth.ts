@@ -64,6 +64,8 @@ interface AuthState {
   clearCredentialsRejected: () => void;
   setPendingRoute: (route: string | null) => void;
   takePendingRoute: () => string | null;
+  /** The user renamed themself in Profile: keep the snapshot in step. */
+  setFullName: (fullName: string) => void;
   /** After a forced password change: clear the flag locally. */
   markPasswordChanged: () => void;
   changePassword: (newPassword: string, currentPassword?: string) => Promise<void>;
@@ -188,6 +190,14 @@ export const useAuthStore = create<AuthState>()(
         return route;
       },
 
+      setFullName: (fullName) => {
+        const session = get().session;
+        if (!session || session.fullName === fullName) return;
+        const next = { ...session, fullName };
+        void writeSession(next);
+        set({ session: next });
+      },
+
       markPasswordChanged: () => {
         const session = get().session;
         if (!session) return;
@@ -206,7 +216,12 @@ export const useAuthStore = create<AuthState>()(
     {
       name: "faaps.auth",
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ session: state.session, pendingRoute: state.pendingRoute }),
+      partialize: (state) => ({
+        // The avatar is a base64 image that can outgrow AsyncStorage's
+        // Android row limit; screens read it from `/api/profile` instead.
+        session: state.session ? { ...state.session, avatarUrl: null } : null,
+        pendingRoute: state.pendingRoute,
+      }),
     },
   ),
 );

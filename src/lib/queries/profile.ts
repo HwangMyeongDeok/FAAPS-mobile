@@ -12,9 +12,12 @@ import {
 
 import {
   getMyAdvisor,
+  getMyIdentity,
   getMyProfile,
   getMyProgress,
-  updateMyProfile,
+  removeAvatar,
+  updateMyIdentity,
+  uploadAvatar,
 } from "@/lib/api/profile";
 import {
   changeCurriculum,
@@ -26,19 +29,32 @@ import {
   type CompleteOnboardingBody,
   type SaveFlmPreferencesBody,
 } from "@/lib/api/onboarding";
-import type { UpdateProfileInput } from "@/types";
+import type { AvatarFile } from "@/modules/profile/avatar";
+import { useAuthStore } from "@/stores/auth";
+import type { UpdateIdentityInput, UserIdentity } from "@/types";
 
 export const profileKeys = {
   all: ["profile"] as const,
   me: () => ["profile", "me"] as const,
+  identity: () => ["profile", "identity"] as const,
   advisor: () => ["profile", "advisor"] as const,
   progress: () => ["profile", "progress"] as const,
 };
 
-export function useMyProfile() {
+export function useMyProfile(enabled = true) {
   return useQuery({
     queryKey: profileKeys.me(),
     queryFn: getMyProfile,
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+/** Account fields shared with web: name, phone, date of birth, avatar, sign-in method. */
+export function useMyIdentity() {
+  return useQuery({
+    queryKey: profileKeys.identity(),
+    queryFn: getMyIdentity,
     staleTime: 60_000,
   });
 }
@@ -59,15 +75,32 @@ export function useMyProgress() {
   });
 }
 
-export function useUpdateMyProfile() {
+/** Every identity write answers with the full record, so it lands in the cache directly. */
+function useIdentityMutation<TInput>(mutationFn: (input: TInput) => Promise<UserIdentity>) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: UpdateProfileInput) => updateMyProfile(input),
+    mutationFn,
+    // Fail at once when offline instead of pausing with an endless spinner.
+    networkMode: "always",
     onSuccess: (data) => {
-      qc.setQueryData(profileKeys.me(), data);
-      qc.invalidateQueries({ queryKey: profileKeys.all });
+      qc.setQueryData(profileKeys.identity(), data);
+      // The dashboard greets the student with the academic profile's name.
+      qc.invalidateQueries({ queryKey: profileKeys.me() });
+      useAuthStore.getState().setFullName(data.fullName);
     },
   });
+}
+
+export function useUpdateIdentity() {
+  return useIdentityMutation((input: UpdateIdentityInput) => updateMyIdentity(input));
+}
+
+export function useUploadAvatar() {
+  return useIdentityMutation((file: AvatarFile) => uploadAvatar(file));
+}
+
+export function useRemoveAvatar() {
+  return useIdentityMutation<void>(() => removeAvatar());
 }
 
 export const onboardingKeys = {
@@ -141,7 +174,9 @@ export function useChangeCurriculum() {
     mutationFn: (curriculumVersionId: string) => changeCurriculum(curriculumVersionId),
     onSuccess: (data) => {
       qc.setQueryData(profileKeys.me(), data);
-      qc.invalidateQueries({ queryKey: profileKeys.all });
+      // A new curriculum changes the course list, specialization options,
+      // progress and study plan, so everything on screen is stale.
+      void qc.invalidateQueries();
     },
   });
 }
