@@ -1,5 +1,6 @@
 // ============================================================
 // Auth store — single source of truth for the signed-in student.
+
 //
 // The FAAPS backend is session based, so the client keeps no token: the
 // session lives in the platform cookie jar. What we persist is only a
@@ -11,54 +12,142 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { bootstrapSession, signIn as signInRequest, signOut as signOutRequest } from "@/lib/api/auth";
+import {
+  bootstrapSessionDetailed,
+  changePassword as changePasswordRequest,
+  signIn as signInRequest,
+  signOut as signOutRequest,
+} from "@/lib/api/auth";
 import { clearSession, writeSession } from "@/lib/api/token";
+import { ApiError } from "@/lib/http";
+import { isRoleSupportedByMobile } from "@/modules/auth/role";
 import type { AuthCredentials, AuthSession } from "@/types";
+
+/** True only for a session this student-only app may actually use. */
+export function isUsableStudentSession(session: AuthSession | null | undefined): boolean {
+  if (!session) return false;
+  if (!isRoleSupportedByMobile(session.role)) return false;
+  return String(session.status ?? "").trim().toUpperCase() === "ACTIVE";
+}
+
+/**
+ * A non-student role must look exactly like a wrong password: the mobile app
+ * only ships the student experience, so an advisor/admin login is refused
+ * with the generic INVALID_CREDENTIALS notice instead of revealing that the
+ * email and password were in fact correct.
+ */
+function invalidCredentialsError(): ApiError {
+  return new ApiError(401, "Invalid credentials", undefined, "INVALID_CREDENTIALS");
+}
 
 interface AuthState {
   session: AuthSession | null;
   status: "unknown" | "unauthenticated" | "authenticating" | "authenticated";
   /** Set when the refresh failed: sign-in shows "your session has ended". */
   sessionExpired: boolean;
+  /**
+   * Set when a valid login belonged to a non-student account. The mobile app
+   * only ships the student experience, so this is surfaced as the generic
+   * "invalid credentials" notice instead of a role-specific one.
+   */
+  credentialsRejected: boolean;
+  /** Deep-link / notification target captured while signed out (F1). */
+  pendingRoute: string | null;
   hydrate: () => Promise<void>;
   signIn: (credentials: AuthCredentials) => Promise<void>;
+  /** Adopt an already-created server session (registration auto-login, like web). */
+  setSession: (session: AuthSession) => Promise<void>;
   signOut: () => Promise<void>;
   /** Called by the HTTP layer when a refresh attempt failed for good. */
   markSessionExpired: () => void;
   clearExpiredNotice: () => void;
+  clearCredentialsRejected: () => void;
+  setPendingRoute: (route: string | null) => void;
+  takePendingRoute: () => string | null;
+  /** After a forced password change: clear the flag locally. */
+  markPasswordChanged: () => void;
+  changePassword: (newPassword: string, currentPassword?: string) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       session: null,
       status: "unknown",
       sessionExpired: false,
+      credentialsRejected: false,
+      pendingRoute: null,
 
       hydrate: async () => {
         // `persist` restores the snapshot from storage; it is only a hint.
-        // `/auth/me` first, refresh only on 401 (see bootstrapSession) so the
-        // refresh token is not rotated on every launch.
-        const current = await bootstrapSession();
-        if (current) {
-          await writeSession(current);
-          set({ session: current, status: "authenticated", sessionExpired: false });
-        } else {
-          await clearSession();
-          set({ session: null, status: "unauthenticated" });
+        // `/auth/me` first, refresh only on 401 (see bootstrapSessionDetailed)
+        // so the refresh token is not rotated on every launch.
+        const result = await bootstrapSessionDetailed();
+        if (result.kind === "authenticated") {
+          if (!isUsableStudentSession(result.session)) {
+            await signOutRequest().catch(() => undefined);
+            await clearSession();
+            // A non-student role is indistinguishable from a bad password.
+            const rejected = !isRoleSupportedByMobile(result.session.role);
+            set({
+              session: null,
+              status: "unauthenticated",
+              sessionExpired: false,
+              credentialsRejected: rejected,
+            });
+            return;
+          }
+          await writeSession(result.session);
+          set({ session: result.session, status: "authenticated", sessionExpired: false, credentialsRejected: false });
+          return;
         }
+        if (result.kind === "unreachable") {
+          // Offline / 5xx cold start: keep a usable persisted snapshot and
+          // let queries surface their own retry states (web behaves the
+          // same: only a 401 clears the user).
+          const snapshot = get().session;
+          if (isUsableStudentSession(snapshot)) {
+            set({ status: "authenticated", sessionExpired: false });
+          } else {
+            set({ session: null, status: "unauthenticated" });
+          }
+          return;
+        }
+        await clearSession();
+        set({ session: null, status: "unauthenticated" });
       },
 
       signIn: async (credentials) => {
-        set({ status: "authenticating", sessionExpired: false });
+        set({ status: "authenticating", sessionExpired: false, credentialsRejected: false });
         try {
           const session = await signInRequest(credentials);
+          if (!isRoleSupportedByMobile(session.role)) {
+            // Look exactly like a wrong password: no session, no dashboard.
+            await signOutRequest().catch(() => undefined);
+            await clearSession();
+            set({ session: null, status: "unauthenticated", credentialsRejected: true });
+            throw invalidCredentialsError();
+          }
+          if (!isUsableStudentSession(session)) {
+            await signOutRequest().catch(() => undefined);
+            await clearSession();
+            set({ session: null, status: "unauthenticated" });
+            throw new ApiError(403, "Account is not active", undefined, "ACCOUNT_INACTIVE");
+          }
           await writeSession(session);
-          set({ session, status: "authenticated" });
+          set({ session, status: "authenticated", credentialsRejected: false });
         } catch (err) {
-          set({ session: null, status: "unauthenticated" });
+          if (get().status === "authenticating") {
+            set({ session: null, status: "unauthenticated" });
+          }
           throw err;
         }
+      },
+
+      setSession: async (session) => {
+        if (!isUsableStudentSession(session)) return;
+        await writeSession(session);
+        set({ session, status: "authenticated", sessionExpired: false });
       },
 
       signOut: async () => {
@@ -68,19 +157,56 @@ export const useAuthStore = create<AuthState>()(
           await signOutRequest();
         } finally {
           await clearSession();
-          set({ session: null, status: "unauthenticated", sessionExpired: false });
+          set({
+            session: null,
+            status: "unauthenticated",
+            sessionExpired: false,
+            credentialsRejected: false,
+          });
         }
       },
 
       markSessionExpired: () =>
-        set({ session: null, status: "unauthenticated", sessionExpired: true }),
+        set({
+          session: null,
+          status: "unauthenticated",
+          sessionExpired: true,
+          credentialsRejected: false,
+        }),
 
       clearExpiredNotice: () => set({ sessionExpired: false }),
+
+      clearCredentialsRejected: () => set({ credentialsRejected: false }),
+
+      setPendingRoute: (route) => {
+        if (route && get().pendingRoute !== route) set({ pendingRoute: route });
+      },
+
+      takePendingRoute: () => {
+        const route = get().pendingRoute;
+        if (route) set({ pendingRoute: null });
+        return route;
+      },
+
+      markPasswordChanged: () => {
+        const session = get().session;
+        if (!session) return;
+        const next = { ...session, mustChangePassword: false };
+        void writeSession(next);
+        set({ session: next });
+      },
+
+      changePassword: async (newPassword, currentPassword) => {
+        await changePasswordRequest(newPassword, currentPassword);
+        // The backend re-issues the session on change-password; refresh
+        // the snapshot so mustChangePassword clears.
+        get().markPasswordChanged();
+      },
     }),
     {
       name: "faaps.auth",
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ session: state.session }),
+      partialize: (state) => ({ session: state.session, pendingRoute: state.pendingRoute }),
     },
   ),
 );

@@ -38,8 +38,11 @@ export const apiErrorMessage = (error: unknown, fallback = DEFAULT_ERROR_MESSAGE
 };
 
 /** The machine-readable backend code (`INVALID_CREDENTIALS`, `ACCESS_DENIED`, …). */
-export const apiErrorCode = (error: unknown): string | undefined =>
-  error instanceof ApiError ? error.code : undefined;
+export const apiErrorCode = (error: unknown): string | undefined => {
+  if (error instanceof ApiError) return error.code;
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && code.trim() ? code : undefined;
+};
 
 /** HTTP status, or 0 when the request never reached the server. */
 export const apiErrorStatus = (error: unknown): number =>

@@ -16,7 +16,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AlertCircle, ArrowLeft, Check, KeyRound } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
   ActivityIndicator,
@@ -29,7 +29,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { resetPassword } from "@/lib/api/auth";
+import { resetPassword, validateResetToken } from "@/lib/api/auth";
+import { apiErrorMessage } from "@/lib/apiError";
 import { AuthCard } from "@/modules/auth/components/AuthCard";
 import { AuthField } from "@/modules/auth/components/AuthField";
 import {
@@ -55,6 +56,32 @@ export default function ResetPasswordScreen() {
   const [token, setToken] = useState(initialToken ?? "");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [tokenState, setTokenState] = useState<"checking" | "valid" | "invalid" | "unchecked">(
+    initialToken ? "checking" : "unchecked",
+  );
+
+  // Web parity: a deep-linked token is validated on entry; pasted tokens are
+  // validated on submit (and again by POST /reset-password).
+  useEffect(() => {
+    const t = initialToken?.trim();
+    if (!t) return;
+    let active = true;
+    validateResetToken(t)
+      .then((res) => {
+        if (active) setTokenState(res.valid ? "valid" : "invalid");
+      })
+      .catch(() => {
+        if (active) setTokenState("invalid");
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialToken]);
+
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(auth)/sign-in");
+  };
 
   const {
     control,
@@ -72,14 +99,14 @@ export default function ResetPasswordScreen() {
       return;
     }
     try {
-      await resetPassword(token, values.password);
+      await resetPassword(token.trim(), values.password);
       setDone(true);
+      setTokenState("valid");
     } catch (error) {
-      setSubmitError(
-        error instanceof Error
-          ? error.message
-          : "Couldn't reset your password. Please try again.",
-      );
+      const msg = apiErrorMessage(error, "Couldn't reset your password. Your link may have expired.");
+      // Expired / already-used tokens get the dedicated invalid state.
+      if (/invalid|expired/i.test(msg)) setTokenState("invalid");
+      setSubmitError(msg);
     }
   });
 
@@ -104,9 +131,9 @@ export default function ResetPasswordScreen() {
           {/* Header */}
           <View className="px-5 pb-2 pt-4">
             <Pressable
-              onPress={() => router.back()}
+              onPress={goBack}
               accessibilityRole="button"
-              accessibilityLabel="Back"
+              accessibilityLabel="Back to sign in"
               hitSlop={10}
               className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
               style={{ backgroundColor: c.raised }}
@@ -130,6 +157,33 @@ export default function ResetPasswordScreen() {
             title="New password"
             description="Passwords need 8–72 characters, with at least one letter and one number."
           >
+            {tokenState === "checking" && !done ? (
+              <View className="mb-4 flex-row items-center gap-2 px-3.5 py-3" style={{ borderRadius: 12, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
+                <ActivityIndicator size="small" color={FPT_ORANGE} />
+                <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">Verifying your reset link...</Text>
+              </View>
+            ) : null}
+
+            {tokenState === "invalid" && !done ? (
+              <View>
+                <View className="mb-3 flex-row items-start gap-2 px-3.5 py-3" style={{ borderRadius: 12, backgroundColor: "#FEF2F2", borderWidth: 1, borderColor: "#FECACA" }}>
+                  <AlertCircle size={16} color={DANGER} style={{ marginTop: 1 }} />
+                  <Text className="flex-1 text-[12px] leading-4" style={{ color: DANGER }}>
+                    Reset link invalid or expired. This link is missing, has already been used, or has expired. Request a new reset link below.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => router.replace("/(auth)/forgot-password")}
+                  accessibilityRole="button"
+                  accessibilityLabel="Request a new reset link"
+                  className="mb-4 h-12 items-center justify-center rounded-xl active:opacity-85"
+                  style={{ backgroundColor: FPT_ORANGE }}
+                >
+                  <Text className="text-[15px] text-white" style={{ fontWeight: "600" }}>Request a new reset link</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
             {done ? (
               <View
                 className="mb-4 flex-row items-start gap-2 px-3.5 py-3"

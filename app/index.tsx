@@ -24,7 +24,9 @@ export default function Index() {
     if (!isRoleSupportedByMobile(role)) {
       return <Redirect href="/(auth)/sign-in" />;
     }
-    return <Redirect href="/(app)" />;
+    // Land on the Dashboard tab explicitly; `/(app)` alone resolves through
+    // the tabs group and has historically landed on the wrong tab.
+    return <Redirect href="/(app)/(tabs)" />;
   }
 
   return <Redirect href="/(auth)/sign-in" />;

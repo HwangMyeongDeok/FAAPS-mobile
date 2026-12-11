@@ -1,33 +1,80 @@
-import { Redirect, Stack } from "expo-router";
+import { Redirect, Stack, usePathname } from "expo-router";
+import { useEffect, useRef } from "react";
+import { ActivityIndicator, View } from "react-native";
 
 import { isRoleSupportedByMobile } from "@/modules/auth";
-import { useAuthStore } from "@/stores/auth";
+import { useMyProfile } from "@/lib/queries/profile";
+import { isUsableStudentSession, useAuthStore } from "@/stores/auth";
+import { useThemeColors } from "@/theme/colors";
 
-/**
- * FE-S-10 · FE-S-8 — screens that live above the tab bar.
- *
- * Why a Stack here instead of extra tabs: Expo Router v58 filters tab items
- * down to the visible ones and *redirects* any focused route that has no
- * visible tab trigger (see `useVisibleTabsWithRedirect`). Pushing to a
- * `href: null` tab would bounce the user straight back to the first tab.
- * A Stack sibling keeps these routes pushable and keeps the bottom bar to
- * the five destinations that earn a permanent place. Curriculum, courses
- * and notifications live here for the same reason.
- */
+/** Routes that are already the default landing screen. */
+const DEFAULT_ROUTES = new Set([
+  "/",
+  "/(app)",
+  "/(app)/(tabs)",
+  "/(app)/(tabs)/index",
+  "/(auth)/sign-in",
+]);
+
 export default function AppLayout() {
   const status = useAuthStore((s) => s.status);
-  const role = useAuthStore((s) => s.session?.role);
+  const session = useAuthStore((s) => s.session);
+  const setPendingRoute = useAuthStore((s) => s.setPendingRoute);
+  const takePendingRoute = useAuthStore((s) => s.takePendingRoute);
+  const pendingRoute = useAuthStore((s) => s.pendingRoute);
+  const pathname = usePathname();
+  const c = useThemeColors();
+  const profileQuery = useMyProfile();
 
-  // Auth guard — redirect instead of rendering `null` (which showed a blank
-  // white screen when deep-linking into a protected route while signed out).
+  const signedOut = status !== "authenticated" || !isUsableStudentSession(session);
+
+  // Remember a deep-link target ONLY on the first render after launch.
+  // This must not run on logout: doing that persisted the tab the user was
+  // on ("/(app)/(tabs)/profile") so the next login landed on Profile instead
+  // of the Dashboard. A real deep link is the initial pathname; a logout is
+  // a later state change, which `captured` filters out.
+  const captured = useRef(false);
+  useEffect(() => {
+    if (captured.current) return;
+    if (!signedOut) return;
+    captured.current = true;
+    if (pathname && !DEFAULT_ROUTES.has(pathname)) setPendingRoute(pathname);
+  }, [signedOut, pathname, setPendingRoute]);
+
+  // Consume the pending target once we are inside the app, so a later login
+  // starts fresh at the Dashboard instead of replaying an old deep link.
+  useEffect(() => {
+    if (!signedOut && pendingRoute) takePendingRoute();
+  }, [signedOut, pendingRoute, takePendingRoute]);
+
   if (status === "unknown") return null;
-  if (status !== "authenticated") return <Redirect href="/(auth)/sign-in" />;
-
-  // Role guard — every screen in this stack renders *student* data
-  // (`/api/student/*`). An advisor/admin session would render empty or
-  // misleading screens, so send them back to sign-in.
-  if (!isRoleSupportedByMobile(role)) {
+  if (signedOut) {
     return <Redirect href="/(auth)/sign-in" />;
+  }
+  if (!isRoleSupportedByMobile(session?.role)) {
+    return <Redirect href="/(auth)/sign-in" />;
+  }
+
+  const onGateScreen =
+    pathname?.includes("complete-profile") || pathname?.includes("force-change-password");
+
+  // Web ForceChangePasswordModal: default-password accounts must change first.
+  if (session?.mustChangePassword && !pathname?.includes("force-change-password")) {
+    return <Redirect href="/(app)/force-change-password" />;
+  }
+
+  const profile = profileQuery.data;
+  // Web RequireStudentProfile: no studentCode -> complete registration, never tabs.
+  // On profile error, let screens show their own retry (avoids redirect loop).
+  if (!onGateScreen && profile && !profile.studentCode) {
+    return <Redirect href="/(app)/complete-profile" />;
+  }
+  if (!onGateScreen && profileQuery.isLoading && !profile) {
+    return (
+      <View className="flex-1 items-center justify-center bg-ground dark:bg-ground-dark">
+        <ActivityIndicator color={c.brand} size="large" />
+      </View>
+    );
   }
 
   return (
@@ -39,6 +86,9 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="complete-profile" />
+      <Stack.Screen name="force-change-password" />
+      <Stack.Screen name="pick-curriculum" />
       <Stack.Screen name="curriculum" />
       <Stack.Screen name="courses" />
       <Stack.Screen name="study-plan" />

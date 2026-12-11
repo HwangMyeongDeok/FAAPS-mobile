@@ -43,7 +43,7 @@ export const studentCodeSchema = z
 
 export const dateOfBirthSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter your day, month and year of birth")
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Select your day, month and year of birth")
   .refine(isRealDate, "This date does not exist")
   .refine((value) => new Date(value) < new Date(), "Date of birth must be in the past")
   .refine(isOldEnough, `You must be at least ${MIN_STUDENT_AGE} years old`);

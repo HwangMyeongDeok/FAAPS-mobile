@@ -91,6 +91,45 @@ export async function bootstrapSession(): Promise<AuthSession | null> {
   return restoreSession();
 }
 
+export type BootstrapResult =
+  | { kind: "authenticated"; session: AuthSession }
+  | { kind: "unauthenticated" }
+  /** No response from the server (offline / unreachable / 5xx): keep the snapshot. */
+  | { kind: "unreachable" };
+
+/**
+ * Bootstrap that tells "signed out" apart from "server unreachable", so a
+ * cold start without network does not wipe a perfectly good snapshot.
+ */
+export async function bootstrapSessionDetailed(): Promise<BootstrapResult> {
+  try {
+    const session = await http.get<AuthSession>("/api/auth/me", { skipRefresh: true });
+    return { kind: "authenticated", session };
+  } catch (error) {
+    if (isOfflineError(error) || (error instanceof ApiError && error.status === 0)) {
+      return { kind: "unreachable" };
+    }
+    if (error instanceof ApiError && error.status >= 500) {
+      return { kind: "unreachable" };
+    }
+    const restored = await restoreSession();
+    return restored ? { kind: "authenticated", session: restored } : { kind: "unauthenticated" };
+  }
+}
+
+/**
+ * `POST /api/auth/change-password` — set a new password.
+ * For the forced change (default password) the backend accepts the call
+ * without the current password; `mustChangePassword` in the session is
+ * what allows that server-side.
+ */
+export async function changePassword(newPassword: string, currentPassword?: string): Promise<void> {
+  await http.post<void>("/api/auth/change-password", {
+    ...(currentPassword ? { currentPassword } : {}),
+    newPassword,
+  });
+}
+
 export { refreshSession, isOfflineError };
 
 /**

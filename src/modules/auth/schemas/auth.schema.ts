@@ -59,7 +59,7 @@ export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>;
  * same generic message, so the form only validates the shape.
  */
 export const forgotPasswordSchema = z.object({
-  email: z.string().email("Invalid email"),
+  email: z.string().trim().min(1, "Enter your email").pipe(z.email("Enter a valid email address")),
 });
 
 /**
@@ -73,14 +73,14 @@ export const resetPasswordSchema = z
   .object({
     password: z
       .string()
-      .min(8, "Password must be at least 8 characters")
-      .max(72, "Password must be at most 72 characters")
-      .regex(/[A-Za-z]/, "Password must contain at least one letter")
-      .regex(/\d/, "Password must contain at least one number"),
-    confirmPassword: z.string(),
+      .regex(
+        /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/,
+        "Password must be 8-72 characters with at least one letter and one number",
+      ),
+    confirmPassword: z.string().min(1, "Confirm your new password"),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
+    message: "Passwords do not match",
     path: ["confirmPassword"],
   });
 
