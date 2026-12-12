@@ -15,6 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   bootstrapSessionDetailed,
   changePassword as changePasswordRequest,
+  exchangeGoogleCode,
   signIn as signInRequest,
   signOut as signOutRequest,
 } from "@/lib/api/auth";
@@ -55,6 +56,10 @@ interface AuthState {
   pendingRoute: string | null;
   hydrate: () => Promise<void>;
   signIn: (credentials: AuthCredentials) => Promise<void>;
+  /** Finish a Google sign-in with the code the backend sent back (F4). */
+  signInWithGoogle: (code: string, verifier: string) => Promise<void>;
+  /** Shared by password and Google sign-in: same role and status checks. */
+  adoptLogin: (login: () => Promise<AuthSession>) => Promise<void>;
   /** Adopt an already-created server session (registration auto-login, like web). */
   setSession: (session: AuthSession) => Promise<void>;
   signOut: () => Promise<void>;
@@ -64,6 +69,8 @@ interface AuthState {
   clearCredentialsRejected: () => void;
   setPendingRoute: (route: string | null) => void;
   takePendingRoute: () => string | null;
+  /** The user renamed themself in Profile: keep the snapshot in step. */
+  setFullName: (fullName: string) => void;
   /** After a forced password change: clear the flag locally. */
   markPasswordChanged: () => void;
   changePassword: (newPassword: string, currentPassword?: string) => Promise<void>;
@@ -117,10 +124,14 @@ export const useAuthStore = create<AuthState>()(
         set({ session: null, status: "unauthenticated" });
       },
 
-      signIn: async (credentials) => {
+      signIn: (credentials) => get().adoptLogin(() => signInRequest(credentials)),
+
+      signInWithGoogle: (code, verifier) => get().adoptLogin(() => exchangeGoogleCode(code, verifier)),
+
+      adoptLogin: async (login) => {
         set({ status: "authenticating", sessionExpired: false, credentialsRejected: false });
         try {
-          const session = await signInRequest(credentials);
+          const session = await login();
           if (!isRoleSupportedByMobile(session.role)) {
             // Look exactly like a wrong password: no session, no dashboard.
             await signOutRequest().catch(() => undefined);
@@ -188,6 +199,14 @@ export const useAuthStore = create<AuthState>()(
         return route;
       },
 
+      setFullName: (fullName) => {
+        const session = get().session;
+        if (!session || session.fullName === fullName) return;
+        const next = { ...session, fullName };
+        void writeSession(next);
+        set({ session: next });
+      },
+
       markPasswordChanged: () => {
         const session = get().session;
         if (!session) return;
@@ -206,7 +225,12 @@ export const useAuthStore = create<AuthState>()(
     {
       name: "faaps.auth",
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ session: state.session, pendingRoute: state.pendingRoute }),
+      partialize: (state) => ({
+        // The avatar is a base64 image that can outgrow AsyncStorage's
+        // Android row limit; screens read it from `/api/profile` instead.
+        session: state.session ? { ...state.session, avatarUrl: null } : null,
+        pendingRoute: state.pendingRoute,
+      }),
     },
   ),
 );

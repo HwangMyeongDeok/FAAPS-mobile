@@ -94,6 +94,12 @@ export default function RootLayout() {
     [],
   );
 
+  // Signing out drops every cached answer, so the next account on this phone
+  // never sees the previous student's profile or grades.
+  useEffect(() => {
+    if (status === "unauthenticated") queryClient.clear();
+  }, [status, queryClient]);
+
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>

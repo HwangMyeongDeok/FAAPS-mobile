@@ -24,9 +24,9 @@ export default function AppLayout() {
   const pendingRoute = useAuthStore((s) => s.pendingRoute);
   const pathname = usePathname();
   const c = useThemeColors();
-  const profileQuery = useMyProfile();
 
   const signedOut = status !== "authenticated" || !isUsableStudentSession(session);
+  const profileQuery = useMyProfile(!signedOut);
 
   // Remember a deep-link target ONLY on the first render after launch.
   // This must not run on logout: doing that persisted the tab the user was
@@ -36,8 +36,8 @@ export default function AppLayout() {
   const captured = useRef(false);
   useEffect(() => {
     if (captured.current) return;
-    if (!signedOut) return;
     captured.current = true;
+    if (!signedOut) return;
     if (pathname && !DEFAULT_ROUTES.has(pathname)) setPendingRoute(pathname);
   }, [signedOut, pathname, setPendingRoute]);
 
@@ -96,6 +96,7 @@ export default function AppLayout() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="setup" />
       <Stack.Screen name="force-change-password" />
+      <Stack.Screen name="change-password" />
       <Stack.Screen name="curriculum" />
       <Stack.Screen name="courses" />
       <Stack.Screen name="study-plan" />
