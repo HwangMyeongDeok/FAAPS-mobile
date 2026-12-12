@@ -92,3 +92,59 @@ export const loginErrorNotice = (error: unknown): LoginNotice => {
   }
   return { title, message: "Could not sign in. Please try again.", tone: "error" };
 };
+
+/**
+ * Notices for the `?error=` codes the backend puts on the Google sign-in
+ * redirect. Same wording as the web login page.
+ */
+const GOOGLE_NOTICES: Record<string, LoginNotice> = {
+  "google-sign-in-failed": {
+    title: "Google sign-in did not finish",
+    message: "Google could not complete the sign-in, or it was cancelled. Please try again.",
+    tone: "error",
+  },
+  "google-email-unverified": {
+    title: "Google email not verified",
+    message: "Your Google account email is not verified. Verify it with Google, then sign in again.",
+    tone: "error",
+  },
+  "google-account-conflict": {
+    title: "Account conflict",
+    message:
+      "This Google account cannot be linked to your FAAPS account automatically. Contact an administrator to fix the link.",
+    tone: "error",
+  },
+  "account-disabled": {
+    title: "Account is not active",
+    message: "Your account is suspended or inactive. Contact an administrator to restore access.",
+    tone: "error",
+  },
+  "account-store-unavailable": {
+    title: "Sign-in is temporarily unavailable",
+    message: "The account service cannot be reached right now. Please try again in a few minutes.",
+    tone: "error",
+  },
+};
+
+export const googleRedirectErrorNotice = (code: string): LoginNotice =>
+  GOOGLE_NOTICES[code] ?? GOOGLE_NOTICES["google-sign-in-failed"];
+
+/** A failed `POST /api/auth/mobile/exchange`. */
+export const googleExchangeErrorNotice = (error: unknown): LoginNotice => {
+  if (apiErrorStatus(error) === 400) {
+    return {
+      title: "Google sign-in expired",
+      message: "The sign-in took too long or was already used. Please try again.",
+      tone: "error",
+    };
+  }
+  // An advisor/admin account: there is no password to keep secret here.
+  if (apiErrorCode(error) === "INVALID_CREDENTIALS") {
+    return {
+      title: "Students only",
+      message: "The FAAPS app is for students. Use the FAAPS website with this Google account.",
+      tone: "error",
+    };
+  }
+  return loginErrorNotice(error);
+};

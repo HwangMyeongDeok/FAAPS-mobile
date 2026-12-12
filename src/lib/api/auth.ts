@@ -27,6 +27,14 @@ export async function signIn(credentials: AuthCredentials): Promise<AuthSession>
 }
 
 /**
+ * `POST /api/auth/mobile/exchange` — trade the one-time code from the Google
+ * sign-in redirect for a session. Same response and cookies as `/auth/login`.
+ */
+export async function exchangeGoogleCode(code: string, verifier: string): Promise<AuthSession> {
+  return http.post<AuthSession>("/api/auth/mobile/exchange", { code, verifier });
+}
+
+/**
  * Sign out — invalidates the server session.
  *
  * The backend exposes `POST /api/auth/logout` (Spring Security `logoutUrl`),
