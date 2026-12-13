@@ -82,7 +82,10 @@ export default function AdvisingTab() {
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
       {header}
-      <AppointmentsPanel onUpcomingCount={setUpcomingCount} />
+      <AppointmentsPanel
+        onUpcomingCount={setUpcomingCount}
+        onOpenTickets={() => setView("tickets")}
+      />
     </SafeAreaView>
   );
 }

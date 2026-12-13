@@ -78,9 +78,11 @@ export function MonthCalendar({
             const inMonth = d.getMonth() === monthCursor.getMonth();
             const isSelected = iso === selectedDate;
             const isToday = iso === todayISO;
+            // Only past days are disabled. The backend has no "closed day"
+            // rule: a day without availability simply returns no slots, and
+            // the slot section says so.
             const isPast = iso < todayISO;
-            const isSunday = d.getDay() === 0;
-            const disabled = isPast || isSunday;
+            const disabled = isPast;
             const hasAppt = upcomingDates.has(iso);
             return (
               <View key={iso} style={{ width: "14.28%" }} className="items-center py-0.5">

@@ -4,6 +4,7 @@ import { AlertCircle, CalendarPlus, Check, X } from "lucide-react-native";
 import { AppCard } from "@/components/ui/AppCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
+import { ErrorBlock } from "@/components/feedback";
 import { StatusBadge } from "@/components/ui/status";
 import type { BookedAppointment } from "@/types";
 import { useThemeColors } from "@/theme/colors";
@@ -14,23 +15,27 @@ interface SessionsSectionProps {
   upcoming: BookedAppointment[];
   history: BookedAppointment[];
   apptsLoading: boolean;
+  apptsError?: boolean;
   advisorName: string;
   justBookedId: string | null;
   isDark: boolean;
   onCancel: (a: BookedAppointment) => void;
+  onRetry?: () => void;
 }
 
 const MUTED = "#6B7280";
 
 /** Upcoming sessions + past/cancelled history. */
-export function SessionsSection({
+export function SessionsPanel({
   upcoming,
   history,
   apptsLoading,
+  apptsError = false,
   advisorName,
   justBookedId,
   isDark,
   onCancel,
+  onRetry,
 }: SessionsSectionProps) {
   return (
     <View className="px-5 pt-6">
@@ -48,6 +53,14 @@ export function SessionsSection({
       {apptsLoading ? (
         <View className="mt-3">
           <SkeletonBlock height={140} radius={16} />
+        </View>
+      ) : apptsError ? (
+        <View className="mt-3">
+          <ErrorBlock
+            title="Could not load your appointments"
+            message="Check your connection and try again."
+            onRetry={onRetry}
+          />
         </View>
       ) : upcoming.length === 0 ? (
         <AppCard className="mt-3" padded={false}>

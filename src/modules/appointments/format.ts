@@ -82,6 +82,22 @@ export function timeOf(iso: string): string {
   return sharedTime(iso);
 }
 
+/**
+ * "HH:mm" read straight from the backend text.
+ *
+ * Appointment timestamps are Vietnam wall-clock strings without a zone
+ * (`2026-11-12T09:00:00`). `timeOf` converts them through the device clock
+ * first, which shifts them on a device outside UTC+7. Slots are shown and
+ * sent back exactly as the advisor published them, so their text is what the
+ * student must see.
+ */
+export function wallClockTime(iso: string | null | undefined): string {
+  const match = /T(\d{2}):(\d{2})/.exec(iso ?? "");
+  if (match) return `${match[1]}:${match[2]}`;
+  return sharedTime(iso ?? "");
+}
+
+
 /** Extract the date part of an ISO local date-time. */
 export function dateOf(iso: string): string {
   return iso.split("T")[0];

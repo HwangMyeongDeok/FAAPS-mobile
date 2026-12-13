@@ -1,150 +1,245 @@
+/**
+ * Who the student is booking with.
+ *
+ * Shows the currently picked advisor (or the assigned one), opens a sheet to
+ * pick another from `GET /student/appointments/advisors`, and keeps the
+ * loading / error / "no advisor" states visible.
+ *
+ * The backend sorts the list itself (assigned advisor first, then by name)
+ * and exposes no "same major group" flag, so no recommendation badge is shown.
+ */
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
+import { Sheet } from "@/components/ui/sheet";
 import { cardShadow } from "@/lib/shadow";
-import type { StudentAdvisor } from "@/types";
-import { ORANGE, ORANGE_DEEP, initials } from "../format";
+import { useThemeColors } from "@/theme/colors";
+import type { AdvisorOption, StudentAdvisor } from "@/types";
+import { initials } from "../format";
 
 interface AdvisorStripProps {
-  advisor?: StudentAdvisor | null;
+  /** The advisor currently picked for the booking. */
+  selected: AdvisorOption | null;
+  /** The student's assigned advisor (from /student/advisor), for the summary line. */
+  assignedAdvisor?: StudentAdvisor | null;
+  advisors: AdvisorOption[];
+  slotCounts: Record<string, number>;
   loading: boolean;
   error: boolean;
   /** True only when the request succeeded and the student really has none. */
   hasNoAdvisor: boolean;
-  isDark: boolean;
+  /** The list failed and nothing is cached: booking still works without an id. */
+  listUnavailable: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPick: (advisorId: string) => void;
   onRetry: () => void;
 }
 
-/**
- * Who the student is booking with: the advisor card, its loading state,
- * its error state with a retry, and the "no advisor yet" notice that
- * explains why booking is blocked.
- */
 export function AdvisorStrip({
-  advisor,
+  selected,
+  assignedAdvisor,
+  advisors,
+  slotCounts,
   loading,
   error,
   hasNoAdvisor,
-  isDark,
+  listUnavailable,
+  open,
+  onOpenChange,
+  onPick,
   onRetry,
 }: AdvisorStripProps) {
+  const c = useThemeColors();
+  const name = selected?.fullName ?? assignedAdvisor?.fullName ?? "Your advisor";
+  const email = selected?.email ?? assignedAdvisor?.email ?? null;
+
   return (
     <View className="px-5 pt-4">
-      {error ? (
-        // The advisor could not be loaded — a network/server failure, so
-        // the student gets a retry instead of a silent "no advisor" state.
-        <View
-          className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface p-4 dark:border-line-dark dark:bg-surface-dark"
-          style={cardShadow(isDark)}
-        >
-          <MaterialCommunityIcons
-            name="cloud-off-outline"
-            size={26}
-            color="#94A3B8"
-          />
-          <View className="flex-1">
-            <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">
-              Could not load your advisor
-            </Text>
-            <Text className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark">
-              Check your connection and try again.
+      <View
+        className="rounded-3xl border border-line bg-surface p-4 dark:border-line-dark dark:bg-surface-dark"
+        style={cardShadow(false)}
+      >
+        {error && advisors.length === 0 ? (
+          <View className="flex-row items-center gap-3">
+            <MaterialCommunityIcons name="cloud-off-outline" size={26} color={c.inkFaint} />
+            <View className="flex-1">
+              <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">
+                Could not load the advisor list
+              </Text>
+              <Text className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark">
+                You can still book: your assigned advisor will receive it.
+              </Text>
+            </View>
+            <Pressable
+              onPress={onRetry}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading the advisor list"
+              className="rounded-full px-3 py-1.5 active:opacity-80"
+              style={{ backgroundColor: c.brandTint }}
+            >
+              <Text className="text-xs font-bold" style={{ color: c.brandInk }}>
+                Try again
+              </Text>
+            </Pressable>
+          </View>
+        ) : loading ? (
+          <View className="flex-row items-center gap-3">
+            <ActivityIndicator color={c.brand} />
+            <Text className="text-sm text-ink-muted dark:text-ink-muted-dark">
+              Loading your advisor…
             </Text>
           </View>
-          <Pressable
-            onPress={onRetry}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading your advisor"
-            className="rounded-full px-3 py-1.5 active:opacity-80"
-            style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFF1E7" }}
-          >
-            <Text
-              className="text-xs font-bold"
-              style={{ color: isDark ? "#FFA371" : ORANGE_DEEP }}
+        ) : (
+          <View className="flex-row items-center gap-3">
+            <View
+              className="items-center justify-center rounded-full"
+              style={{ width: 52, height: 52, backgroundColor: c.brandTint }}
             >
-              Try again
-            </Text>
-          </Pressable>
-        </View>
-      ) : loading ? (
-        <View
-          className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface p-4 dark:border-line-dark dark:bg-surface-dark"
-          style={cardShadow(isDark)}
-        >
-          <ActivityIndicator color={ORANGE} />
-          <Text className="text-sm text-ink-muted dark:text-ink-muted-dark">
-            Loading your advisor…
-          </Text>
-        </View>
-      ) : (
-        <View
-          className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface p-4 dark:border-line-dark dark:bg-surface-dark"
-          style={cardShadow(isDark)}
-        >
-          <View
-            className="items-center justify-center rounded-full"
-            style={{
-              width: 52,
-              height: 52,
-              backgroundColor: isDark ? "#2E1C0E" : "#FFE5D4",
-            }}
-          >
-            <Text
-              className="text-lg font-bold"
-              style={{ color: isDark ? "#FFA371" : ORANGE_DEEP }}
-            >
-              {advisor ? initials(advisor.fullName) : "AD"}
-            </Text>
-          </View>
-          <View className="flex-1">
-            <Text
-              className="text-[15px] font-bold text-ink dark:text-ink-dark"
-              numberOfLines={1}
-            >
-              {advisor?.fullName ?? "Your advisor"}
-            </Text>
-            <Text
-              className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark"
-              numberOfLines={1}
-            >
-              {advisor?.email ?? "Contact the Academic Office to get an advisor"}
-            </Text>
-            {advisor?.specialization ? (
-              <View className="mt-1.5 flex-row items-center gap-1">
-                <MaterialCommunityIcons
-                  name="briefcase-outline"
-                  size={13}
-                  color={ORANGE}
-                />
-                <Text className="text-[11px] font-semibold text-ink-muted dark:text-ink-muted-dark">
-                  {advisor.specialization}
+              <Text className="text-lg font-bold" style={{ color: c.brandInk }}>
+                {initials(name)}
+              </Text>
+            </View>
+            <View className="flex-1">
+              <Text
+                className="text-[15px] font-bold text-ink dark:text-ink-dark"
+                numberOfLines={1}
+              >
+                {name}
+              </Text>
+              <Text
+                className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark"
+                numberOfLines={1}
+              >
+                {email ?? "Contact the Academic Office to get an advisor"}
+              </Text>
+              {selected?.majors?.length || selected?.cohorts?.length ? (
+                <Text
+                  className="mt-1 text-[11px] font-semibold text-ink-muted dark:text-ink-muted-dark"
+                  numberOfLines={1}
+                >
+                  {[[...(selected?.majors ?? [])].join(", "), [...(selected?.cohorts ?? [])].join(", ")]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </Text>
-              </View>
+              ) : null}
+            </View>
+            {advisors.length > 0 ? (
+              <Pressable
+                onPress={() => onOpenChange(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Change advisor"
+                className="rounded-full px-3 py-1.5 active:opacity-80"
+                style={{ backgroundColor: c.raised }}
+              >
+                <Text className="text-xs font-bold text-ink dark:text-ink-dark">Change</Text>
+              </Pressable>
             ) : null}
           </View>
-        </View>
-      )}
+        )}
+      </View>
 
-      {/* No advisor yet — booking is blocked, so say it up front. */}
-      {hasNoAdvisor ? (
+      {/* No advisor at all: booking still works, the backend uses whoever is assigned. */}
+      {hasNoAdvisor || listUnavailable ? (
         <View
           className="mt-3 flex-row items-start gap-2.5 rounded-2xl px-3.5 py-3"
-          style={{ backgroundColor: isDark ? "#3A2A10" : "#FFF4E6" }}
+          style={{ backgroundColor: c.warningTint }}
         >
-          <MaterialCommunityIcons
-            name="account-alert-outline"
-            size={18}
-            color={ORANGE}
-          />
-          <Text
-            className="flex-1 text-xs leading-4"
-            style={{ color: isDark ? "#FFD9B8" : "#8A4B12" }}
-          >
-            You don&apos;t have an assigned advisor yet. Please contact the
-            admin.
+          <MaterialCommunityIcons name="account-alert-outline" size={18} color={c.warning} />
+          <Text className="flex-1 text-xs leading-4" style={{ color: c.warning }}>
+            No advisor is assigned to you yet. You can still book: your request goes to the
+            advising office.
           </Text>
         </View>
       ) : null}
+
+      <Sheet open={open} onClose={() => onOpenChange(false)} maxHeightRatio={0.75}>
+        <Text className="text-[17px] font-bold text-ink dark:text-ink-dark">Choose an advisor</Text>
+        <Text className="mt-1 text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
+          Your assigned advisor is listed first.
+        </Text>
+        <View className="mt-3 gap-2 pb-2">
+          {advisors.length === 0 ? (
+            <Text className="py-6 text-center text-[13px] text-ink-muted dark:text-ink-muted-dark">
+              No advisors are available for booking right now.
+            </Text>
+          ) : (
+            advisors.map((advisor) => {
+              const active = selected?.id === advisor.id;
+              const free = slotCounts[advisor.id];
+              return (
+                <Pressable
+                  key={advisor.id}
+                  onPress={() => {
+                    onPick(advisor.id);
+                    onOpenChange(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={advisor.fullName}
+                  className="flex-row items-center gap-3 rounded-2xl px-4 py-3.5 active:opacity-80"
+                  style={{
+                    backgroundColor: c.surface,
+                    borderWidth: active ? 1.5 : 0,
+                    borderColor: active ? c.brand : "transparent",
+                  }}
+                >
+                  <View
+                    className="h-9 w-9 items-center justify-center rounded-full"
+                    style={{ backgroundColor: active ? c.brand : c.raised }}
+                  >
+                    <Text
+                      className="text-xs font-semibold"
+                      style={{ color: active ? c.onBrand : c.inkMuted }}
+                    >
+                      {initials(advisor.fullName)}
+                    </Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-[14px] font-semibold text-ink dark:text-ink-dark">
+                      {advisor.fullName}
+                    </Text>
+                    {advisor.email ? (
+                      <Text
+                        className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark"
+                        numberOfLines={1}
+                      >
+                        {advisor.email}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {advisor.assigned ? (
+                    <View
+                      className="rounded-full px-2 py-0.5"
+                      style={{ backgroundColor: c.brandTint }}
+                    >
+                      <Text className="text-[10px] font-bold" style={{ color: c.brandInk }}>
+                        YOURS
+                      </Text>
+                    </View>
+                  ) : null}
+                  {free != null ? (
+                    <View
+                      className="rounded-full px-2 py-0.5"
+                      style={{
+                        backgroundColor: free > 0 ? c.successTint : c.neutralTint,
+                      }}
+                    >
+                      <Text
+                        className="text-[10px] font-bold tabular-nums"
+                        style={{ color: free > 0 ? c.success : c.inkMuted }}
+                      >
+                        {free > 0 ? `${free} free` : "Full"}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })
+          )}
+        </View>
+      </Sheet>
     </View>
   );
 }

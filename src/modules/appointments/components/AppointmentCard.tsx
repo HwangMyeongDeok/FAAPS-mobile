@@ -73,18 +73,27 @@ export function AppointmentCard({
               {appointment.status === "PENDING" ? "Pending" : "Confirmed"}
             </Text>
           </View>
-          <Pressable
-            onPress={onCancel}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel this appointment"
-            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border bg-surface py-2.5 active:opacity-70 dark:bg-surface-dark"
-            style={{ borderColor: "#FECACA" }}
-          >
-            <X size={14} color="#EF4444" />
-            <Text className="text-[12px]" style={{ color: "#EF4444", fontWeight: "700" }}>
-              Cancel
-            </Text>
-          </Pressable>
+          {/* AppointmentChangeWindow: a student can only cancel while PENDING. */}
+          {appointment.status === "PENDING" ? (
+            <Pressable
+              onPress={onCancel}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel this appointment"
+              className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border bg-surface py-2.5 active:opacity-70 dark:bg-surface-dark"
+              style={{ borderColor: "#FECACA" }}
+            >
+              <X size={14} color="#EF4444" />
+              <Text className="text-[12px]" style={{ color: "#EF4444", fontWeight: "700" }}>
+                Cancel
+              </Text>
+            </Pressable>
+          ) : (
+            <View className="flex-1 items-center justify-center rounded-xl border border-line py-2.5 dark:border-line-dark">
+              <Text className="text-[11px] font-semibold text-ink-muted dark:text-ink-muted-dark">
+                Contact advisor
+              </Text>
+            </View>
+          )}
         </View>
       </View>
     </AppCard>
