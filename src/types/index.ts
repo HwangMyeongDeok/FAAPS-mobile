@@ -214,6 +214,8 @@ export interface PlanHeader {
   reviewedByUserId: string | null;
   reviewedAt: string | null;
   reviewNotes: string | null;
+  /** What the student wrote when submitting; null on plans sent without a comment. */
+  studentNotes: string | null;
   createdAt: string;
 }
 

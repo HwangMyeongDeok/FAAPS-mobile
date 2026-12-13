@@ -19,10 +19,15 @@ import { getCsrfToken, http, isNotFoundError } from "@/lib/http";
 import type {
   AiChatMessage,
   AiConversation,
+  AiCustomRoadmapTerm,
   AiPlanProposal,
   AiRoadmap,
   AiRoadmapRequest,
+  AiRoadmapVersionKind,
+  AiRoadmapVersions,
   AiSendMessageResult,
+  SaveAiCustomRoadmapRequest,
+  StudyJourneyGoal,
 } from "@/types/ai";
 
 /**
@@ -30,6 +35,14 @@ import type {
  * so it gets far more than the 30s default.
  */
 export const AI_REPLY_TIMEOUT_MS = config.aiTimeoutMs;
+
+/**
+ * `POST /student/ai/roadmap/ai` gets its own, much longer budget: the backend
+ * rebuilds the system plan, asks the model to arrange it, repairs the result
+ * and writes a study guide per course (two AI calls in parallel). Web uses
+ * 300 s for exactly this call, so mobile does too.
+ */
+export const AI_ROADMAP_TIMEOUT_MS = 300_000;
 
 /** The web composer's limit; the backend itself only caps `currentPage`. */
 export const AI_MAX_MESSAGE = 2000;
@@ -331,16 +344,81 @@ export async function getAiRoadmap(): Promise<AiRoadmap | null> {
   }
 }
 
-/** `POST /api/student/ai/roadmap` */
-export async function regenerateAiRoadmap(
+/** `POST /api/student/ai/roadmap` — builds the SYSTEM version from the goals. */
+export async function generateSystemRoadmap(
   request: AiRoadmapRequest = {},
+  signal?: AbortSignal,
 ): Promise<AiRoadmap> {
   return http.post<AiRoadmap>(
     "/api/student/ai/roadmap",
-    {
-      goal: request.goal,
-      maxCreditsPerSemester: request.maxCreditsPerSemester,
-    },
-    { timeoutMs: AI_REPLY_TIMEOUT_MS },
+    roadmapBody(request),
+    { timeoutMs: AI_ROADMAP_TIMEOUT_MS, signal },
   );
 }
+
+/** The body web sends: every goal field, omitted when unset (the backend treats null as "not given"). */
+function roadmapBody(request: AiRoadmapRequest): AiRoadmapRequest {
+  return {
+    goal: request.goal,
+    maxCreditsPerSemester: request.maxCreditsPerSemester,
+    expectedGraduationSemesterId: request.expectedGraduationSemesterId,
+    orientation: request.orientation,
+    targetGpa: request.targetGpa,
+  };
+}
+
+/** `GET /api/student/ai/roadmap/versions` — the SYSTEM, AI and CUSTOM versions and the active one. */
+export async function getAiRoadmapVersions(): Promise<AiRoadmapVersions> {
+  return http.get<AiRoadmapVersions>("/api/student/ai/roadmap/versions");
+}
+
+/**
+ * `POST /api/student/ai/roadmap/ai` — rebuilds the system plan, then asks the
+ * AI to improve it. Slow by nature (see `AI_ROADMAP_TIMEOUT_MS`), so it takes
+ * an abort signal: the student can cancel from the screen.
+ */
+export async function generateAiRoadmap(
+  request: AiRoadmapRequest = {},
+  signal?: AbortSignal,
+): Promise<AiRoadmap> {
+  return http.post<AiRoadmap>(
+    "/api/student/ai/roadmap/ai",
+    roadmapBody(request),
+    { timeoutMs: AI_ROADMAP_TIMEOUT_MS, signal },
+  );
+}
+
+/** `PUT /api/student/ai/roadmap/active { kind }` — the version the student follows. */
+export async function selectAiRoadmapVersion(
+  kind: AiRoadmapVersionKind,
+): Promise<AiRoadmapVersions> {
+  return http.put<AiRoadmapVersions>("/api/student/ai/roadmap/active", { kind });
+}
+
+/** `PUT /api/student/ai/roadmap/custom` — the student's own arrangement of a version. */
+export async function saveAiCustomRoadmap(
+  request: SaveAiCustomRoadmapRequest,
+): Promise<AiRoadmap> {
+  return http.put<AiRoadmap>("/api/student/ai/roadmap/custom", request);
+}
+
+/** `GET /api/student/study-journey` */
+export async function getStudyJourneyGoal(): Promise<StudyJourneyGoal> {
+  return http.get<StudyJourneyGoal>("/api/student/study-journey");
+}
+
+/**
+ * `PUT /api/student/study-journey`
+ *
+ * The backend never rejects the values: an unknown orientation falls back to
+ * JOB and the target GPA is clamped to 0..10. The form is what keeps the data
+ * honest, so it validates before calling this.
+ */
+export async function saveStudyJourneyGoal(
+  goal: StudyJourneyGoal,
+): Promise<StudyJourneyGoal> {
+  return http.put<StudyJourneyGoal>("/api/student/study-journey", goal);
+}
+
+/** One term of a submission: the courses the student plans to take in it. */
+export type { AiCustomRoadmapTerm };

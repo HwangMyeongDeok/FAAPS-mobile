@@ -1,257 +1,343 @@
 /**
- * FE-S-9 — AI suggested curriculum roadmap.
- * Container keeps data hooks; visuals live in `src/modules/ai/components/`.
+ * FE-S-12 · Study Journey & AI Study Roadmap.
+ *
+ * The route file keeps its old name (`ai-roadmap`) so deep links do not break,
+ * but the screen is the full Study Journey: goals, the SYSTEM / AI roadmap
+ * versions, the custom editor and sending the plan to the advisor.
+ *
+ * Container keeps the data hooks; the visuals live in
+ * `src/modules/study-journey/components/`.
  */
-
-import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, useColorScheme, View } from "react-native";
+import { useMemo, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BookOpen, GraduationCap, Sparkles } from "lucide-react-native";
 import { router } from "expo-router";
+import { Send, SlidersHorizontal, Sparkles } from "lucide-react-native";
 
-import { AppCard } from "@/components/ui/AppCard";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
-import { ErrorBlock } from "@/components/feedback";
-import { useAiRoadmap, useRegenerateAiRoadmap } from "@/lib/queries/ai";
-import { RoadmapHeader } from "@/modules/ai/components/RoadmapHeader";
-import { TermNode } from "@/modules/ai/components/TermNode";
+import { ErrorBlock, LoadingBlock } from "@/components/feedback";
+import { AppButton } from "@/components/ui/AppButton";
+import { CourseDetailSheet } from "@/modules/curriculum/components/CourseDetailSheet";
+import { useSaveCustomRoadmap, useRoadmapVersions, useSelectRoadmapVersion } from "@/lib/queries/study-journey";
+import { useTranscript } from "@/lib/queries/transcript";
 import { useThemeColors } from "@/theme/colors";
+import { CustomRoadmapEditor } from "@/modules/study-journey/components/CustomRoadmapEditor";
+import { GoalsSheet } from "@/modules/study-journey/components/GoalsSheet";
+import { RoadmapOverview } from "@/modules/study-journey/components/RoadmapOverview";
+import { RoadmapTermCard } from "@/modules/study-journey/components/RoadmapTermCard";
+import {
+  EmptyRoadmap,
+  GenerationCard,
+  JourneyTabKind,
+  RoadmapVersionHeader,
+  currentRoadmap,
+  roadmapOf,
+  shownVersion,
+  useElapsed,
+} from "@/modules/study-journey/components/RoadmapVersionWorkspace";
+import { SendStudyPlanSheet } from "@/modules/study-journey/components/SendStudyPlanSheet";
+import { validateRoadmap } from "@/modules/study-journey/helpers/roadmapValidation";
+import { useStudyJourney } from "@/modules/study-journey/hooks/useStudyJourney";
+import { useStudyJourneyView } from "@/modules/study-journey/store";
 
-const ROADMAP_PLANS: { goal: string; maxCreditsPerSemester: number; note?: string }[] = [
-  { goal: "Graduate on time with a balanced workload", maxCreditsPerSemester: 18 },
-  { goal: "Maximise GPA while staying on track", maxCreditsPerSemester: 16 },
-  { goal: "Prioritise AI and data courses", maxCreditsPerSemester: 20 },
-];
-
-export default function AiRoadmapScreen() {
+export default function StudyJourneyScreen() {
   const c = useThemeColors();
-  const isDark = useColorScheme() === "dark";
-  const { data: roadmap, isLoading, isError, refetch } = useAiRoadmap();
-  const regenerate = useRegenerateAiRoadmap();
+  const journey = useStudyJourney();
+  const versionsQuery = useRoadmapVersions();
+  const selectVersion = useSelectRoadmapVersion();
+  const saveCustom = useSaveCustomRoadmap();
+  const { data: transcript } = useTranscript();
 
-  const [focusSemester, setFocusSemester] = useState<number | null>(null);
-  const [planIndex, setPlanIndex] = useState(0);
+  const viewKind = useStudyJourneyView((s) => s.viewKind);
+  const setViewKind = useStudyJourneyView((s) => s.setViewKind);
+  const generatingKind = useStudyJourneyView((s) => s.generatingKind);
+  const cancelGeneration = useStudyJourneyView((s) => s.cancelGeneration);
+  const startedAt = useStudyJourneyView((s) => s.startedAt);
+  const elapsed = useElapsed(generatingKind ? startedAt : null);
 
-  const currentSemester = useMemo(() => {
-    const current = roadmap?.semesters.find((s) => s.status === "IN_PROGRESS");
-    return current?.semesterNumber ?? 1;
+  const versions = versionsQuery.data;
+  /** The tab shown: the student's choice, else the version they follow, else System. */
+  const tab: JourneyTabKind =
+    (viewKind === "CUSTOM" ? null : (viewKind as JourneyTabKind | null)) ??
+    (versions?.activeKind === "AI" ? "AI" : "SYSTEM");
+  const kind = shownVersion(versions, tab);
+  const roadmap = currentRoadmap(versions, tab);
+
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [openTerms, setOpenTerms] = useState<Set<string>>(new Set());
+  const [courseId, setCourseId] = useState<string | null>(null);
+
+  /** Courses the student already passed, so the prerequisite check does not flag them. */
+  const passedCodes = useMemo(() => {
+    const passed = new Set<string>();
+    for (const row of transcript ?? []) {
+      const status = (row.status ?? "").toUpperCase();
+      if (status === "PASSED" || status === "EXEMPTED") passed.add(row.courseCode.trim().toUpperCase());
+    }
+    return passed;
+  }, [transcript]);
+
+  const warnings = useMemo(() => {
+    if (!roadmap) return new Map<string, string>();
+    const issues = validateRoadmap(
+      roadmap.semesters.flatMap((s, index) =>
+        (s.courses ?? []).map((course) => ({ course, term: index + 1 })),
+      ),
+      new Set(passedCodes),
+    );
+    return new Map(issues.map((issue) => [issue.courseId, issue.message]));
+  }, [roadmap, passedCodes]);
+
+  const openGoals = () => setGoalsOpen(true);
+
+  /** Customize always edits a copy of the version currently shown. */
+  const startEditing = () => setEditing(true);
+
+  const baseForEdit = useMemo(() => {
+    if (!versions) return null;
+    const baseKind = versions.customBasedOn ?? tab;
+    return roadmapOf(versions, baseKind) ?? roadmapOf(versions, tab);
+  }, [versions, tab]);
+
+  const initialOpen = useMemo(() => {
+    const first = roadmap?.semesters.find((s) => s.status === "IN_PROGRESS") ?? roadmap?.semesters[0];
+    return first ? new Set([first.semesterCode]) : new Set<string>();
   }, [roadmap]);
 
-  const onRegenerate = useCallback(() => {
-    if (regenerate.isPending) return;
-    const next = (planIndex + 1) % ROADMAP_PLANS.length;
-    setPlanIndex(next);
-    regenerate.mutate(ROADMAP_PLANS[next]);
-  }, [planIndex, regenerate]);
+  const toggleTerm = (code: string) => {
+    setOpenTerms((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
+    });
+  };
 
-  if (isLoading) {
-    return (
-      <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-        <RoadmapHeader isDark={isDark} isRegenerating={false} onRegenerate={onRegenerate} />
-        <View className="flex-1 px-5 pt-4">
-          <View className="flex-row gap-3">
-            <SkeletonBlock height={92} radius={16} className="flex-1" />
-            <SkeletonBlock height={92} radius={16} className="flex-1" />
-          </View>
-          <SkeletonBlock height={72} radius={16} className="mt-3" />
-          <SkeletonBlock height={84} radius={16} className="mt-4" />
-          <SkeletonBlock height={84} radius={16} className="mt-3" />
-          <View className="mt-6 items-center">
-            <ActivityIndicator color="#F37021" />
-          </View>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (isError) {
-    return (
-      <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-        <RoadmapHeader isDark={isDark} isRegenerating={false} onRegenerate={onRegenerate} />
-        <View className="flex-1 px-5 pt-4">
-          <ErrorBlock
-            title="Couldn't load roadmap"
-            message="Check your connection and try again."
-            onRetry={() => refetch()}
-          />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (!roadmap) {
-    return (
-      <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-        <RoadmapHeader
-          isDark={isDark}
-          isRegenerating={regenerate.isPending}
-          onRegenerate={onRegenerate}
-        />
-        <View className="flex-1 px-5 pt-4">
-          <EmptyState
-            icon={<Sparkles size={26} color="#F37021" />}
-            title="No roadmap yet"
-            message="Let AI plan your remaining semesters based on your current academic progress."
-            actionLabel={regenerate.isPending ? "Generating…" : "Generate roadmap with AI"}
-            onAction={onRegenerate}
-          />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const remaining = roadmap.semesters.filter((s) => s.status !== "COMPLETED");
-  const remainingCredits = remaining.reduce(
-    (s, sem) => s + sem.courses.reduce((a, c) => a + c.credits, 0),
-    0,
-  );
-  const completedCredits = remaining.reduce(
-    (s, sem) =>
-      s +
-      sem.courses
-        .filter((c) => c.status === "COMPLETED" || c.status === "PASSED")
-        .reduce((a, c) => a + c.credits, 0),
-    0,
-  );
-  const progress =
-    roadmap.totalCredits === 0
-      ? 0
-      : Math.round((completedCredits / roadmap.totalCredits) * 100);
+  const isTermOpen = (code: string, index: number) =>
+    openTerms.size === 0 ? initialOpen.has(code) || (initialOpen.size === 0 && index === 0) : openTerms.has(code);
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-      <RoadmapHeader
-        isDark={isDark}
-        isRegenerating={regenerate.isPending}
-        onRegenerate={onRegenerate}
-        subtitle={`${remaining.length} semesters left · ${roadmap.totalCredits} credits`}
-      />
+      {/* Header */}
+      <View className="flex-row items-center justify-between px-5 pb-3 pt-2">
+        <View className="flex-1">
+          <Text className="text-[20px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+            Study Journey
+          </Text>
+          <Text className="mt-0.5 text-[12px] text-ink-muted dark:text-ink-muted-dark">
+            Your goals, your roadmap, term by term
+          </Text>
+        </View>
+        <View className="flex-row items-center gap-2">
+          <AppButton
+            label="Goals"
+            variant="outline"
+            fullWidth={false}
+            onPress={openGoals}
+            icon={<SlidersHorizontal size={14} color={c.ink} />}
+          />
+          <AppButton
+            label="Send"
+            fullWidth={false}
+            onPress={() => setSendOpen(true)}
+            disabled={!roadmap}
+            icon={<Send size={14} color={c.onBrand} />}
+          />
+        </View>
+      </View>
 
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
       >
-        <View className="px-5 pt-4">
-          <View className="flex-row gap-3">
-            {/* KPI: graduation */}
-            <AppCard className="flex-1">
-              <View className="flex-row items-center gap-1.5">
-                <GraduationCap size={14} color="#F37021" />
-                <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
-                  Expected graduation
-                </Text>
-              </View>
-              <Text className="mt-1.5 text-[19px] tabular-nums text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-                {remaining.length} semesters
-              </Text>
-              <Text className="mt-0.5 text-[10px] text-ink-muted dark:text-ink-muted-dark">
-                left · {roadmap.totalSemesters} in total
-              </Text>
-            </AppCard>
-            {/* KPI: credits */}
-            <AppCard className="flex-1">
-              <View className="flex-row items-center gap-1.5">
-                <BookOpen size={14} color="#F37021" />
-                <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
-                  Credits
-                </Text>
-              </View>
-              <Text className="mt-1.5 text-[19px] tabular-nums text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-                {remainingCredits}
-                <Text className="text-[12px] text-ink-muted dark:text-ink-muted-dark">
-                  {" "}
-                  /{roadmap.totalCredits}
-                </Text>
-              </Text>
-              <Text className="mt-0.5 text-[10px] text-ink-muted dark:text-ink-muted-dark">
-                {completedCredits} credits completed
-              </Text>
-            </AppCard>
-          </View>
+        {/* Versions */}
+        <View className="px-5 pt-1">
+          <RoadmapVersionHeader
+            versions={versions}
+            tab={tab}
+            onTab={(next) => {
+              setViewKind(next);
+              setEditing(false);
+            }}
+            shownKind={kind}
+            generatingKind={generatingKind}
+            isSelecting={selectVersion.isPending}
+            onUseVersion={(target) => selectVersion.mutate(target)}
+            onCustomize={startEditing}
+          />
         </View>
 
-        {roadmap.summary ? (
+        {/* Generation progress, with a way out. */}
+        {generatingKind ? (
           <View className="px-5 pt-3">
-            <View className="flex-row items-start gap-2.5 rounded-2xl bg-brand-tint px-4 py-3 dark:bg-brand-tint-dark">
-              <Sparkles size={15} color={c.brandInk} style={{ marginTop: 1 }} />
-              <View className="flex-1">
-                <Text className="text-[12px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-                  AI strategy
-                </Text>
-                <Text className="mt-0.5 text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">
-                  {roadmap.summary}
-                </Text>
-              </View>
-            </View>
+            <GenerationCard kind={generatingKind} seconds={elapsed} onCancel={cancelGeneration} />
           </View>
         ) : null}
 
-        <View className="px-5 pt-4">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-[12px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
-              Curriculum progress
-            </Text>
-            <Text className="text-[12px] tabular-nums text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-              {progress}%
-            </Text>
+        {/* The plan. */}
+        {versionsQuery.isLoading ? (
+          <View className="px-5 pt-4">
+            <LoadingBlock message="Loading your roadmap…" />
           </View>
-          <View
-            className="mt-2 h-2 w-full overflow-hidden rounded-full"
-            style={{ backgroundColor: c.line }}
-          >
-            <View
-              className="h-full rounded-full"
-              style={{ width: `${progress}%`, backgroundColor: "#F37021" }}
+        ) : versionsQuery.isError ? (
+          <View className="px-5 pt-4">
+            <ErrorBlock
+              title="Couldn't load your roadmap"
+              message="Check your connection and try again."
+              onRetry={() => versionsQuery.refetch()}
             />
           </View>
-        </View>
-
-        <View className="px-5 pt-6">
-          <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-            Semester-by-semester plan
-          </Text>
-          <Text className="mt-0.5 text-[12px] text-ink-muted dark:text-ink-muted-dark">
-            {roadmap.semesters.length} semesters · tap to view courses
-          </Text>
-
-          <View className="mt-4">
-            {roadmap.semesters.map((semester, index) => (
-              <TermNode
-                key={semester.semesterNumber}
-                semester={semester}
-                isLast={index === roadmap.semesters.length - 1}
-                isDark={isDark}
-                open={
-                  focusSemester === semester.semesterNumber ||
-                  (focusSemester === null && semester.semesterNumber === currentSemester)
-                }
-                onToggle={() =>
-                  setFocusSemester((prev) =>
-                    prev === semester.semesterNumber ? null : semester.semesterNumber,
-                  )
-                }
-                onCoursePress={() => router.push("/(app)/courses")}
+        ) : !journey.hasCurriculum ? (
+          /* F3 setup gate: a roadmap needs the curriculum. */
+          <View className="px-5 pt-4">
+            <View className="items-center rounded-2xl border border-line bg-surface px-6 py-8 dark:border-line-dark dark:bg-surface-dark">
+              <Sparkles size={24} color={c.brand} />
+              <Text className="mt-3 text-sm text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+                Import your curriculum first
+              </Text>
+              <Text className="mt-1 text-center text-[12px] leading-4 text-ink-muted dark:text-ink-muted-dark">
+                The roadmap is built from your curriculum and transcript. Import your curriculum, then come back.
+              </Text>
+              <AppButton
+                label="Import curriculum"
+                variant="outline"
+                fullWidth={false}
+                className="mt-4"
+                onPress={() => router.push("/(app)/setup?step=curriculum")}
               />
-            ))}
-          </View>
-        </View>
-
-        {regenerate.isPending ? (
-          <View className="absolute inset-0 items-center justify-center bg-ground/70 dark:bg-ground-dark/70">
-            <View className="items-center rounded-2xl border border-line dark:border-line-dark bg-surface dark:bg-surface-dark px-7 py-6">
-              <ActivityIndicator color="#F37021" />
-              <Text className="mt-3 text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-                AI is recalculating…
-              </Text>
-              <Text className="mt-1 text-center text-[11px] text-ink-muted dark:text-ink-muted-dark">
-                Optimizing course order for the new constraints
-              </Text>
             </View>
           </View>
-        ) : null}
+        ) : roadmap == null ? (
+          <View className="px-5 pt-4">
+            <EmptyRoadmap tab={tab} onOpenGoals={openGoals} />
+          </View>
+        ) : (
+          <>
+            <View className="pt-3">
+              <RoadmapOverview
+                roadmap={roadmap}
+                source={kind === "AI" ? (roadmap.modelName ?? "AI") : kind === "CUSTOM" ? "Custom" : "System"}
+              />
+            </View>
+
+            {roadmap.summary ? (
+              <View className="px-5 pt-3">
+                <View className="flex-row items-start gap-2.5 rounded-2xl bg-brand-tint px-4 py-3 dark:bg-brand-tint-dark">
+                  <Sparkles size={15} color={c.brandInk} style={{ marginTop: 1 }} />
+                  <View className="flex-1">
+                    <Text className="text-[12px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
+                      {kind === "AI" ? "AI strategy" : "Plan strategy"}
+                    </Text>
+                    <Text className="mt-0.5 text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">
+                      {roadmap.summary}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+
+            {/* Warnings the backend wrote for this plan. */}
+            {(roadmap.warnings?.length ?? 0) > 0 ? (
+              <View className="px-5 pt-3">
+                <View className="rounded-2xl bg-amber-50 px-4 py-3 dark:bg-amber-950/40">
+                  {roadmap.warnings?.map((warning) => (
+                    <Text key={warning} className="text-[11px] leading-4" style={{ color: "#B45309" }}>
+                      • {warning}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {editing && baseForEdit ? (
+              <View className="px-5 pt-4">
+                <CustomRoadmapEditor
+                  base={baseForEdit}
+                  targetGpa={roadmap.goalCheck?.targetGpa ?? null}
+                  saving={saveCustom.isPending}
+                  passedCodes={passedCodes}
+                  onCancel={() => setEditing(false)}
+                  onSave={({ terms, targetGpa, courseTargetScores }) =>
+                    saveCustom.mutate(
+                      { basedOn: versions?.customBasedOn ?? tab, terms, targetGpa, courseTargetScores },
+                      {
+                        onSuccess: () => {
+                          setEditing(false);
+                          setViewKind("CUSTOM");
+                          setOpenTerms(new Set());
+                        },
+                      },
+                    )
+                  }
+                />
+              </View>
+            ) : (
+              <View className="gap-2 px-5 pt-4">
+                {roadmap.semesters.map((semester, index) => (
+                  <RoadmapTermCard
+                    key={`${semester.semesterCode}-${index}`}
+                    semester={semester}
+                    open={isTermOpen(semester.semesterCode, index)}
+                    onToggle={() => toggleTerm(semester.semesterCode)}
+                    warnings={warnings}
+                    onCoursePress={setCourseId}
+                  />
+                ))}
+              </View>
+            )}
+          </>
+        )}
       </ScrollView>
+
+      <GoalsSheet
+        open={goalsOpen}
+        onClose={() => setGoalsOpen(false)}
+        termOptions={journey.termOptions}
+        activeTermCode={journey.activeTermCode}
+        onSelectTerm={journey.setSelectedTermCode}
+        orientation={journey.orientation}
+        onSelectOrientation={journey.setOrientation}
+        targetJobRole={journey.targetJobRole}
+        roleOptions={journey.roleOptions}
+        onChangeRole={journey.setTargetJobRole}
+        targetGpa={journey.targetGpa}
+        onChangeGpa={journey.setTargetGpa}
+        gpaInRange={journey.gpaInRange}
+        feasibility={journey.feasibility}
+        currentGpa={journey.currentGpa}
+        passedCredits={journey.passedCredits}
+        totalCredits={journey.totalCredits}
+        remainingCredits={journey.remainingCredits}
+        hasUnsavedChanges={journey.hasUnsavedChanges}
+        isSaving={journey.isSaving}
+        isGeneratingSystem={generatingKind === "SYSTEM"}
+        isGeneratingAi={generatingKind === "AI"}
+        onSave={journey.save}
+        onGenerateSystem={() => {
+          setGoalsOpen(false);
+          setEditing(false);
+          journey.generateSystem();
+        }}
+        onGenerateAi={() => {
+          setGoalsOpen(false);
+          setEditing(false);
+          journey.generateAi();
+        }}
+      />
+
+      <SendStudyPlanSheet
+        open={sendOpen}
+        onClose={() => setSendOpen(false)}
+        roadmap={roadmap}
+        onOpenAdvising={() => {
+          setSendOpen(false);
+          router.push("/(app)/(tabs)/advising");
+        }}
+      />
+
+      <CourseDetailSheet courseId={courseId} onClose={() => setCourseId(null)} />
     </SafeAreaView>
   );
 }
