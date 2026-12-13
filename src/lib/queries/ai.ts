@@ -19,7 +19,6 @@ import {
   getAiMessages,
   getAiRoadmap,
   rateAiMessage,
-  regenerateAiRoadmap,
   streamAiMessage,
   uploadAiMessage,
   type AiAttachmentInput,
@@ -225,16 +224,5 @@ export function useAiRoadmap() {
     queryKey: aiKeys.roadmap(),
     queryFn: getAiRoadmap,
     staleTime: 5 * 60_000,
-  });
-}
-
-export function useRegenerateAiRoadmap() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: regenerateAiRoadmap,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: aiKeys.roadmap() });
-      qc.invalidateQueries({ queryKey: curriculumKeys.all });
-    },
   });
 }

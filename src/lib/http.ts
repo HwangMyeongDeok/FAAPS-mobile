@@ -1,4 +1,4 @@
-import axios, { type AxiosRequestConfig, type Method } from "axios";
+import axios, { isCancel, type AxiosRequestConfig, type Method } from "axios";
 import * as Network from "expo-network";
 
 import { config } from "@/config/api";
@@ -217,6 +217,10 @@ async function send<TResponse>(path: string, opts: RequestOptions<unknown>): Pro
     const result = await client.request<TResponse>(requestConfig);
     return result.status === 204 ? undefined as TResponse : result.data;
   } catch (error) {
+    // A cancelled request (AbortSignal) is not a failure: the caller asked for
+    // it and checks for it itself. Keep the original error so its code
+    // (CANCELED) survives instead of becoming a fake "network" error.
+    if (isCancel(error)) throw error;
     throw await toApiError(error, method, path);
   }
 }

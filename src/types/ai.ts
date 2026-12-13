@@ -104,6 +104,22 @@ export interface AiConversation {
 /** The backend uses `IN_PROGRESS` / `PLANNED` for the roadmap terms. */
 export type AiSemesterStatus = "IN_PROGRESS" | "PLANNED" | string;
 
+/** `StudentAiDtos.StudyResourceDto` */
+export interface AiStudyResource {
+  title: string;
+  kind: string;
+  note: string | null;
+}
+
+/** `StudentAiDtos.StudyGuideDto` — the AI-written guide of one course (AI version only). */
+export interface AiStudyGuide {
+  approach: string | null;
+  focus: string[] | null;
+  scorePlan: string | null;
+  weeklyHours: number | null;
+  resources: AiStudyResource[] | null;
+}
+
 /** `StudentAiDtos.RoadmapCourseDto` */
 export interface AiRoadmapCourse {
   courseId: string;
@@ -116,6 +132,16 @@ export interface AiRoadmapCourse {
   status: string | null;
   reason: string | null;
   prerequisites: string[];
+  /** True when the student failed this course before and has to retake it. */
+  retake?: boolean;
+  /** How to study this course, picked from its kind (coding, maths, language, OJT, capstone...). */
+  studyTip?: string | null;
+  /** Score to aim for (10-point scale) so the target GPA is reached; null when it cannot be computed. */
+  targetScore?: number | null;
+  /** The student's usual score in courses of this kind, from the transcript. */
+  expectedScore?: number | null;
+  /** A detailed study guide written by the AI planner (AI version only); may be null. */
+  guide?: AiStudyGuide | null;
 }
 
 /** `StudentAiDtos.RoadmapSemesterDto` */
@@ -127,6 +153,56 @@ export interface AiRoadmapSemester {
   status: AiSemesterStatus | string;
   courses: AiRoadmapCourse[];
   note: string | null;
+  /** The study method suggested for this term as a whole. */
+  studyMethod?: string | null;
+  /** Credit-weighted average of the course targets of this term. */
+  targetGpa?: number | null;
+  /** Cumulative GPA after this term if every target is met. */
+  projectedCumulativeGpa?: number | null;
+  /** Curriculum semester(s) the term's courses belong to: "Sem 7", "Sem 7–8", "Prep". */
+  semesterLabel?: string | null;
+}
+
+/** `StudentAiDtos.RoadmapGoalCheckDto` — how the plan compares with the student's goals. */
+export interface AiRoadmapGoalCheck {
+  startTerm: string | null;
+  targetGraduationTerm: string | null;
+  projectedGraduationTerm: string | null;
+  onTrack: boolean | null;
+  remainingCredits: number;
+  recommendedCreditsPerTerm: number;
+  currentGpa: number | null;
+  targetGpa: number | null;
+  /** Average score needed on the remaining credits; null without a target. */
+  requiredAverageScore: number | null;
+  retakeCount: number;
+}
+
+/** `StudentAiDtos.JourneyCourseDto` — one course of a transcript term. */
+export interface AiJourneyCourse {
+  courseCode: string;
+  courseName: string;
+  credits: number;
+  score: number | null;
+  status: string;
+  targetScore: number | null;
+  expectedScore: number | null;
+  studyTip: string | null;
+  review: string | null;
+  reviewTone: string | null;
+}
+
+/** `StudentAiDtos.JourneyTermDto` — a term already studied (or in progress). */
+export interface AiJourneyTerm {
+  semesterCode: string;
+  title: string;
+  /** COMPLETED or IN_PROGRESS. */
+  status: string;
+  credits: number;
+  termGpa: number | null;
+  cumulativeGpa: number | null;
+  courses: AiJourneyCourse[];
+  semesterLabel: string | null;
 }
 
 /** `StudentAiDtos.StudyRoadmapDto` */
@@ -141,10 +217,61 @@ export interface AiRoadmap {
   totalSemesters: number;
   totalCredits: number;
   semesters: AiRoadmapSemester[];
+  goalCheck?: AiRoadmapGoalCheck | null;
+  warnings?: string[] | null;
+  studyMethods?: string[] | null;
+  /** Terms already in the transcript, oldest first. */
+  completedTerms?: AiJourneyTerm[] | null;
+  /** The term in progress now, with targets for its courses. */
+  currentTerm?: AiJourneyTerm | null;
 }
 
 /** `StudentAiDtos.GenerateRoadmapDto` */
 export interface AiRoadmapRequest {
   goal?: string;
   maxCreditsPerSemester?: number;
+  /** `semesters.id` of the graduation term the student aims for. */
+  expectedGraduationSemesterId?: string;
+  orientation?: AiRoadmapOrientation;
+  targetGpa?: number;
+}
+
+/** Career direction, shared by the goals form and the roadmap request. */
+export type AiRoadmapOrientation = "JOB" | "ACADEMIC" | "RESEARCH" | "ENTREPRENEURIAL";
+
+/** The three roadmap versions: the rule-based plan, its AI refinement and the student's own edit. */
+export type AiRoadmapVersionKind = "SYSTEM" | "AI" | "CUSTOM";
+
+/** `StudentAiDtos.RoadmapVersionsDto` */
+export interface AiRoadmapVersions {
+  /** The version the student follows; null before any roadmap exists. */
+  activeKind: AiRoadmapVersionKind | null;
+  system: AiRoadmap | null;
+  ai: AiRoadmap | null;
+  custom: AiRoadmap | null;
+  /** The version the custom plan was edited from (SYSTEM or AI). */
+  customBasedOn: "SYSTEM" | "AI" | null;
+}
+
+/** One term of a custom plan: which courses the student puts in it. */
+export interface AiCustomRoadmapTerm {
+  semesterCode: string;
+  courseIds: string[];
+}
+
+/** `PUT /student/ai/roadmap/custom` */
+export interface SaveAiCustomRoadmapRequest {
+  basedOn: AiRoadmapVersionKind;
+  terms: AiCustomRoadmapTerm[];
+  targetGpa?: number | null;
+  courseTargetScores?: Record<string, number> | null;
+}
+
+/** `GET/PUT /student/study-journey` */
+export interface StudyJourneyGoal {
+  expectedGraduationTerm: string | null;
+  expectedGraduationSemesterId: string | null;
+  careerOrientation: AiRoadmapOrientation;
+  targetJobRole: string | null;
+  targetGpa: number | null;
 }
