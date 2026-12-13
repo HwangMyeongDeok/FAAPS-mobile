@@ -1,42 +1,40 @@
 /**
  * FE-S-9 — AI Academic Assistant (chat), shown in the AI tab.
  *
- * Keeps the data hooks; the visual blocks live next to it in this folder.
+ * The thread is always derived from the React Query cache plus the in-flight
+ * mutation; nothing is copied into local state. (The old version synced the
+ * server list into `useState` during render, which re-rendered forever when
+ * the two arrays differed by identity.)
  *
- * · No conversation is picked on arrival: the empty state invites a new
- *   chat. The menu button opens `ConversationDrawer` to start, switch or
- *   delete conversations. Sending the first message without a conversation
- *   creates one first.
+ * · No conversation exists until the first message: the empty state invites
+ *   a question, and sending one creates the conversation first.
+ * · The answer is streamed into view; if the app is backgrounded mid-answer
+ *   the thread is refetched when it returns, so a reply the server saved is
+ *   never lost.
  * · Assistant answers can carry cited sources, attached links and a
- *   proposal (roadmap / Draft / tasks / grades) the student can apply or
- *   dismiss.
- *
- * DESIGN:
- * - Background #FAFAFA, text #1A1A1A / #6B7280, FPT orange accent #F37021.
- * - Cards 16px radius, shadow 0 1px 3px rgba(0,0,0,0.05). Buttons 12px.
- * - User bubble orange on the right, AI bubble grey #F3F4F6 on the left.
- * - Sticky input: TextInput 24px radius, round orange 48px Send button.
+ *   proposal (roadmap / Draft / tasks / grades) to apply or dismiss.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   Text,
-  TextInput,
-  useColorScheme,
   View,
   type ScrollViewInstance,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useQueryClient } from "@tanstack/react-query";
 import { Menu } from "lucide-react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 
+import { toast } from "@/lib/toast";
 import {
+  aiKeys,
   useAiConversations,
   useAiMessages,
   useCreateAiConversation,
@@ -44,22 +42,24 @@ import {
   useDeleteAiConversation,
   useRateAiMessage,
   useSendAiMessage,
+  type SendAiMessageVariables,
 } from "@/lib/queries/ai";
-import { AI_PROMPT_SUGGESTIONS } from "@/lib/api/ai";
+import { useMyProfile, useMyProgress } from "@/lib/queries/profile";
 import type { AiChatMessage } from "@/types/ai";
-import { ORANGE, ORANGE_DEEP } from "../format";
-import { EmptyChatState, MessageBlock, TypingIndicator } from "./chat";
+import { useThemeColors } from "@/theme/colors";
+import { ChatComposer, type PickedAttachment } from "./ChatComposer";
+import {
+  MessageBlock,
+  PendingUserBubble,
+  StreamingBubble,
+  TypingIndicator,
+  WelcomeState,
+  type StudentContextSummary,
+} from "./chat";
 import { ConversationDrawer } from "./ConversationDrawer";
 
-const FPT_ORANGE = "#F37021";
-const INK = "#1A1A1A";
-const MUTED = "#6B7280";
-/**
- * Stable fallback while no conversation is open. A fresh `[]` on every
- * render would never equal `syncedThread`, so the sync below would set
- * state on every render ("Too many re-renders").
- */
-const NO_MESSAGES: AiChatMessage[] = [];
+/** What web sends as `pageLabel(pathname)`; the assistant uses it for context. */
+const CURRENT_PAGE = "AI Assistant (/(app)/(tabs)/ai)";
 
 /** Ask before a destructive action; `Alert` buttons do not work on web. */
 function confirmAction(title: string, message: string, confirmLabel: string): Promise<boolean> {
@@ -74,103 +74,157 @@ function confirmAction(title: string, message: string, confirmLabel: string): Pr
   });
 }
 
-function localMessage(
-  sender: AiChatMessage["sender"],
-  content: string,
-  conversationId: string | null,
-  extra: Partial<AiChatMessage> = {},
-): AiChatMessage {
-  return {
-    id: `${sender === "USER" ? "local" : "err"}-${Date.now()}`,
-    conversationId: conversationId ?? "",
-    sender,
-    content,
-    questionCategory: null,
-    isUnsupported: false,
-    isFallback: false,
-    confidenceScore: null,
-    sources: [],
-    wasHelpful: null,
-    feedback: null,
-    createdAt: new Date().toISOString(),
-    ...extra,
-  };
-}
+export function AiChatView({ onBack }: { onBack?: () => void }) {
+  const c = useThemeColors();
+  const qc = useQueryClient();
 
-interface AiChatViewProps {
-  /** Shows a back chevron when the chat is pushed above the tabs. */
-  onBack?: () => void;
-}
-
-export function AiChatView({ onBack }: AiChatViewProps) {
-  const isDark = useColorScheme() === "dark";
-
-  const { data: conversations = [] } = useAiConversations();
+  const { data: allConversations = [] } = useAiConversations();
   const createConversation = useCreateAiConversation();
   const deleteConversation = useDeleteAiConversation();
 
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-
-  const { data: serverMessages = NO_MESSAGES, isLoading } = useAiMessages(conversationId);
-  const send = useSendAiMessage();
-  const rate = useRateAiMessage();
-  const decide = useDecideAiProposal();
-  const [decidingId, setDecidingId] = useState<string | null>(null);
-
-  const [messages, setMessages] = useState<AiChatMessage[]>([]);
+  /** The student pressed "New chat": do not jump back to the latest one. */
+  const [draftingNew, setDraftingNew] = useState(false);
   const [draft, setDraft] = useState("");
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+
+  // A chat without messages (left over from before chats were created lazily)
+  // is not history. The open one stays so its title is still shown.
+  const conversations = useMemo(
+    () => allConversations.filter((conv) => conv.messageCount > 0 || conv.id === selectedId),
+    [allConversations, selectedId],
+  );
+
+  /**
+   * The chat on screen, derived rather than stored: opening the assistant
+   * shows the most recent chat, and "New chat" clears it until the first
+   * message creates a real conversation.
+   */
+  const conversationId = selectedId ?? (draftingNew ? null : (conversations[0]?.id ?? null));
+
+  const messagesQuery = useAiMessages(conversationId);
+  const messages = useMemo(() => messagesQuery.data ?? [], [messagesQuery.data]);
+  const send = useSendAiMessage(conversationId);
+  const rate = useRateAiMessage(conversationId);
+  const decide = useDecideAiProposal(conversationId ?? "");
+  const profileQuery = useMyProfile();
+  const progressQuery = useMyProgress();
 
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const isThinking = send.isPending;
+  const sending = send.isPending;
 
-  const [syncedThread, setSyncedThread] = useState(serverMessages);
-  if (syncedThread !== serverMessages) {
-    setSyncedThread(serverMessages);
-    setMessages(serverMessages);
-  }
+  const activeTitle = useMemo(
+    () => allConversations.find((conv) => conv.id === conversationId)?.title ?? null,
+    [allConversations, conversationId],
+  );
 
-  const scrollToEnd = useCallback(() => {
-    requestAnimationFrame(() => {
-      scrollRef.current?.scrollToEnd({ animated: true });
-    });
+  const scrollToEnd = useCallback((animated: boolean) => {
+    requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated }));
   }, []);
 
   useEffect(() => {
-    scrollToEnd();
-  }, [messages.length, isThinking, scrollToEnd]);
+    scrollToEnd(true);
+  }, [messages.length, conversationId, sending, scrollToEnd]);
 
-  const activeTitle = useMemo(
-    () => conversations.find((c) => c.id === conversationId)?.title ?? null,
-    [conversations, conversationId],
+  // Keep the answer in view while it is being written (no animation, so the
+  // text does not jitter on every token).
+  useEffect(() => {
+    if (send.streamText) scrollToEnd(false);
+  }, [send.streamText, scrollToEnd]);
+
+  // Backgrounded mid-answer: the stream may die while JS is paused, but the
+  // reply can already be saved server-side. Refetch when the app returns.
+  const interrupted = useRef(false);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        if (interrupted.current) {
+          interrupted.current = false;
+          if (conversationId) {
+            void qc.invalidateQueries({ queryKey: aiKeys.messages(conversationId) });
+            void qc.invalidateQueries({ queryKey: aiKeys.conversations() });
+          }
+        }
+        return;
+      }
+      if (sending) interrupted.current = true;
+    });
+    return () => subscription.remove();
+  }, [conversationId, qc, sending]);
+
+  const startNewChat = useCallback(() => {
+    setDraft("");
+    setSelectedId(null);
+    setDraftingNew(true);
+    setDrawerOpen(false);
+  }, []);
+
+  const selectConversation = useCallback((id: string) => {
+    setSelectedId(id);
+    setDraftingNew(false);
+    setDrawerOpen(false);
+  }, []);
+
+  const dispatchMessage = useCallback(
+    async (text: string, attachment: PickedAttachment | null = null) => {
+      const content = text.trim();
+      if ((!content && !attachment) || sending || createConversation.isPending) return;
+      setDraft("");
+
+      let targetId = conversationId;
+      if (!targetId) {
+        try {
+          const created = await createConversation.mutateAsync(undefined);
+          targetId = created.id;
+          setSelectedId(targetId);
+        } catch {
+          // The mutation already reported the failure; keep the draft.
+          setDraft(content);
+          return;
+        }
+      }
+
+      const variables: SendAiMessageVariables = {
+        conversationId: targetId,
+        content,
+        currentPage: CURRENT_PAGE,
+        attachment,
+      };
+      send.mutate(variables, {
+        // Give the text back when sending fails, so it need not be typed again.
+        onError: () => setDraft((current) => current || content),
+      });
+    },
+    [conversationId, createConversation, send, sending],
   );
 
-  const ensureConversation = useCallback(async () => {
-    if (conversationId) return conversationId;
-    const created = await createConversation.mutateAsync(undefined);
-    setConversationId(created.id);
-    return created.id;
-  }, [conversationId, createConversation]);
+  const retryQuestion = useCallback(
+    (question: string) => {
+      if (sending) return;
+      void dispatchMessage(question);
+    },
+    [dispatchMessage, sending],
+  );
 
-  /** New chat from the drawer. */
-  const onNewConversation = useCallback(async () => {
-    try {
-      const created = await createConversation.mutateAsync(undefined);
-      setConversationId(created.id);
-      setMessages([]);
-      setDrawerOpen(false);
-    } catch {
-      // The mutation keeps the error; leave the drawer open so the student
-      // can try again.
-    }
-  }, [createConversation]);
+  const onRate = useCallback(
+    (messageId: string, wasHelpful: boolean) => {
+      rate.mutate({ messageId, wasHelpful });
+    },
+    [rate],
+  );
 
-  /** Switch conversation from the drawer; the thread syncs from the query. */
-  const onSelectConversation = useCallback((id: string) => {
-    setConversationId(id);
-    setMessages([]);
-    setDrawerOpen(false);
+  const onDecideProposal = useCallback(
+    (_messageId: string, proposalId: string, decision: "apply" | "dismiss") => {
+      setDecidingId(proposalId);
+      decide.mutate({ id: proposalId, decision }, { onSettled: () => setDecidingId(null) });
+    },
+    [decide],
+  );
+
+  const toggleSources = useCallback((messageId: string) => {
+    setExpandedSources((prev) => ({ ...prev, [messageId]: !prev[messageId] }));
   }, []);
 
   const onDeleteConversation = useCallback(
@@ -183,14 +237,11 @@ export function AiChatView({ onBack }: AiChatViewProps) {
       if (!ok) return;
       deleteConversation.mutate(id, {
         onSuccess: () => {
+          // The list dropped it already; clearing the selection falls back to
+          // the next most recent chat (or the empty state when none is left).
           if (id === conversationId) {
-            setConversationId(null);
-            setMessages([]);
-          }
-        },
-        onError: () => {
-          if (Platform.OS !== "web") {
-            Alert.alert("Could not delete", "Check your connection and try again.");
+            setSelectedId(null);
+            setDraftingNew(false);
           }
         },
       });
@@ -198,75 +249,20 @@ export function AiChatView({ onBack }: AiChatViewProps) {
     [conversationId, deleteConversation],
   );
 
-  const onSend = useCallback(
-    async (question: string) => {
-      const content = question.trim();
-      if (!content || isThinking) return;
+  const creditsEarned = progressQuery.data?.earnedCredits ?? profileQuery.data?.totalCreditsEarned ?? null;
+  const gpa = profileQuery.data?.currentGpa ?? null;
+  const studentContext: StudentContextSummary = {
+    hasCurriculum: !!(profileQuery.data?.majorCode || profileQuery.data?.curriculumVersionId),
+    hasTranscript: (creditsEarned ?? 0) > 0 || (gpa != null && gpa > 0),
+    isLoading: profileQuery.isLoading,
+  };
 
-      setMessages((prev) => [...prev, localMessage("USER", content, conversationId)]);
-      setDraft("");
-      scrollToEnd();
-
-      try {
-        // No conversation yet → create one before sending.
-        const id = await ensureConversation();
-        const answer = await send.mutateAsync({ conversationId: id, content });
-        setMessages((prev) => [...prev, answer.assistantMessage]);
-      } catch {
-        setMessages((prev) => [
-          ...prev,
-          localMessage(
-            "ASSISTANT",
-            "Your question could not be sent right now. Check your connection and try again.",
-            conversationId,
-            { isFallback: true },
-          ),
-        ]);
-      }
-      scrollToEnd();
-    },
-    [conversationId, ensureConversation, isThinking, scrollToEnd, send],
-  );
-
-  const onRate = useCallback(
-    (messageId: string, wasHelpful: boolean) => {
-      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, wasHelpful } : m)));
-      rate.mutate({ messageId, wasHelpful });
-    },
-    [rate],
-  );
-
-  const onDecideProposal = useCallback(
-    (messageId: string, proposalId: string, decision: "apply" | "dismiss") => {
-      setDecidingId(proposalId);
-      decide.mutate(
-        { proposalId, decision },
-        {
-          onSuccess: (proposal) => {
-            setMessages((prev) =>
-              prev.map((m) => (m.id === messageId ? { ...m, proposal } : m)),
-            );
-          },
-          onError: (error) => {
-            const message =
-              error instanceof Error && error.message
-                ? error.message
-                : "The change could not be saved. Please try again.";
-            if (Platform.OS === "web") globalThis.alert?.(message);
-            else Alert.alert("Could not save", message);
-          },
-          onSettled: () => setDecidingId(null),
-        },
-      );
-    },
-    [decide],
-  );
-
-  const toggleSources = useCallback((messageId: string) => {
-    setExpandedSources((prev) => ({ ...prev, [messageId]: !prev[messageId] }));
-  }, []);
-
-  const showSuggestions = conversationId === null || messages.length === 0;
+  const pending = sending ? send.variables : undefined;
+  const showWelcome =
+    !pending &&
+    (!conversationId ||
+      (!messagesQuery.isLoading && !messagesQuery.isError && messages.length === 0));
+  const showSkeleton = messagesQuery.isLoading && conversationId !== null && !pending;
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
@@ -279,41 +275,29 @@ export function AiChatView({ onBack }: AiChatViewProps) {
               accessibilityRole="button"
               accessibilityLabel="Go back"
               hitSlop={10}
-              className="-ml-1 h-10 w-10 items-center justify-center rounded-full active:opacity-70 active:scale-95"
+              className="-ml-1 h-10 w-10 items-center justify-center rounded-full active:opacity-70"
             >
-              <MaterialCommunityIcons
-                name="chevron-left"
-                size={26}
-                color={isDark ? "#F7F2EC" : INK}
-              />
+              <MaterialCommunityIcons name="chevron-left" size={26} color={c.ink} />
             </Pressable>
           ) : null}
 
-          {/* Menu → conversation drawer */}
           <Pressable
             onPress={() => setDrawerOpen(true)}
             accessibilityRole="button"
             accessibilityLabel="Open conversations"
             hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70 active:scale-95"
-            style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFF1E7" }}
+            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+            style={{ backgroundColor: c.brandTint }}
           >
-            <Menu size={20} color={isDark ? "#FFA371" : ORANGE_DEEP} />
+            <Menu size={20} color={c.brandInk} />
           </Pressable>
 
-          <View
-            className="h-9 w-9 items-center justify-center rounded-full"
-            style={{ backgroundColor: FPT_ORANGE }}
-          >
+          <View className="h-9 w-9 items-center justify-center rounded-full bg-brand-500">
             <MaterialCommunityIcons name="school-outline" size={19} color="#FFFFFF" />
           </View>
 
           <View className="flex-1">
-            <Text
-              accessibilityRole="header"
-              className="text-[17px] font-bold text-ink dark:text-ink-dark"
-              numberOfLines={1}
-            >
+            <Text accessibilityRole="header" className="text-[17px] font-bold text-ink dark:text-ink-dark" numberOfLines={1}>
               AI Academic Assistant
             </Text>
             <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
@@ -321,37 +305,26 @@ export function AiChatView({ onBack }: AiChatViewProps) {
             </Text>
           </View>
 
-          {conversationId ? (
-            <Pressable
-              onPress={() => void onNewConversation()}
-              disabled={createConversation.isPending}
-              accessibilityRole="button"
-              accessibilityLabel="Start a new conversation"
-              hitSlop={8}
-              className="h-10 w-10 items-center justify-center rounded-full active:opacity-70 active:scale-95"
-              style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFF1E7" }}
-            >
-              <MaterialCommunityIcons
-                name="square-edit-outline"
-                size={19}
-                color={isDark ? "#FFA371" : ORANGE_DEEP}
-              />
-            </Pressable>
-          ) : null}
+          <Pressable
+            onPress={startNewChat}
+            accessibilityRole="button"
+            accessibilityLabel="Start a new conversation"
+            hitSlop={8}
+            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+            style={{ backgroundColor: c.brandTint }}
+          >
+            <MaterialCommunityIcons name="square-edit-outline" size={19} color={c.brandInk} />
+          </Pressable>
 
           <Pressable
-            onPress={() => router.push("/(app)/ai-roadmap")}
+            onPress={() => router.push("/(app)/ai-roadmap" as Href)}
             accessibilityRole="button"
             accessibilityLabel="View the AI study roadmap"
             hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70 active:scale-95"
-            style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFF1E7" }}
+            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+            style={{ backgroundColor: c.brandTint }}
           >
-            <MaterialCommunityIcons
-              name="map-marker-path"
-              size={20}
-              color={isDark ? "#FFA371" : ORANGE_DEEP}
-            />
+            <MaterialCommunityIcons name="map-marker-path" size={20} color={c.brandInk} />
           </Pressable>
         </View>
       </View>
@@ -364,72 +337,65 @@ export function AiChatView({ onBack }: AiChatViewProps) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 20 }}
         >
-          {isLoading && messages.length === 0 && conversationId !== null ? (
+          {showSkeleton ? (
             <View className="gap-4 pt-2">
               {[0, 1, 2].map((i) => (
                 <View
                   key={i}
-                  className="flex-row gap-2.5"
-                  style={{ alignSelf: i % 2 === 0 ? "flex-start" : "flex-end" }}
-                >
-                  <View
-                    className="h-16 rounded-2xl bg-raised dark:bg-raised-dark"
-                    style={{ width: i % 2 === 0 ? "72%" : "48%" }}
-                  />
-                </View>
+                  className="h-16 rounded-2xl bg-raised dark:bg-raised-dark"
+                  style={{ width: i % 2 === 0 ? "72%" : "48%", alignSelf: i % 2 === 0 ? "flex-start" : "flex-end" }}
+                />
               ))}
             </View>
-          ) : messages.length === 0 ? (
-            <EmptyChatState />
+          ) : messagesQuery.isError && conversationId ? (
+            <View className="items-center py-12">
+              <Text className="text-[14px] font-bold text-ink dark:text-ink-dark">Unable to load messages</Text>
+              <Pressable
+                onPress={() => messagesQuery.refetch()}
+                accessibilityRole="button"
+                accessibilityLabel="Reload messages"
+                className="mt-3 rounded-xl border border-line px-4 py-2 active:opacity-70 dark:border-line-dark"
+              >
+                <Text className="text-[12px] font-bold text-ink-muted dark:text-ink-muted-dark">Try again</Text>
+              </Pressable>
+            </View>
+          ) : showWelcome ? (
+            <WelcomeState
+              userName={profileQuery.data?.fullName ?? null}
+              studentContext={studentContext}
+              disabled={sending}
+              onSelectPrompt={(prompt) => void dispatchMessage(prompt)}
+            />
           ) : (
-            messages.map((message) => (
-              <MessageBlock
-                key={message.id}
-                message={message}
-                isDark={isDark}
-                sourcesOpen={expandedSources[message.id] ?? false}
-                onToggleSources={() => toggleSources(message.id)}
-                onRate={onRate}
-                decidingProposalId={decidingId}
-                onDecideProposal={onDecideProposal}
-              />
-            ))
+            messages.map((message: AiChatMessage, index) => {
+              const question =
+                message.isFallback && index > 0 && messages[index - 1].sender === "USER"
+                  ? messages[index - 1]
+                  : null;
+              const canRetry = !!question && index === messages.length - 1 && !sending;
+              return (
+                <MessageBlock
+                  key={message.id}
+                  message={message}
+                  sourcesOpen={expandedSources[message.id] ?? false}
+                  onToggleSources={() => toggleSources(message.id)}
+                  onRate={onRate}
+                  ratingDisabled={rate.isPending && rate.variables?.messageId === message.id}
+                  decidingProposalId={decidingId}
+                  onDecideProposal={onDecideProposal}
+                  onRetry={canRetry ? () => retryQuestion(question.content) : undefined}
+                  retryDisabled={sending}
+                />
+              );
+            })
           )}
 
-          {isThinking ? <TypingIndicator isDark={isDark} /> : null}
-
-          {showSuggestions && !isThinking ? (
-            <View className="mt-5">
-              <Text className="text-[13px] font-bold text-ink dark:text-ink-dark">You can ask</Text>
-              <View className="mt-2.5 gap-2">
-                {AI_PROMPT_SUGGESTIONS.map((s) => (
-                  <Pressable
-                    key={s.id}
-                    onPress={() => onSend(s.prompt)}
-                    accessibilityRole="button"
-                    accessibilityLabel={s.label}
-                    className="flex-row items-center gap-2.5 border border-line bg-surface px-4 py-3.5 active:opacity-70 active:scale-[0.99] dark:border-line-dark dark:bg-surface-dark"
-                    style={{
-                      borderRadius: 16,
-                      shadowColor: "#000",
-                      shadowOffset: { width: 0, height: 1 },
-                      shadowOpacity: 0.05,
-                      shadowRadius: 3,
-                      elevation: 1,
-                    }}
-                  >
-                    <MaterialCommunityIcons
-                      name="arrow-top-left"
-                      size={16}
-                      color={isDark ? "#FFA371" : ORANGE}
-                    />
-                    <Text className="flex-1 text-[14px] font-semibold text-ink dark:text-ink-dark">
-                      {s.label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
+          {/* The message being sent, then the answer as it is written. */}
+          {pending ? (
+            <>
+              <PendingUserBubble content={pending.content} fileName={pending.attachment?.name} />
+              {send.streamText ? <StreamingBubble text={send.streamText} /> : <TypingIndicator />}
+            </>
           ) : null}
 
           {messages.length > 0 ? (
@@ -439,76 +405,25 @@ export function AiChatView({ onBack }: AiChatViewProps) {
           ) : null}
         </ScrollView>
 
-        {/* Input — sticky at the bottom */}
-        <View
-          className="border-t border-line bg-surface px-4 pb-3 pt-3 dark:border-line-dark dark:bg-surface-dark"
-          style={{
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: -1 },
-            shadowOpacity: 0.05,
-            shadowRadius: 3,
-            elevation: 2,
-          }}
-        >
-          <View className="flex-row items-end gap-2">
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              placeholder="Ask about your study programme…"
-              placeholderTextColor={isDark ? "#7D746C" : MUTED}
-              multiline
-              editable={!isThinking}
-              returnKeyType="send"
-              onSubmitEditing={() => onSend(draft)}
-              accessibilityLabel="Type a question for the AI assistant"
-              className="max-h-[120px] flex-1 px-4 py-3 text-[14px] leading-5 text-ink dark:text-ink-dark"
-              style={{
-                borderRadius: 24,
-                borderWidth: 1,
-                borderColor: isDark ? "#302A24" : "#E5E0D8",
-                backgroundColor: isDark ? "#121212" : "#FAFAFA",
-                minHeight: 48,
-              }}
-            />
-            <Pressable
-              onPress={() => onSend(draft)}
-              disabled={!draft.trim() || isThinking}
-              accessibilityRole="button"
-              accessibilityLabel="Send question"
-              className="items-center justify-center active:opacity-80 active:scale-95"
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 24,
-                backgroundColor: draft.trim() ? FPT_ORANGE : isDark ? "#302A24" : "#E4DCD3",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.05,
-                shadowRadius: 3,
-                elevation: 1,
-              }}
-            >
-              {isThinking ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" />
-              )}
-            </Pressable>
-          </View>
-        </View>
+        <ChatComposer
+          value={draft}
+          onChangeText={setDraft}
+          onSend={(content, attachment) => void dispatchMessage(content, attachment)}
+          sending={sending || createConversation.isPending}
+          onError={(message) => toast.error(message)}
+        />
       </KeyboardAvoidingView>
 
-      {/* Conversation drawer */}
       <ConversationDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         conversations={conversations}
         activeId={conversationId}
-        creating={createConversation.isPending}
-        deletingId={deleteConversation.isPending ? deleteConversation.variables ?? null : null}
-        onNew={onNewConversation}
-        onSelect={onSelectConversation}
-        onDelete={(c) => void onDeleteConversation(c.id, c.title)}
+        creating={false}
+        deletingId={deleteConversation.isPending ? (deleteConversation.variables ?? null) : null}
+        onNew={startNewChat}
+        onSelect={selectConversation}
+        onDelete={(conv) => onDeleteConversation(conv.id, conv.title)}
       />
     </SafeAreaView>
   );
