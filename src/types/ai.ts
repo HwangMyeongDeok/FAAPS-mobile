@@ -97,13 +97,6 @@ export interface AiConversation {
   createdAt: string;
 }
 
-/** A ready-made prompt the student can tap instead of typing. */
-export interface AiPromptSuggestion {
-  id: string;
-  label: string;
-  prompt: string;
-}
-
 /* ------------------------------------------------------------ */
 /* Roadmap                                                         */
 /* ------------------------------------------------------------ */

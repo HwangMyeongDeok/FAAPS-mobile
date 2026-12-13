@@ -7,9 +7,11 @@ import {
   Pressable,
   ScrollView,
   useWindowDimensions,
-    View,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { useThemeColors } from "@/theme/colors";
 
 interface SheetProps {
   open: boolean;
@@ -22,6 +24,7 @@ interface SheetProps {
 
 export function Sheet({ open, onClose, children, className, maxHeightRatio = 0.8 }: SheetProps) {
   const { height: SCREEN_H } = useWindowDimensions();
+  const c = useThemeColors();
   // The sheet floats over the tab bar, so it has to clear the home indicator
   // itself — the screen's own safe area does not extend into the modal.
   const insets = useSafeAreaInsets();
@@ -57,16 +60,29 @@ export function Sheet({ open, onClose, children, className, maxHeightRatio = 0.8
   return (
     <Modal transparent visible={open} animationType="none" onRequestClose={onClose}>
       <View className="flex-1 justify-end">
-        <Pressable onPress={onClose} className="absolute inset-0 bg-black/40" />
+        {/* Backdrop: a separate semi-transparent layer that swallows taps, so
+            nothing behind the sheet stays interactive or visually confusing. */}
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          className="absolute inset-0"
+          style={{ backgroundColor: "rgba(0,0,0,0.55)" }}
+        />
         <Animated.View
           style={{
             transform: [{ translateY }],
             maxHeight: SCREEN_H * maxHeightRatio,
+            // Solid surface painted inline: NativeWind's `bg-surface` does not
+            // reliably apply on the web build, which let the screen behind bleed
+            // through the sheet. An explicit colour guarantees opacity.
+            backgroundColor: c.surface,
+            borderTopColor: c.line,
+            borderTopWidth: 1,
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
           }}
-          className={cn(
-            "rounded-t-2xl border-t border-line bg-surface dark:border-line-dark dark:bg-surface-dark",
-            className,
-          )}
+          className={cn("rounded-t-2xl", className)}
         >
           {/* Drag handle — tapping it closes the sheet. */}
           <Pressable onPress={onClose} className="pt-3 pb-1" hitSlop={12}>
