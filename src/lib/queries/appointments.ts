@@ -12,13 +12,16 @@ import {
   cancelAppointment,
   getAvailability,
   getBookableAdvisors,
+  getMyAppointment,
   getMyAppointments,
+  rescheduleAppointment,
 } from "@/lib/api/appointments";
 import type { BookAppointmentInput } from "@/types";
 
 export const appointmentKeys = {
   all: ["appointments"] as const,
   mine: () => ["appointments", "mine"] as const,
+  detail: (id?: string | null) => ["appointments", "detail", id ?? null] as const,
   advisors: () => ["appointments", "bookable-advisors"] as const,
   slots: (date: string, advisorId?: string) =>
     ["appointments", "slots", date, advisorId ?? "assigned"] as const,
@@ -29,6 +32,16 @@ export function useMyAppointments() {
     queryKey: appointmentKeys.mine(),
     queryFn: getMyAppointments,
     staleTime: 30_000,
+  });
+}
+
+/** One appointment, straight from `GET /student/appointments/{id}`. */
+export function useMyAppointmentDetail(id: string | null) {
+  return useQuery({
+    queryKey: appointmentKeys.detail(id),
+    queryFn: () => getMyAppointment(id as string),
+    enabled: !!id,
+    staleTime: 15_000,
   });
 }
 
@@ -84,6 +97,26 @@ export function useCancelAppointment() {
     mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
       cancelAppointment(id, reason),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: appointmentKeys.all });
+    },
+  });
+}
+
+/** Moves a PENDING appointment to another free slot. */
+export function useRescheduleAppointment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      startTime,
+      endTime,
+    }: {
+      id: string;
+      startTime: string;
+      endTime?: string;
+    }) => rescheduleAppointment(id, startTime, endTime),
+    onSuccess: () => {
+      // The old slot is free again and the new one is gone.
       qc.invalidateQueries({ queryKey: appointmentKeys.all });
     },
   });

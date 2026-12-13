@@ -54,6 +54,11 @@ export async function getMyAppointments(): Promise<BookedAppointment[]> {
   return appointments ?? [];
 }
 
+/** `GET /api/student/appointments/{id}` — 404 when the appointment is not the student's. */
+export async function getMyAppointment(id: string): Promise<BookedAppointment> {
+  return http.get<BookedAppointment>(`/api/student/appointments/${id}`);
+}
+
 /**
  * `POST /api/student/appointments`
  *
@@ -87,4 +92,22 @@ export async function cancelAppointment(
     `/api/appointments/${appointmentId}/cancel`,
     reason ? { reason } : undefined,
   );
+}
+
+/**
+ * `PUT /api/appointments/{id}/reschedule`
+ *
+ * `startTime` / `endTime` are ISO local date-times in Vietnam time, sent back
+ * exactly as `available-slots` produced them. The backend answers 409 when the
+ * target slot was taken in the meantime.
+ */
+export async function rescheduleAppointment(
+  appointmentId: string,
+  startTime: string,
+  endTime?: string,
+): Promise<BookedAppointment> {
+  return http.put<BookedAppointment>(`/api/appointments/${appointmentId}/reschedule`, {
+    startTime,
+    ...(endTime ? { endTime } : {}),
+  });
 }

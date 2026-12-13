@@ -107,6 +107,7 @@ export default function AppLayout() {
       <Stack.Screen name="notifications" />
       <Stack.Screen name="ai-chat" />
       <Stack.Screen name="ai-roadmap" />
+      <Stack.Screen name="consultation" />
     </Stack>
   );
 }

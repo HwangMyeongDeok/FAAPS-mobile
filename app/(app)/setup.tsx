@@ -18,17 +18,18 @@
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, createElement } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Calendar, IdCard, LogOut, Phone } from "lucide-react-native";
+import { Calendar, IdCard, LogOut, Phone, SlidersHorizontal } from "lucide-react-native";
 
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppCard } from "@/components/ui/AppCard";
+import { EmptyState } from "@/components/ui/states";
 import { apiErrorMessage, apiErrorStatus } from "@/lib/apiError";
 import { confirmAction } from "@/lib/confirm";
 import {
@@ -618,50 +619,92 @@ function DetailsStep({
               >
                 Date of birth
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Select date of birth"
-                disabled={pending}
-                onPress={() => setShowDobPicker(true)}
-                onBlur={field.onBlur}
-                className="flex-row items-center px-3.5 active:opacity-80 bg-surface dark:bg-surface-dark"
-                style={{
-                  minHeight: 48,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: errors.dateOfBirth ? c.danger : c.line,
-                }}
-              >
-                <Calendar size={17} color={c.inkMuted} />
-                <Text
-                  className="ml-2.5 flex-1 py-3 text-[14px]"
-                  style={{ color: field.value ? c.ink : c.inkFaint }}
+              {Platform.OS === "web" ? (
+                /* Web has no native picker: use the browser's own date input. */
+                <View
+                  className="flex-row items-center px-3.5 bg-surface dark:bg-surface-dark"
+                  style={{
+                    minHeight: 48,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: errors.dateOfBirth ? c.danger : c.line,
+                  }}
                 >
-                  {formatDobLabel(field.value ?? "")}
-                </Text>
-              </Pressable>
-              {showDobPicker ? (
-                <View className="mt-2">
-                  <DateTimePicker
-                    value={fromIsoDate(field.value ?? "")}
-                    mode="date"
-                    display={Platform.OS === "ios" ? "spinner" : "default"}
-                    maximumDate={new Date()}
-                    minimumDate={new Date(1900, 0, 1)}
-                    onChange={(event: DateTimePickerEvent, selected?: Date) => {
-                      if (Platform.OS !== "ios") setShowDobPicker(false);
-                      if (event.type === "set" && selected) field.onChange(toIsoDate(selected));
-                    }}
-                  />
-                  {Platform.OS === "ios" ? (
-                    <AppButton
-                      label="Done"
-                      className="mt-2"
-                      onPress={() => setShowDobPicker(false)}
-                    />
-                  ) : null}
+                  <Calendar size={17} color={c.inkMuted} />
+                  {createElement("input", {
+                    type: "date",
+                    value: field.value ?? "",
+                    disabled: pending,
+                    min: "1900-01-01",
+                    max: toIsoDate(new Date()),
+                    onChange: (event: { target: { value: string } }) =>
+                      field.onChange(event.target.value),
+                    onBlur: field.onBlur,
+                    "aria-label": "Select date of birth",
+                    style: {
+                      flex: 1,
+                      minWidth: 0,
+                      marginLeft: 10,
+                      padding: "10px 0",
+                      border: "none",
+                      outline: "none",
+                      background: "transparent",
+                      fontSize: 14,
+                      fontFamily: "inherit",
+                      color: field.value ? c.ink : c.inkFaint,
+                      colorScheme: c.surface === "#1B1815" ? "dark" : "light",
+                    },
+                  })}
                 </View>
-              ) : null}
+              ) : (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Select date of birth"
+                    disabled={pending}
+                    onPress={() => setShowDobPicker(true)}
+                    onBlur={field.onBlur}
+                    className="flex-row items-center px-3.5 active:opacity-80 bg-surface dark:bg-surface-dark"
+                    style={{
+                      minHeight: 48,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: errors.dateOfBirth ? c.danger : c.line,
+                    }}
+                  >
+                    <Calendar size={17} color={c.inkMuted} />
+                    <Text
+                      className="ml-2.5 flex-1 py-3 text-[14px] text-ink dark:text-ink-dark"
+                      style={{ color: field.value ? c.ink : c.inkFaint }}
+                    >
+                      {formatDobLabel(field.value ?? "")}
+                    </Text>
+                  </Pressable>
+                  {showDobPicker ? (
+                    <View className="mt-2">
+                      <DateTimePicker
+                        value={fromIsoDate(field.value ?? "")}
+                        mode="date"
+                        display={Platform.OS === "ios" ? "spinner" : "default"}
+                        maximumDate={new Date()}
+                        minimumDate={new Date(1900, 0, 1)}
+                        onChange={(event: DateTimePickerEvent, selected?: Date) => {
+                          if (Platform.OS !== "ios") setShowDobPicker(false);
+                          if (event.type === "set" && selected)
+                            field.onChange(toIsoDate(selected));
+                        }}
+                      />
+                      {Platform.OS === "ios" ? (
+                        <AppButton
+                          label="Done"
+                          className="mt-2"
+                          onPress={() => setShowDobPicker(false)}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
+                </>
+              )}
               {errors.dateOfBirth?.message ? (
                 <Text className="mt-1 text-[12px]" style={{ color: c.danger }}>
                   {errors.dateOfBirth.message}
@@ -888,6 +931,7 @@ function FlmStep({
   pending,
   onSubmit,
 }: FlmStepProps) {
+  const c = useThemeColors();
   const comboLabels = useMemo(() => formatComboLabels(data?.combos ?? []), [data?.combos]);
   const comboOptions = useMemo<SheetOption[]>(
     () =>
@@ -933,6 +977,43 @@ function FlmStep({
         message="Your specialization and elective options could not be loaded."
         onRetry={onRetryLoad}
       />
+    );
+  }
+
+  /**
+   * The backend builds these four lists from FLM catalogue tables that are
+   * populated by the admin import. When the import has not run (a fresh local
+   * database) every list is empty, and the wizard would otherwise be a screen
+   * of blank pickers that can never be satisfied — the student is stuck on
+   * this step forever. Say so plainly instead of silently showing nothing.
+   */
+  const noCatalogue =
+    !loading &&
+    (data?.combos?.length ?? 0) === 0 &&
+    (data?.englishOptions?.length ?? 0) === 0 &&
+    (data?.instrumentOptions?.length ?? 0) === 0 &&
+    (data?.physicalEducationOptions?.length ?? 0) === 0;
+
+  if (noCatalogue && !anySelected) {
+    return (
+      <View>
+        <Text className="text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
+          These choices fill the FLM placeholders in your curriculum (Semester 0 and Semester 5+).
+        </Text>
+        <AppCard flat className="mt-4">
+          <EmptyState
+            icon={<SlidersHorizontal size={22} color={c.inkMuted} />}
+            title="No electives are available yet"
+            message="Your specialization, English level, Physical Education and Instrument options have not been set up for your major. Ask your advisor or the academic office to import the FLM catalogue, then try again."
+          />
+          <AppButton
+            label={loading ? "Checking…" : "Check again"}
+            variant="outline"
+            loading={loading}
+            onPress={onRetryLoad}
+          />
+        </AppCard>
+      </View>
     );
   }
 

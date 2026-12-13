@@ -1,4 +1,7 @@
 export * from "./format";
+export * from "./chatWindow";
+export * from "./chatAttendance";
+export * from "./sessionAccess";
 export * from "./components/AdvisorStrip";
 export * from "./components/MonthCalendar";
 export * from "./components/SlotGroup";

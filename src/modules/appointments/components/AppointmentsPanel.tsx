@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/Text";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, router } from "expo-router";
 
 import { AppButton } from "@/components/ui/AppButton";
 import { AppCard } from "@/components/ui/AppCard";
@@ -46,12 +46,14 @@ import {
   type TimeWindow,
 } from "../slotFilter";
 import { useBookingAdvisor } from "../useBookingAdvisor";
+import { splitAppointments } from "../status";
 import { AdvisorStrip } from "./AdvisorStrip";
 import { MonthCalendar } from "./MonthCalendar";
 import { SlotsSection } from "./SlotsSection";
 import { AppointmentToast, BookingSuccessBanner, SessionsPanel } from "./SessionsSection";
 import { BookingSheetContent, MAX_REASON } from "./BookingSheet";
 import { CancelSheetContent } from "./CancelSheet";
+import { RescheduleSheetContent } from "./RescheduleSheet";
 
 interface AppointmentsPanelProps {
   /** Reports how many sessions are still upcoming (shown on the tab switch). */
@@ -102,6 +104,7 @@ export function AppointmentsPanel({
   const [cancelTarget, setCancelTarget] = useState<BookedAppointment | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelCustom, setCancelCustom] = useState("");
+  const [rescheduleTarget, setRescheduleTarget] = useState<BookedAppointment | null>(null);
 
   /* ── Advisor ────────────────────────────────────────────────────────── */
   const booking = useBookingAdvisor(selectedDate, timeWindow);
@@ -146,19 +149,15 @@ export function AppointmentsPanel({
     isRefetching: apptsRefetching,
   } = useMyAppointments();
 
-  const upcoming = useMemo(
-    () =>
-      appointments.filter(
-        (a) => a.status === "PENDING" || a.status === "ACCEPTED" || a.status === "SCHEDULED",
-      ),
-    [appointments],
-  );
-  const history = useMemo(
-    () =>
-      appointments.filter(
-        (a) => a.status !== "PENDING" && a.status !== "ACCEPTED" && a.status !== "SCHEDULED",
-      ),
-    [appointments],
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const { upcoming } = useMemo(
+    () => splitAppointments(appointments, nowMs),
+    [appointments, nowMs],
   );
 
   useEffect(() => {
@@ -437,19 +436,24 @@ export function AppointmentsPanel({
         </View>
 
         <SessionsPanel
-          upcoming={upcoming}
-          history={history}
-          apptsLoading={apptsLoading}
-          apptsError={apptsError}
-          advisorName={selectedAdvisor?.fullName ?? assignedAdvisor?.fullName ?? "Advisor"}
+          appointments={appointments}
+          loading={apptsLoading}
+          error={apptsError}
           justBookedId={justBookedId}
-          isDark={false}
+          advisorName={selectedAdvisor?.fullName ?? assignedAdvisor?.fullName ?? "Advisor"}
+          onRetry={() => void refetchAppts()}
+          onViewDetails={(a) =>
+            router.push({ pathname: "/(app)/appointment-detail", params: { id: a.id } })
+          }
           onCancel={(a) => {
             setCancelTarget(a);
             setCancelReason("");
             setCancelCustom("");
           }}
-          onRetry={() => void refetchAppts()}
+          onReschedule={(a) => setRescheduleTarget(a)}
+          onOpenConsultation={(a) =>
+            router.push({ pathname: "/(app)/consultation", params: { id: a.id } })
+          }
         />
       </ScrollView>
 
@@ -510,6 +514,26 @@ export function AppointmentsPanel({
             onCustomChange={setCancelCustom}
             onKeep={() => setCancelTarget(null)}
             onConfirm={confirmCancel}
+          />
+        ) : null}
+      </Sheet>
+
+      {/* Reschedule sheet */}
+      <Sheet
+        open={!!rescheduleTarget}
+        onClose={() => setRescheduleTarget(null)}
+        maxHeightRatio={0.9}
+      >
+        {rescheduleTarget ? (
+          <RescheduleSheetContent
+            item={rescheduleTarget}
+            onClose={() => setRescheduleTarget(null)}
+            onDone={(message) => {
+              setRescheduleTarget(null);
+              setToast(message);
+              void slotsQuery.refetch();
+              void refetchAppts();
+            }}
           />
         ) : null}
       </Sheet>
