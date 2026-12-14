@@ -16,7 +16,7 @@
  * in another timezone.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 
 import { AppButton } from "@/components/ui/AppButton";
@@ -31,7 +31,9 @@ import {
   useCancelAppointment,
   useMyAppointments,
 } from "@/lib/queries/appointments";
-import type { BookedAppointment, ConsultationMode } from "@/types";
+import { useQueryClient } from "@tanstack/react-query";
+import { advisorKeys } from "@/lib/queries/advisor";
+import type { AdvisingRequest, BookedAppointment, ConsultationMode } from "@/types";
 import { useThemeColors } from "@/theme/colors";
 import { dateOf, wallClockTime } from "../format";
 import {
@@ -54,9 +56,18 @@ interface AppointmentsPanelProps {
   onUpcomingCount?: (count: number) => void;
   /** Opens the Tickets view (used when booking cannot proceed). */
   onOpenTickets?: () => void;
+  /** The ticket this booking is for; sent as `advisingRequestId`. */
+  ticket?: AdvisingRequest | null;
+  onClearTicket?: () => void;
 }
 
-export function AppointmentsPanel({ onUpcomingCount, onOpenTickets }: AppointmentsPanelProps) {
+export function AppointmentsPanel({
+  onUpcomingCount,
+  onOpenTickets,
+  ticket,
+  onClearTicket,
+}: AppointmentsPanelProps) {
+  const qc = useQueryClient();
   const c = useThemeColors();
 
   const {
@@ -202,6 +213,8 @@ export function AppointmentsPanel({ onUpcomingCount, onOpenTickets }: Appointmen
 
   const openBooking = () => {
     if (!startSlot) return;
+    // Booking from a ticket: start from its subject, like the web form.
+    if (ticket && !reason.trim()) setReason(ticket.title.slice(0, MAX_REASON));
     setReasonTouched(false);
     setBookError(null);
     setBookingOpen(true);
@@ -228,9 +241,15 @@ export function AppointmentsPanel({ onUpcomingCount, onOpenTickets }: Appointmen
         ...(consultationMode === "OFFLINE"
           ? { preferredLocation: preferredLocation.trim() }
           : {}),
+        ...(ticket ? { advisingRequestId: ticket.id } : {}),
       },
       {
         onSuccess: (appt) => {
+          if (ticket) {
+            // The ticket now carries `linkedAppointmentId`.
+            void qc.invalidateQueries({ queryKey: advisorKeys.all });
+            onClearTicket?.();
+          }
           setBookingOpen(false);
           setReason("");
           setPreferredLocation("");
@@ -358,6 +377,27 @@ export function AppointmentsPanel({ onUpcomingCount, onOpenTickets }: Appointmen
 
         {/* Summary + primary action */}
         <View className="px-5 pt-5">
+          {ticket ? (
+            <AppCard className="mb-3 flex-row items-center gap-3">
+              <View className="flex-1">
+                <Text className="text-[11px] font-semibold text-ink-muted dark:text-ink-muted-dark">
+                  Booking for ticket
+                </Text>
+                <Text className="text-[13px] font-bold text-ink dark:text-ink-dark" numberOfLines={1}>
+                  {ticket.title}
+                </Text>
+              </View>
+              <Pressable
+                onPress={onClearTicket}
+                accessibilityRole="button"
+                accessibilityLabel="Book without this ticket"
+                hitSlop={8}
+                className="active:opacity-70"
+              >
+                <Text className="text-xs font-bold text-brand-ink dark:text-brand-ink-dark">Remove</Text>
+              </Pressable>
+            </AppCard>
+          ) : null}
           <AppCard>
             <Text className="text-[13px] font-bold text-ink dark:text-ink-dark">
               {startSlot && endSlot

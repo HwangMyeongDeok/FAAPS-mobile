@@ -282,6 +282,8 @@ export interface AdvisingRequest {
   requestType: string;
   status: string;
   resolutionSummary: string | null;
+  /** Appointment booked from this ticket (`advising_sessions.id`), if any. */
+  linkedAppointmentId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

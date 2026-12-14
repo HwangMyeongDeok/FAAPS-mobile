@@ -33,6 +33,11 @@ export async function markNotificationRead(notificationId: string): Promise<void
   );
 }
 
+/** `DELETE /api/student/notifications` — removes every notification of the student. */
+export async function clearAllNotifications(): Promise<void> {
+  await http.delete<{ deleted: number }>("/api/student/notifications");
+}
+
 /** `PATCH /api/student/notifications/read-all` */
 export async function markAllNotificationsRead(): Promise<void> {
   await http.patch<{ updated: number }>("/api/student/notifications/read-all");

@@ -9,6 +9,7 @@ export const KIND_LABEL: Record<string, string> = {
   ADVISOR_REQUEST: "Advisor",
   REMINDER: "Reminder",
   WARNING: "Warning",
+  APPOINTMENT: "Appointment",
   INFO: "System",
 };
 
@@ -18,6 +19,7 @@ export const KIND_DOT: Record<string, string> = {
   ADVISOR_REQUEST: "#2563EB",
   REMINDER: "#10B981",
   WARNING: "#EF4444",
+  APPOINTMENT: "#10B981",
   INFO: "#9CA3AF",
 };
 

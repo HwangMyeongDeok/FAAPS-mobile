@@ -1,9 +1,10 @@
 /**
  * React Query hooks for the in-app notification centre.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  clearAllNotifications,
   getNotifications,
   getUnreadCount,
   markAllNotificationsRead,
@@ -18,6 +19,34 @@ export const notificationKeys = {
 
 /** How often the unread badge refreshes itself while the app is in front. */
 export const UNREAD_COUNT_POLL_INTERVAL = 30_000;
+
+export const NOTIFICATION_PAGE_SIZE = 20;
+
+/**
+ * The notification centre, page by page (`page`, `size`). Refreshes on the
+ * same cadence as the badge while the screen is open and the app in front.
+ */
+export function useNotificationPages() {
+  return useInfiniteQuery({
+    queryKey: [...notificationKeys.list(), "pages"],
+    queryFn: ({ pageParam }) => getNotifications({ page: pageParam, size: NOTIFICATION_PAGE_SIZE }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
+    staleTime: 0,
+    refetchInterval: UNREAD_COUNT_POLL_INTERVAL,
+    refetchIntervalInBackground: false,
+  });
+}
+
+export function useClearAllNotifications() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => clearAllNotifications(),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: notificationKeys.all });
+    },
+  });
+}
 
 export function useNotifications() {
   return useQuery({

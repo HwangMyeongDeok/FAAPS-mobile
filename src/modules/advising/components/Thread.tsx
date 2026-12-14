@@ -1,159 +1,190 @@
-import { useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  Text,
-  TextInput,
-  useColorScheme,
-  View,
-} from "react-native";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ActivityIndicator, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { ScreenHeader } from "@/components/ScreenHeader";
 import {
+  advisorKeys,
   useAdvisingRequestDetail,
   useCancelAdvisingRequest,
-  useSendAdvisingMessage,
 } from "@/lib/queries/advisor";
 import type { AdvisingMessage, AdvisingRequest } from "@/types";
-import { ORANGE, STATUS_LABEL, initials, timeAgo } from "../format";
+import { apiErrorMessage } from "@/lib/apiError";
+import { confirmAction } from "@/lib/confirm";
+import { ORANGE, STATUS_LABEL, initials, isClosedTicket, timeAgo } from "../format";
 
 interface ThreadProps {
   request: AdvisingRequest;
   onBack: () => void;
+  /** Open the booking calendar with this ticket attached (`advisingRequestId`). */
+  onBook?: (ticket: AdvisingRequest) => void;
+  /** Show the appointment already booked from this ticket. */
+  onOpenAppointments?: () => void;
 }
 
-/** Full thread view: header, messages, composer, cancel action. */
-export function Thread({ request, onBack }: ThreadProps) {
-  const { data: detail, isLoading } = useAdvisingRequestDetail(request.id);
-  const send = useSendAdvisingMessage(request.id);
+/**
+ * One ticket, laid out like the web detail: the student's question, the
+ * advisor's written replies, then the booking link and the cancel action.
+ *
+ * Tickets are not a chat: the backend refuses student messages
+ * (`POST .../messages` → 400 "Tickets do not open a chat conversation"),
+ * so there is no composer. A live discussion is an appointment.
+ */
+export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadProps) {
+  const { data: detail, isLoading, isError, refetch } = useAdvisingRequestDetail(request.id);
   const cancel = useCancelAdvisingRequest(request.id);
-  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const isDark = useColorScheme() === "dark";
 
-  const messages = detail?.messages ?? [];
-  const closed =
-    request.status === "RESOLVED" ||
-    request.status === "CANCELLED" ||
-    request.status === "ARCHIVED";
-  const onSend = () => {
-    const content = draft.trim();
-    if (!content || send.isPending) return;
-    setDraft("");
-    send.mutate(content, {
-      onError: () => setDraft(content),
+  // The polled detail is the source of truth: the advisor can reply or close
+  // the ticket while it is open on screen.
+  const ticket = detail?.request ?? request;
+  const replies = (detail?.messages ?? []).filter((m) => m.senderId !== ticket.studentId);
+  const closed = isClosedTicket(ticket.status);
+  const statusLabel = STATUS_LABEL[ticket.status] ?? ticket.status;
+
+  // Keep the list (and the open-tickets count) in step with the thread.
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (detail && detail.request.status !== request.status) {
+      void qc.invalidateQueries({ queryKey: advisorKeys.requests() });
+    }
+  }, [detail, request.status, qc]);
+
+  const onCancel = async () => {
+    const ok = await confirmAction(
+      "Cancel this ticket?",
+      "The ticket will be closed and your advisor can no longer respond to it. You can submit a new ticket at any time.",
+      "Cancel ticket",
+    );
+    if (!ok) return;
+    setError(null);
+    cancel.mutate(undefined, {
+      onError: (err) => setError(apiErrorMessage(err, "Could not cancel the ticket. Please try again.")),
     });
   };
+
+  const label = "mb-1.5 text-[11px] font-bold uppercase text-ink-muted dark:text-ink-muted-dark";
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
       <ScreenHeader
-        title={request.title}
-        subtitle={request.advisorName || "Advising"}
+        title={ticket.title}
+        subtitle={`${statusLabel} · ${ticket.advisorName || "Waiting for an advisor"}`}
         onBack={onBack}
         right={
           <View
             className="h-10 w-10 items-center justify-center rounded-full"
             style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFE5D4" }}
           >
-            <Text
-              className="text-sm font-bold"
-              style={{ color: isDark ? "#FFA371" : "#B45309" }}
-            >
-              {initials(request.advisorName || "AD")}
+            <Text className="text-sm font-bold" style={{ color: isDark ? "#FFA371" : "#B45309" }}>
+              {initials(ticket.advisorName || "AD")}
             </Text>
           </View>
         }
       />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
-        className="flex-1"
-      >
-        {isLoading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator color={ORANGE} />
-          </View>
-        ) : (
-          <FlatList
-            data={messages}
-            keyExtractor={(m) => m.id}
-            contentContainerStyle={{ padding: 20, paddingBottom: 12 }}
-            ListEmptyComponent={
-              <View className="items-center px-8 pt-16">
-                <MaterialCommunityIcons
-                  name="message-text-outline"
-                  size={26}
-                  color={isDark ? "#4A423B" : "#C3B8AD"}
-                />
-                <Text className="mt-3 text-center text-sm text-ink-muted dark:text-ink-muted-dark">
-                  No messages in this conversation yet.
-                </Text>
-              </View>
-            }
-            renderItem={({ item }) => <Bubble message={item} studentId={request.studentId} />}
-          />
-        )}
-
-        {closed ? (
-          <View className="border-t border-line bg-surface px-4 py-4 dark:border-line-dark dark:bg-surface-dark">
-            <Text className="text-center text-xs text-ink-muted dark:text-ink-muted-dark">
-              This request is {STATUS_LABEL[request.status] ?? request.status}.
-            </Text>
-          </View>
-        ) : (
-          <View className="flex-row items-end gap-2 border-t border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              placeholder="Message your advisor..."
-              placeholderTextColor={isDark ? "#7D746C" : "#6B7280"}
-              multiline
-              editable={!send.isPending}
-              className="max-h-[120px] flex-1 rounded-2xl border border-line px-4 py-3 text-sm text-ink dark:border-line-dark dark:text-ink-dark"
-              style={{ backgroundColor: isDark ? "#121212" : "#FAFAFA" }}
-            />
-            <Pressable
-              onPress={onSend}
-              disabled={!draft.trim() || send.isPending}
-              accessibilityRole="button"
-              accessibilityLabel="Send message"
-              className="h-11 w-11 items-center justify-center rounded-full active:opacity-80 active:scale-95"
-              style={{
-                backgroundColor: draft.trim() ? ORANGE : isDark ? "#302A24" : "#E4DCD3",
-              }}
-            >
-              {send.isPending ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" />
-              )}
-            </Pressable>
-          </View>
-        )}
-
-        {!closed ? (
-          <View className="border-t border-rule px-4 py-2 dark:border-rule-dark">
-            <Pressable
-              onPress={() => cancel.mutate()}
-              disabled={cancel.isPending}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel this request"
-              hitSlop={8}
-              className="self-start py-1 active:opacity-70"
-            >
-              <Text className="text-[11px] font-semibold text-ink-faint dark:text-ink-faint-dark underline">
-                Cancel request
+      {isLoading ? (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator color={ORANGE} />
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
+          {isError && !detail ? (
+            <Pressable onPress={() => void refetch()} className="mb-4 active:opacity-70">
+              <Text className="text-sm text-red-700 dark:text-red-300">
+                Could not load this ticket. Tap to try again.
               </Text>
             </Pressable>
+          ) : null}
+
+          <Text className={label}>Your question</Text>
+          <View className="mb-5 rounded-2xl border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
+            <Text className="text-[14px] leading-5 text-ink dark:text-ink-dark">
+              {ticket.description || "—"}
+            </Text>
           </View>
-        ) : null}
-      </KeyboardAvoidingView>
+
+          {closed && ticket.resolutionSummary ? (
+            <>
+              <Text className={label}>{ticket.status === "REJECTED" ? "Advisor note" : "Advisor comment"}</Text>
+              <View className="mb-5 rounded-2xl border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
+                <Text className="text-[14px] leading-5 text-ink dark:text-ink-dark">
+                  {ticket.resolutionSummary}
+                </Text>
+              </View>
+            </>
+          ) : null}
+
+          {replies.length > 0 ? (
+            <>
+              <Text className={label}>Advisor replies</Text>
+              {replies.map((m) => (
+                <Bubble key={m.id} message={m} studentId={ticket.studentId} />
+              ))}
+            </>
+          ) : !closed ? (
+            <View className="rounded-2xl bg-brand-tint px-4 py-3 dark:bg-brand-tint-dark">
+              <Text className="text-[13px] font-semibold text-brand-ink dark:text-brand-ink-dark">
+                Waiting for your advisor
+              </Text>
+              <Text className="mt-1 text-xs leading-4 text-brand-ink dark:text-brand-ink-dark">
+                Your advisor will reply here in writing. If you need a live 1-on-1 discussion, book an
+                appointment below.
+              </Text>
+            </View>
+          ) : null}
+        </ScrollView>
+      )}
+
+      {error ? (
+        <View className="border-t border-line bg-red-50 px-4 py-2 dark:border-line-dark dark:bg-red-950/40">
+          <Text className="text-xs text-red-700 dark:text-red-300">{error}</Text>
+        </View>
+      ) : null}
+
+      {closed ? (
+        <View className="border-t border-line bg-surface px-4 py-4 dark:border-line-dark dark:bg-surface-dark">
+          <Text className="text-center text-xs text-ink-muted dark:text-ink-muted-dark">
+            This ticket is {statusLabel.toLowerCase()}.
+          </Text>
+        </View>
+      ) : (
+        <View className="gap-1 border-t border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
+          {onBook || onOpenAppointments ? (
+            <View className="flex-row items-center justify-between gap-3">
+              <Text className="flex-1 text-xs text-ink-muted dark:text-ink-muted-dark">
+                {ticket.linkedAppointmentId
+                  ? "An appointment is booked for this ticket."
+                  : "Need to talk it through? Book a session about this ticket."}
+              </Text>
+              <Pressable
+                onPress={() => (ticket.linkedAppointmentId ? onOpenAppointments?.() : onBook?.(ticket))}
+                accessibilityRole="button"
+                hitSlop={8}
+                className="active:opacity-70"
+              >
+                <Text className="text-xs font-bold" style={{ color: ORANGE }}>
+                  {ticket.linkedAppointmentId ? "View appointment" : "Book appointment"}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+          <Pressable
+            onPress={() => void onCancel()}
+            disabled={cancel.isPending}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel this ticket"
+            hitSlop={8}
+            className="self-start py-1 active:opacity-70"
+          >
+            <Text className="text-[11px] font-semibold text-ink-faint underline dark:text-ink-faint-dark">
+              {cancel.isPending ? "Cancelling…" : "Cancel ticket"}
+            </Text>
+          </Pressable>
+        </View>
+      )}
     </SafeAreaView>
   );
 }

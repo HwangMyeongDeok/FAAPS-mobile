@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
-import { isSelfLink, resolveServerRoute } from "@/lib/navigation";
+import { isSelfLink, notificationRoute } from "@/lib/navigation";
 import type { AppNotification } from "@/types";
 import { KIND_DOT, KIND_LABEL, ORANGE_DEEP, timeAgo } from "../format";
 
@@ -33,7 +33,7 @@ export function NotificationRow({
   const onPress = () => {
     if (!item.isRead) onUnreadTap(item);
 
-    const resolution = resolveServerRoute(item.actionUrl);
+    const resolution = notificationRoute(item);
     if (!resolution.ok) {
       if (resolution.reason === "unsupported") {
         console.warn(
@@ -56,7 +56,7 @@ export function NotificationRow({
   };
 
   const navigable = (() => {
-    const r = resolveServerRoute(item.actionUrl);
+    const r = notificationRoute(item);
     if (!r.ok) return false;
     return !isSelfLink(r.href);
   })();
@@ -97,7 +97,7 @@ export function NotificationRow({
           {KIND_LABEL[item.notificationType] ?? item.notificationType} · {timeAgo(item.createdAt)}
         </Text>
       </View>
-      {item.actionUrl && navigable ? (
+      {navigable ? (
         <MaterialCommunityIcons name="chevron-right" size={20} color={chevron} style={{ marginTop: 2 }} />
       ) : null}
     </Pressable>
