@@ -10,8 +10,8 @@ import {
   getAdvisingRequests,
   getAdvisorAssignment,
   requestAdvisorAssignment,
-  sendAdvisingMessage,
 } from "@/lib/api/advisor";
+import type { AdvisingRequest } from "@/types";
 
 export const advisorKeys = {
   all: ["advisor"] as const,
@@ -20,31 +20,34 @@ export const advisorKeys = {
   assignment: () => ["advisor", "assignment"] as const,
 };
 
+/** How often an open ticket thread checks for advisor replies. */
+export const THREAD_POLL_INTERVAL = 10_000;
+
+/** Newest activity first, like the web ticket table. */
+function byLatestActivity(a: AdvisingRequest, b: AdvisingRequest): number {
+  return (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt);
+}
+
 export function useAdvisingRequests() {
   return useQuery({
     queryKey: advisorKeys.requests(),
-    queryFn: getAdvisingRequests,
+    queryFn: async () => (await getAdvisingRequests()).slice().sort(byLatestActivity),
     staleTime: 60_000,
   });
 }
 
+/**
+ * One ticket with its messages. Polls while the thread is on screen; the
+ * focus manager pauses it when the app goes to the background.
+ */
 export function useAdvisingRequestDetail(requestId: string | null) {
   return useQuery({
     queryKey: requestId ? advisorKeys.detail(requestId) : ["advisor", "requests", "none"],
     queryFn: () => getAdvisingRequestDetail(requestId!),
     enabled: !!requestId,
-    staleTime: 30_000,
-  });
-}
-
-export function useSendAdvisingMessage(requestId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (content: string) => sendAdvisingMessage(requestId, content),
-    onSuccess: (data) => {
-      qc.setQueryData(advisorKeys.detail(requestId), data);
-      qc.invalidateQueries({ queryKey: advisorKeys.requests() });
-    },
+    staleTime: 0,
+    refetchInterval: THREAD_POLL_INTERVAL,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -54,6 +57,10 @@ export function useCancelAdvisingRequest(requestId: string) {
     mutationFn: () => cancelAdvisingRequest(requestId),
     onSuccess: (data) => {
       qc.setQueryData(advisorKeys.detail(requestId), data);
+      qc.invalidateQueries({ queryKey: advisorKeys.requests() });
+    },
+    onError: () => {
+      qc.invalidateQueries({ queryKey: advisorKeys.detail(requestId) });
       qc.invalidateQueries({ queryKey: advisorKeys.requests() });
     },
   });

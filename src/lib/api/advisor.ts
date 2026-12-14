@@ -61,22 +61,6 @@ export async function createAdvisingRequest(input: {
   );
 }
 
-/**
- * `POST /api/student/advising-requests/{id}/messages`
- *
- * Returns the whole conversation so the screen can replace its list in one
- * shot.
- */
-export async function sendAdvisingMessage(
-  requestId: string,
-  content: string,
-): Promise<AdvisingDetail> {
-  return http.post<AdvisingDetail>(
-    `/api/student/advising-requests/${requestId}/messages`,
-    { content },
-  );
-}
-
 /** `PATCH /api/student/advising-requests/{id}/cancel` */
 export async function cancelAdvisingRequest(
   requestId: string,

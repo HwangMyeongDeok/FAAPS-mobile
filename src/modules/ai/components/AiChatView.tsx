@@ -16,7 +16,6 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   AppState,
   KeyboardAvoidingView,
   Platform,
@@ -46,6 +45,7 @@ import {
 } from "@/lib/queries/ai";
 import { useMyProfile, useMyProgress } from "@/lib/queries/profile";
 import type { AiChatMessage } from "@/types/ai";
+import { confirmAction } from "@/lib/confirm";
 import { useThemeColors } from "@/theme/colors";
 import { ChatComposer, type PickedAttachment } from "./ChatComposer";
 import {
@@ -60,19 +60,6 @@ import { ConversationDrawer } from "./ConversationDrawer";
 
 /** What web sends as `pageLabel(pathname)`; the assistant uses it for context. */
 const CURRENT_PAGE = "AI Assistant (/(app)/(tabs)/ai)";
-
-/** Ask before a destructive action; `Alert` buttons do not work on web. */
-function confirmAction(title: string, message: string, confirmLabel: string): Promise<boolean> {
-  if (Platform.OS === "web") {
-    return Promise.resolve(globalThis.confirm?.(`${title}\n\n${message}`) ?? false);
-  }
-  return new Promise((resolve) => {
-    Alert.alert(title, message, [
-      { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
-      { text: confirmLabel, style: "destructive", onPress: () => resolve(true) },
-    ]);
-  });
-}
 
 export function AiChatView({ onBack }: { onBack?: () => void }) {
   const c = useThemeColors();

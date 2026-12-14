@@ -21,6 +21,7 @@ export const VN_UTC_OFFSET_MINUTES = 7 * 60;
 export const VN_TIME_ZONE = "Asia/Ho_Chi_Minh";
 
 const HAS_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Parses a backend timestamp into a Date, honouring the rules above. */
 export function parseServerDate(value: string | Date | null | undefined): Date | null {
@@ -28,6 +29,12 @@ export function parseServerDate(value: string | Date | null | undefined): Date |
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   const raw = value.trim();
   if (!raw) return null;
+  // A bare "2026-10-25" is a Vietnam calendar day: anchor it at Vietnam
+  // midnight (a date with an offset but no time is not a valid Date string).
+  if (DATE_ONLY.test(raw)) {
+    const day = new Date(`${raw}T00:00:00+07:00`);
+    return Number.isNaN(day.getTime()) ? null : day;
+  }
   const normalized = raw.includes(" ") && !raw.includes("T") ? raw.replace(" ", "T") : raw;
   // Without a zone the string is already Vietnam wall-clock time, and
   // `new Date("2026-10-25T09:00:00")` parses it in the device timezone.

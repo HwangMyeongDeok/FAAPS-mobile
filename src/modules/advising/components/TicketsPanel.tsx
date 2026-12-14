@@ -7,8 +7,9 @@
  * screen, so the tab's header is passed in and shown only on the list.
  */
 
-import { type ReactNode, useMemo, useState } from "react";
-import { FlatList, Pressable, Text, useColorScheme, View } from "react-native";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { FlatList, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MessageCircle, Plus } from "lucide-react-native";
 
@@ -22,7 +23,9 @@ import {
   useRequestAdvisorAssignment,
 } from "@/lib/queries/advisor";
 import { useMyAdvisor } from "@/lib/queries/profile";
-import { ORANGE } from "../format";
+import { FilterChip } from "@/modules/notifications/components/FilterChip";
+import type { AdvisingRequest } from "@/types";
+import { ORANGE, matchesTicketFilter, type TicketFilter } from "../format";
 import { AdvisorAssignmentCard } from "./AdvisorAssignmentCard";
 import { ConversationRow } from "./ConversationRow";
 import { Thread } from "./Thread";
@@ -35,9 +38,26 @@ interface TicketsPanelProps {
   conversation?: string;
   /** Called when the student leaves a deep-linked thread. */
   onClearConversation?: () => void;
+  /** Book an appointment attached to this ticket. */
+  onBook?: (ticket: AdvisingRequest) => void;
+  /** Show the Appointments view. */
+  onOpenAppointments?: () => void;
 }
 
-export function TicketsPanel({ header, conversation, onClearConversation }: TicketsPanelProps) {
+const FILTERS: { value: TicketFilter; label: string }[] = [
+  { value: "ALL", label: "All" },
+  { value: "PENDING", label: "Pending" },
+  { value: "IN_PROGRESS", label: "In progress" },
+  { value: "CLOSED", label: "Closed" },
+];
+
+export function TicketsPanel({
+  header,
+  conversation,
+  onClearConversation,
+  onBook,
+  onOpenAppointments,
+}: TicketsPanelProps) {
   const { data: advisor, refetch: refetchAdvisor } = useMyAdvisor();
 
   const [activeId, setActiveId] = useState<string | null>(conversation ?? null);
@@ -48,11 +68,24 @@ export function TicketsPanel({ header, conversation, onClearConversation }: Tick
   }
 
   const [composing, setComposing] = useState(false);
+  const [justCreated, setJustCreated] = useState<AdvisingRequest | null>(null);
   const [subject, setSubject] = useState("");
   const [content, setContent] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
   const { data: conversations = [], isLoading, isError, refetch, isRefetching } = useAdvisingRequests();
+  const [filter, setFilter] = useState<TicketFilter>("ALL");
+  const visible = useMemo(
+    () => conversations.filter((c) => matchesTicketFilter(c.status, filter)),
+    [conversations, filter],
+  );
+
+  // A reply or a status change made on web shows up when the tab comes back.
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
   const isDark = useColorScheme() === "dark";
   const createRequest = useCreateAdvisingRequest();
 
@@ -69,10 +102,15 @@ export function TicketsPanel({ header, conversation, onClearConversation }: Tick
   const hasAdvisor = !!advisor;
   const pendingRequest = !!assignment?.pendingRequestId;
 
-  const active = useMemo(
+  const listed = useMemo(
     () => conversations.find((c) => c.id === activeId) ?? null,
     [conversations, activeId],
   );
+  // A ticket created a moment ago may not be in the list yet: open it anyway
+  // with a placeholder, the thread loads the real ticket by id.
+  const active =
+    listed ??
+    (activeId && !isLoading && justCreated?.id === activeId ? justCreated : null);
 
   const onCreate = () => {
     const title = subject.trim();
@@ -90,6 +128,20 @@ export function TicketsPanel({ header, conversation, onClearConversation }: Tick
       { title, description: body },
       {
         onSuccess: (created) => {
+          setJustCreated({
+            id: created.id,
+            studentId: "",
+            studentName: "",
+            advisorId: created.advisorId ?? "",
+            advisorName: advisor?.fullName ?? "",
+            title,
+            description: body,
+            requestType: "ACADEMIC_GUIDANCE",
+            status: created.status ?? "PENDING",
+            resolutionSummary: null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
           setActiveId(created.id);
           setComposing(false);
           setSubject("");
@@ -124,8 +176,12 @@ export function TicketsPanel({ header, conversation, onClearConversation }: Tick
     return (
       <Thread
         request={active}
+        onBook={onBook}
+        onOpenAppointments={onOpenAppointments}
         onBack={() => {
           setActiveId(null);
+          // The thread may have seen a reply or a status change.
+          void refetch();
           if (conversation) onClearConversation?.();
         }}
       />
@@ -169,29 +225,52 @@ export function TicketsPanel({ header, conversation, onClearConversation }: Tick
         </View>
       ) : (
         <FlatList
-          data={conversations}
+          data={visible}
           keyExtractor={(c) => c.id}
           contentContainerStyle={{ padding: 20, paddingTop: 12, paddingBottom: 48 }}
           ItemSeparatorComponent={() => <View className="h-3" />}
           refreshing={isRefetching}
           onRefresh={() => refetch()}
           ListHeaderComponent={
-            // Chưa có cố vấn → mời sinh viên gửi yêu cầu phân công.
-            hasAdvisor || assignmentError ? undefined : (
-              <View className="mb-4">
-                <AdvisorAssignmentCard
-                  hasAdvisor={hasAdvisor}
-                  pending={pendingRequest}
-                  submitting={requestAdvisor.isPending}
-                  error={assignmentErrorText}
-                  isDark={isDark}
-                  onRequest={onRequestAdvisor}
-                />
-              </View>
-            )
+            <>
+              {/* Chưa có cố vấn → mời sinh viên gửi yêu cầu phân công. */}
+              {hasAdvisor || assignmentError ? null : (
+                <View className="mb-4">
+                  <AdvisorAssignmentCard
+                    hasAdvisor={hasAdvisor}
+                    pending={pendingRequest}
+                    submitting={requestAdvisor.isPending}
+                    error={assignmentErrorText}
+                    isDark={isDark}
+                    onRequest={onRequestAdvisor}
+                  />
+                </View>
+              )}
+              {conversations.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8, paddingBottom: 12 }}
+                >
+                  {FILTERS.map((f) => (
+                    <FilterChip
+                      key={f.value}
+                      label={f.label}
+                      count={conversations.filter((c) => matchesTicketFilter(c.status, f.value)).length}
+                      active={filter === f.value}
+                      onPress={() => setFilter(f.value)}
+                    />
+                  ))}
+                </ScrollView>
+              ) : null}
+            </>
           }
           ListEmptyComponent={
-            hasAdvisor ? (
+            conversations.length > 0 ? (
+              <Text className="pt-6 text-center text-sm text-ink-muted dark:text-ink-muted-dark">
+                No tickets match this filter.
+              </Text>
+            ) : hasAdvisor ? (
               <View className="pt-10">
                 <EmptyState
                   muted

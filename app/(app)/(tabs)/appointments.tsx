@@ -19,6 +19,8 @@ import { useAdvisingRequests } from "@/lib/queries/advisor";
 import { useMyAdvisor } from "@/lib/queries/profile";
 import { AppointmentsPanel } from "@/modules/appointments/components/AppointmentsPanel";
 import { TicketsPanel } from "@/modules/advising/components/TicketsPanel";
+import { isClosedTicket } from "@/modules/advising/format";
+import type { AdvisingRequest } from "@/types";
 
 type AdvisingView = "appointments" | "tickets";
 
@@ -42,9 +44,9 @@ export default function AdvisingTab() {
   const [upcomingCount, setUpcomingCount] = useState(0);
   const { data: advisor } = useMyAdvisor();
   const { data: tickets = [] } = useAdvisingRequests();
-  const openTickets = tickets.filter(
-    (t) => t.status !== "RESOLVED" && t.status !== "CANCELLED" && t.status !== "ARCHIVED",
-  ).length;
+  const openTickets = tickets.filter((t) => !isClosedTicket(t.status)).length;
+  // Ticket the next booking is attached to (web: `advisingRequestId`).
+  const [bookingTicket, setBookingTicket] = useState<AdvisingRequest | null>(null);
 
   const header = (
     <>
@@ -75,6 +77,15 @@ export default function AdvisingTab() {
         header={header}
         conversation={conversation}
         onClearConversation={() => router.setParams({ conversation: undefined })}
+        onBook={(ticket) => {
+          setBookingTicket(ticket);
+          router.setParams({ conversation: undefined, view: "appointments" });
+          setView("appointments");
+        }}
+        onOpenAppointments={() => {
+          router.setParams({ conversation: undefined, view: "appointments" });
+          setView("appointments");
+        }}
       />
     );
   }
@@ -85,6 +96,8 @@ export default function AdvisingTab() {
       <AppointmentsPanel
         onUpcomingCount={setUpcomingCount}
         onOpenTickets={() => setView("tickets")}
+        ticket={bookingTicket}
+        onClearTicket={() => setBookingTicket(null)}
       />
     </SafeAreaView>
   );

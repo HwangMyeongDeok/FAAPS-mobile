@@ -182,8 +182,16 @@ export function resolveServerRoute(url: string | null | undefined): RouteResolut
     return { ok: false, reason: "empty", url: raw };
   }
 
-  // An absolute URL to somewhere else on the internet is not an app route.
-  // The scheme check also catches `//evil.example.com` (protocol-relative).
+  // The backend writes some links as full web URLs
+  // (`https://<web>/student/appointments?appointment=<id>`). Only their path
+  // is used, and only to pick an app screen: nothing is opened outside the app.
+  const webUrl = /^https?:\/\/[^/?#]+(\/[^#]*)?/i.exec(raw);
+  if (webUrl) {
+    return webUrl[1] ? resolveServerRoute(webUrl[1]) : { ok: false, reason: "unsupported", url: raw };
+  }
+
+  // Any other scheme is not an app route. The check also catches
+  // `//evil.example.com` (protocol-relative).
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//")) {
     return { ok: false, reason: "unsupported", url: raw };
   }
@@ -226,6 +234,36 @@ export function resolveServerRoute(url: string | null | undefined): RouteResolut
 
   // 3. Anything else is not a route this app knows.
   return { ok: false, reason: "unsupported", url: raw };
+}
+
+/**
+ * Where a notification opens.
+ *
+ * Its `actionUrl` wins when the app knows it. Many backend notifications
+ * carry no link at all (ticket replies, warnings, admin changes), so those
+ * open the screen that shows the same topic. `null` means stay on the list.
+ */
+export function notificationRoute(n: {
+  actionUrl: string | null;
+  notificationType: string;
+  title: string;
+}): RouteResolution {
+  const fromLink = resolveServerRoute(n.actionUrl);
+  if (fromLink.ok || fromLink.reason === "unsupported") return fromLink;
+
+  const type = String(n.notificationType ?? "").toUpperCase();
+  const title = String(n.title ?? "").toLowerCase();
+  const go = (href: string): RouteResolution => ({ ok: true, href });
+
+  if (/advising request|advisor replied|advisor (un)?assigned/.test(title)) {
+    return go("/(app)/(tabs)/appointments?view=tickets");
+  }
+  if (type === "APPOINTMENT" || /appointment|advising session/.test(title)) {
+    return go("/(app)/(tabs)/appointments?view=appointments");
+  }
+  if (type === "PLAN_STATUS" || /study plan/.test(title)) return go("/(app)/study-plan");
+  if (type === "WARNING") return go("/(app)/transcript");
+  return fromLink;
 }
 
 /** True when the URL resolves to a route the app can show. */
