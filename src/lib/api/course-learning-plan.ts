@@ -39,8 +39,11 @@ export async function getCourseLearningPlans(): Promise<CourseLearningPlan[]> {
 /**
  * `POST /api/student/course-learning-plans`
  *
- * Creates a new plan for a course. The backend requires 1–100 tasks and
- * rejects courses that are outside the student's curriculum.
+ * Saves the whole plan of a course. Every save creates a NEW version with a
+ * new plan id; the array order is the task order. The backend requires
+ * 1–100 tasks and rejects courses outside the student's curriculum. A task
+ * keeps its tick when its title matches a completed task of the previous
+ * version.
  */
 export async function createCourseLearningPlan(
   input: CreateCourseLearningPlanInput,
@@ -62,6 +65,16 @@ export async function getCourseLearningPlan(
   planId: string,
 ): Promise<CourseLearningPlan> {
   return http.get<CourseLearningPlan>(`/api/student/course-learning-plans/${planId}`);
+}
+
+/**
+ * `GET /api/student/course-learning-plans/{id}/versions` — every saved
+ * version of that plan's course, newest first.
+ */
+export async function getCourseLearningPlanVersions(
+  planId: string,
+): Promise<CourseLearningPlan[]> {
+  return http.get<CourseLearningPlan[]>(`/api/student/course-learning-plans/${planId}/versions`);
 }
 
 /**
