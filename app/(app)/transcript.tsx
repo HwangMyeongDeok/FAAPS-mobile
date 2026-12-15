@@ -29,10 +29,8 @@ import {
 } from "@/modules/transcript/format";
 import { WarningBanner } from "@/modules/transcript/components/WarningBanner";
 import { TranscriptHero } from "@/modules/transcript/components/TranscriptHero";
-import {
-  SemesterOverview,
-  SemesterCard,
-} from "@/modules/transcript/components/SemesterCard";
+import { SemesterCard } from "@/modules/transcript/components/SemesterCard";
+import { GpaTrendCard } from "@/modules/transcript/components/GpaTrendCard";
 
 export default function TranscriptScreen() {
   const isDark = useColorScheme() === "dark";
@@ -159,9 +157,7 @@ export default function TranscriptScreen() {
           total={grad.total}
         />
 
-        {progress && progress.semesters.length > 0 ? (
-          <SemesterOverview semesters={progress.semesters} />
-        ) : null}
+        {progress ? <GpaTrendCard semesters={progress.semesters} /> : null}
 
         <View className="px-5 pt-6">
           <View className="flex-row items-end justify-between">

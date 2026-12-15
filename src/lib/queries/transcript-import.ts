@@ -71,6 +71,8 @@ export function useConfirmImport() {
         qc.invalidateQueries({ queryKey: transcriptKeys.rows() }),
         qc.invalidateQueries({ queryKey: transcriptKeys.progress() }),
         qc.invalidateQueries({ queryKey: profileKeys.progress() }),
+        // GPA and academic status shown from the profile change too.
+        qc.invalidateQueries({ queryKey: profileKeys.all }),
         qc.invalidateQueries({ queryKey: transcriptImportKeys.all }),
       ]);
     },

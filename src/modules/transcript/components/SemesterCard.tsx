@@ -3,32 +3,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { cardShadow } from "@/lib/shadow";
 import type { TranscriptRow } from "@/types";
 import { gradeTone, type TranscriptSemester } from "../format";
-
-export function SemesterOverview({ semesters }: { semesters: { code: string; name: string; creditsEnrolled: number; creditsEarned: number; semesterGpa: number | null }[] }) {
-  if (semesters.length === 0) return null;
-  return (
-    <View className="px-5 pt-4">
-      <View className="rounded-3xl border border-line bg-surface p-4 dark:border-line-dark dark:bg-surface-dark">
-        <Text className="text-[13px] font-bold text-ink dark:text-ink-dark">Semester overview</Text>
-        <View className="mt-3 gap-2.5">
-          {semesters.map((s) => (
-            <View key={s.code} className="flex-row items-center justify-between">
-              <View className="flex-1">
-                <Text className="text-xs font-semibold text-ink dark:text-ink-dark">{s.name}</Text>
-                <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
-                  {s.creditsEarned}/{s.creditsEnrolled} credits
-                </Text>
-              </View>
-              <Text className="text-[13px] font-bold tabular-nums text-ink dark:text-ink-dark">
-                {s.semesterGpa != null ? s.semesterGpa.toFixed(2) : "—"}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-    </View>
-  );
-}
+import { TermScores } from "./TermScores";
 
 interface SemesterCardProps {
   semester: TranscriptSemester;
@@ -79,6 +54,8 @@ export function SemesterCard({ semester, isDark, open, onToggle }: SemesterCardP
       </Pressable>
       {open ? (
         <View className="px-4 pb-2">
+          <View className="h-px bg-rule dark:bg-rule-dark" />
+          <TermScores rows={semester.rows} />
           <View className="h-px bg-rule dark:bg-rule-dark" />
           {semester.rows.map((c, i) => (
             <CourseRow key={c.id} course={c} isDark={isDark} last={i === semester.rows.length - 1} />
