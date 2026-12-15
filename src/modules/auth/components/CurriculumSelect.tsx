@@ -11,13 +11,14 @@
  * - Icon lucide-react-native. Không gradient.
  */
 import { useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { Check, ChevronDown } from "lucide-react-native";
 
 import type { CurriculumChoice } from "@/lib/api/registration";
 
-import { useThemeColors } from "@/theme/colors";
-const FPT_ORANGE = "#F37021";
+import { useThemeColors, BRAND } from "@/theme/colors";
+const FPT_ORANGE = BRAND;
 const MUTED = "#6B7280";
 
 interface CurriculumSelectProps {

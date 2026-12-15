@@ -6,7 +6,8 @@
  */
 import { cn } from "@/lib/utils";
 import { useThemeColors, type ThemeColors } from "@/theme/colors";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 export type BadgeTone = "primary" | "success" | "warning" | "danger" | "neutral";
 

@@ -1,5 +1,4 @@
-import axios, { isCancel, type AxiosRequestConfig, type Method } from "axios";
-import * as Network from "expo-network";
+import { create, isAxiosError, isCancel, type AxiosRequestConfig, type Method } from "axios";
 
 import { config } from "@/config/api";
 
@@ -8,10 +7,11 @@ import { config } from "@/config/api";
  *
  * `kind` lets the UI tell apart:
  *   · "http"    → the server answered with a status code
- *   · "offline" → the device has no connection (never shown as a server error)
+ *   · "offline" → the request is known to be offline
+ *   · "network" → no response arrived; host reachability is unknown
  *   · "timeout" → the request took too long
  */
-export type ApiErrorKind = "http" | "offline" | "timeout";
+export type ApiErrorKind = "http" | "offline" | "network" | "timeout";
 
 export class ApiError extends Error {
   constructor(
@@ -51,7 +51,7 @@ export interface CsrfToken {
 }
 
 const baseURL = config.apiBaseUrl.replace(/\/+$/, "");
-const client = axios.create({ baseURL, withCredentials: true, timeout: config.requestTimeoutMs });
+const client = create({ baseURL, withCredentials: true, timeout: config.requestTimeoutMs });
 const safeMethods = new Set(["GET", "HEAD"]);
 
 let csrfToken: CsrfToken | null = null;
@@ -131,29 +131,34 @@ function errorCode(body: unknown): string | undefined {
   return undefined;
 }
 
-/** Turns an axios failure into an ApiError, distinguishing offline from server errors. */
-async function toApiError(error: unknown, method: string, path: string): Promise<ApiError> {
-  if (axios.isAxiosError(error)) {
+/** Turns an axios failure into an ApiError, keeping host reachability distinct from internet access. */
+function toApiError(error: unknown, method: string, path: string, requestUrl: string): ApiError {
+  if (isAxiosError(error)) {
     const status = error.response?.status ?? 0;
     const body = error.response?.data;
 
     if (status === 0) {
-      // No response at all: either the device is offline or the host is unreachable.
-      const timedOut = error.code === "ECONNABORTED" || /timeout/i.test(error.message ?? "");
+      const timedOut =
+        error.code === "ECONNABORTED" ||
+        error.code === "ETIMEDOUT" ||
+        /timeout/i.test(error.message ?? "");
       if (timedOut) {
-        return new ApiError(0, "The server took too long to respond. Please try again.", undefined, "TIMEOUT", "timeout");
+        return new ApiError(
+          0,
+          `The request to ${requestUrl} timed out. Please check that the server is reachable and try again.`,
+          undefined,
+          "TIMEOUT",
+          "timeout",
+        );
       }
-      let connected = true;
-      try {
-        const state = await Network.getNetworkStateAsync();
-        connected = state.isConnected !== false && state.isInternetReachable !== false;
-      } catch {
-        /* network state is best-effort */
-      }
-      if (!connected) {
-        return new ApiError(0, "No connection. Check your network and try again.", undefined, "OFFLINE", "offline");
-      }
-      return new ApiError(0, "Cannot reach the server. Please check your connection.", undefined, "NETWORK", "offline");
+      const detail = [error.code, error.message].filter(Boolean).join(": ");
+      return new ApiError(
+        0,
+        `Cannot reach the server at ${requestUrl}${detail ? ` (${detail})` : ""}. Check the server and network, then try again.`,
+        body,
+        error.code ?? "NETWORK",
+        "network",
+      );
     }
 
     return new ApiError(
@@ -213,6 +218,10 @@ async function send<TResponse>(path: string, opts: RequestOptions<unknown>): Pro
     // Preserve explicitly fetched XSRF values; Axios otherwise may replace them from document.cookie.
     withXSRFToken: (cfg) => cfg.headers?.has?.("X-XSRF-TOKEN") ? false : undefined,
   };
+  const requestUrl = client.getUri(requestConfig);
+  if (__DEV__ && method === "POST" && path === "/api/auth/login") {
+    console.info("[http] Login request URL:", requestUrl);
+  }
   try {
     const result = await client.request<TResponse>(requestConfig);
     return result.status === 204 ? undefined as TResponse : result.data;
@@ -221,7 +230,22 @@ async function send<TResponse>(path: string, opts: RequestOptions<unknown>): Pro
     // it and checks for it itself. Keep the original error so its code
     // (CANCELED) survives instead of becoming a fake "network" error.
     if (isCancel(error)) throw error;
-    throw await toApiError(error, method, path);
+    if (__DEV__ && isAxiosError(error) && !error.response) {
+      const errno =
+        error && typeof error === "object" && "errno" in error ? error.errno : undefined;
+      console.error("[http] Request failed before receiving a response", {
+        method,
+        code: error.code,
+        message: error.message,
+        errno,
+        config: {
+          url: error.config?.url,
+          baseURL: error.config?.baseURL,
+        },
+        requestUrl,
+      });
+    }
+    throw toApiError(error, method, path, requestUrl);
   }
 }
 

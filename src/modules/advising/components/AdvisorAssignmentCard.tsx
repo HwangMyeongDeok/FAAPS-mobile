@@ -10,7 +10,8 @@
  * - Accent cam FPT #F37021 (nền #FFF1E7 / chữ #B45309).
  * - Button bo góc 12px, cao 48px, font 600.
  */
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { cardShadow } from "@/lib/shadow";

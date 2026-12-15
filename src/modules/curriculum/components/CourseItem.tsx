@@ -1,7 +1,8 @@
-import { Pressable, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
+import { CheckCircle2, ChevronDown, Circle, Clock, Lock } from "lucide-react-native";
 
-import { Badge } from "@/components/ui";
+import { useThemeColors } from "@/theme/colors";
 
 export type CourseStatus = "completed" | "in_progress" | "locked" | "available";
 
@@ -28,14 +29,21 @@ interface CourseItemProps {
   status?: CourseStatus;
 }
 
-const statusVisuals: Record<
-  CourseStatus,
-  { iconName: string; color: string; label: string }
-> = {
-  completed: { iconName: "check-circle", color: "#10B981", label: "Completed" },
-  in_progress: { iconName: "progress-clock", color: "#F59E0B", label: "In progress" },
-  available: { iconName: "circle-outline", color: "#6B7280", label: "Available" },
-  locked: { iconName: "lock", color: "#6B7280", label: "Locked" },
+/**
+ * Status is carried by a lucide icon *and* a written label, never by colour
+ * alone: a check for completed, a clock for in progress, a lock for locked.
+ */
+type StatusVisual = {
+  Icon: typeof CheckCircle2;
+  tone: "success" | "warning" | "muted";
+  label: string;
+};
+
+const statusVisuals: Record<CourseStatus, StatusVisual> = {
+  completed: { Icon: CheckCircle2, tone: "success", label: "Completed" },
+  in_progress: { Icon: Clock, tone: "warning", label: "In progress" },
+  available: { Icon: Circle, tone: "muted", label: "Available" },
+  locked: { Icon: Lock, tone: "muted", label: "Locked" },
 };
 
 function deriveStatus(c: CourseItemData): CourseStatus {
@@ -44,61 +52,45 @@ function deriveStatus(c: CourseItemData): CourseStatus {
 }
 
 export function CourseItem({ course, onPress, status }: CourseItemProps) {
+  const c = useThemeColors();
   const effectiveStatus = status ?? deriveStatus(course);
-  const visual = statusVisuals[effectiveStatus];
+  const { Icon, tone, label } = statusVisuals[effectiveStatus];
+  const iconColor = tone === "success" ? c.success : tone === "warning" ? c.warning : c.inkMuted;
 
   const content = (
     <>
-      {/* Status icon */}
-      <View
-        className="h-9 w-9 items-center justify-center rounded-full"
-        style={{ backgroundColor: `${visual.color}1A` }}
-      >
-        <MaterialCommunityIcons
-          name={visual.iconName as any}
-          size={18}
-          color={visual.color}
-        />
-      </View>
+      {/* Status icon + written label, so the state is not colour-only. */}
+      <Icon size={18} color={iconColor} />
 
       {/* Title + meta */}
       <View className="flex-1">
-        <Text
-          className="text-sm font-semibold text-ink dark:text-ink-dark"
-          numberOfLines={1}
-        >
+        <Text className="text-callout font-semibold text-ink dark:text-ink-dark" numberOfLines={1}>
           {course.name}
         </Text>
-        <View className="mt-1 flex-row items-center gap-1.5">
-          <Text className="text-xs text-ink-muted dark:text-ink-muted-dark">
-            {course.code}
-          </Text>
-          <Text className="text-xs text-ink-muted dark:text-ink-muted-dark">·</Text>
-          <Text className="text-xs text-ink-muted dark:text-ink-muted-dark">
+        <View className="mt-1 flex-row flex-wrap items-center gap-1.5">
+          <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">{course.code}</Text>
+          <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">·</Text>
+          <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
             {course.credits} credits
           </Text>
-          {course.mandatory ? (
-            <>
-              <Text className="text-xs text-ink-muted dark:text-ink-muted-dark">
-                ·
-              </Text>
-              <Text className="text-xs font-semibold text-brand-ink dark:text-brand-ink-dark">
-                Required
-              </Text>
-            </>
-          ) : null}
+          <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">·</Text>
+          <Text className="text-caption font-semibold text-ink-muted dark:text-ink-muted-dark">
+            {course.mandatory ? "Required" : "Elective"}
+          </Text>
         </View>
       </View>
-
-      {/* Mandatory badge */}
-      <Badge variant={course.mandatory ? "default" : "secondary"} className="px-2 py-0.5">
-        {course.mandatory ? "Required" : "Elective"}
-      </Badge>
     </>
   );
 
   if (!onPress) {
-    return <View className="flex-row items-center gap-3 py-3">{content}</View>;
+    return (
+      <View
+        accessibilityLabel={`${course.name}, ${label}`}
+        className="min-h-[44px] flex-row items-center gap-3 py-3"
+      >
+        {content}
+      </View>
+    );
   }
 
   return (
@@ -106,9 +98,26 @@ export function CourseItem({ course, onPress, status }: CourseItemProps) {
       onPress={() => onPress(course)}
       accessibilityRole="button"
       accessibilityLabel={`${course.code} ${course.name}`}
-      className="flex-row items-center gap-3 py-3"
+      accessibilityHint={`${label}. Opens the course details.`}
+      className="min-h-[44px] flex-row items-center gap-3 py-3 active:opacity-70"
     >
       {content}
     </Pressable>
+  );
+}
+
+/**
+ * Chevron that turns with the block's open state. Hidden from screen readers:
+ * the parent button already announces `expanded` through accessibilityState.
+ */
+export function ExpandChevron({ open, color }: { open: boolean; color: string }) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }}
+    >
+      <ChevronDown size={20} color={color} />
+    </View>
   );
 }

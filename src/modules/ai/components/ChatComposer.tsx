@@ -14,17 +14,12 @@
  * native, a real `File` on web) — never a plain object on web.
  */
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { ActivityIndicator, Platform, Pressable, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
+import { FileText, Image as ImageIcon, Paperclip, SendHorizontal, X } from "lucide-react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   AI_ALLOWED_EXTENSIONS,
@@ -88,8 +83,10 @@ export function ChatComposer({
   placeholder = "Ask about your study programme…",
 }: ChatComposerProps) {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const [attachment, setAttachment] = useState<PickedAttachment | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const isImage = attachment ? (AI_IMAGE_EXTENSIONS as readonly string[]).includes(extensionOf(attachment.name)) : false;
 
   const locked = sending || disabled;
   const trimmed = value.trim();
@@ -164,38 +161,30 @@ export function ChatComposer({
 
   return (
     <View
-      className="border-t border-line bg-surface px-4 pb-3 pt-3 dark:border-line-dark dark:bg-surface-dark"
-      style={{
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: -1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 3,
-        elevation: 2,
-      }}
+      className="border-t border-line bg-surface px-4 pt-3 dark:border-line-dark dark:bg-surface-dark"
+      style={{ paddingBottom: Math.max(insets.bottom, 12) }}
     >
       {attachment ? (
-        <View className="mb-2 flex-row items-center gap-2 self-start rounded-xl border border-line bg-raised px-2.5 py-1.5 dark:border-line-dark dark:bg-raised-dark">
-          <MaterialCommunityIcons
-            name={(AI_IMAGE_EXTENSIONS as readonly string[]).includes(extensionOf(attachment.name))
-              ? "image-outline"
-              : "file-document-outline"}
-            size={15}
-            color={c.brandInk}
-          />
-          <Text className="max-w-[200px] text-[12px] font-semibold text-ink dark:text-ink-dark" numberOfLines={1}>
+        <View className="mb-2 flex-row items-center gap-2 self-start rounded-md border border-line bg-raised px-2.5 py-1.5 dark:border-line-dark dark:bg-raised-dark">
+          {isImage ? (
+            <ImageIcon size={14} color={c.brandInk} />
+          ) : (
+            <FileText size={14} color={c.brandInk} />
+          )}
+          <Text className="max-w-[200px] text-label text-ink dark:text-ink-dark" numberOfLines={1}>
             {attachment.name}
           </Text>
           {attachment.size != null ? (
-            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">{prettySize(attachment.size)}</Text>
+            <Text className="text-label text-ink-muted dark:text-ink-muted-dark">{prettySize(attachment.size)}</Text>
           ) : null}
           <Pressable
             onPress={() => setAttachment(null)}
             accessibilityRole="button"
             accessibilityLabel="Remove the attachment"
             hitSlop={8}
-            className="active:opacity-70"
+            className="h-6 w-6 items-center justify-center active:opacity-70"
           >
-            <MaterialCommunityIcons name="close-circle" size={16} color={c.inkMuted} />
+            <X size={15} color={c.inkMuted} />
           </Pressable>
         </View>
       ) : null}
@@ -206,19 +195,19 @@ export function ChatComposer({
             onPress={() => void pickDocument()}
             accessibilityRole="button"
             accessibilityLabel="Attach a document"
-            className="flex-row items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
+            className="min-h-[44px] flex-row items-center gap-1.5 rounded-md border border-line bg-surface px-3 active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
           >
-            <MaterialCommunityIcons name="paperclip" size={14} color={c.brandInk} />
-            <Text className="text-[12px] font-semibold text-ink dark:text-ink-dark">Document</Text>
+            <FileText size={14} color={c.brandInk} />
+            <Text className="text-label text-ink dark:text-ink-dark">Document</Text>
           </Pressable>
           <Pressable
             onPress={() => void pickImage()}
             accessibilityRole="button"
             accessibilityLabel="Attach an image"
-            className="flex-row items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
+            className="min-h-[44px] flex-row items-center gap-1.5 rounded-md border border-line bg-surface px-3 active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
           >
-            <MaterialCommunityIcons name="image-outline" size={14} color={c.brandInk} />
-            <Text className="text-[12px] font-semibold text-ink dark:text-ink-dark">Image</Text>
+            <ImageIcon size={14} color={c.brandInk} />
+            <Text className="text-label text-ink dark:text-ink-dark">Image</Text>
           </Pressable>
         </View>
       ) : null}
@@ -229,11 +218,12 @@ export function ChatComposer({
           disabled={locked}
           accessibilityRole="button"
           accessibilityLabel="Attach a file"
+          accessibilityState={{ disabled: locked, expanded: pickerOpen }}
           hitSlop={6}
-          className="h-12 w-10 items-center justify-center active:opacity-70"
+          className="h-12 w-11 items-center justify-center active:opacity-70"
           style={{ opacity: locked ? 0.4 : 1 }}
         >
-          <MaterialCommunityIcons name="paperclip" size={21} color={c.inkMuted} />
+          <Paperclip size={20} color={c.inkMuted} />
         </Pressable>
 
         <View className="flex-1">
@@ -248,9 +238,9 @@ export function ChatComposer({
             blurOnSubmit={Platform.OS === "web"}
             returnKeyType={Platform.OS === "web" ? "send" : "default"}
             accessibilityLabel="Type a question for the AI assistant"
-            className="max-h-[120px] px-4 py-3 text-[14px] leading-5 text-ink dark:text-ink-dark"
+            className="max-h-[120px] px-4 py-3 text-callout text-ink dark:text-ink-dark"
             style={{
-              borderRadius: 24,
+              borderRadius: 20,
               borderWidth: 1,
               borderColor: overLimit ? c.danger : c.line,
               backgroundColor: c.ground,
@@ -259,7 +249,7 @@ export function ChatComposer({
           />
           {value.length > AI_MAX_MESSAGE - 200 ? (
             <Text
-              className="mt-1 self-end pr-2 text-[10px] tabular-nums"
+              className="mt-1 self-end pr-2 text-label tabular-nums"
               style={{ color: overLimit ? c.danger : c.inkFaint }}
             >
               {value.length}/{AI_MAX_MESSAGE}
@@ -271,30 +261,25 @@ export function ChatComposer({
           onPress={submit}
           disabled={!canSend}
           accessibilityRole="button"
-          accessibilityLabel="Send question"
-          accessibilityState={{ disabled: !canSend }}
-          className="items-center justify-center active:opacity-80 active:scale-95"
+          accessibilityLabel={sending ? "Sending your question" : "Send question"}
+          accessibilityState={{ disabled: !canSend, busy: sending }}
+          className="items-center justify-center active:opacity-80"
           style={{
             width: 48,
             height: 48,
             borderRadius: 24,
-            backgroundColor: canSend ? c.brand : c.raised,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.05,
-            shadowRadius: 3,
-            elevation: 1,
+            backgroundColor: canSend ? c.brandFill : c.raised,
           }}
         >
           {sending ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
+            <ActivityIndicator color={c.onBrandFill} size="small" />
           ) : (
-            <MaterialCommunityIcons name="send" size={20} color={canSend ? "#FFFFFF" : c.inkFaint} />
+            <SendHorizontal size={20} color={canSend ? c.onBrandFill : c.inkFaint} />
           )}
         </Pressable>
       </View>
 
-      <Text className="mt-1.5 text-[10px] text-ink-faint dark:text-ink-faint-dark">
+      <Text className="mt-1.5 text-label text-ink-faint dark:text-ink-faint-dark">
         {AI_ALLOWED_EXTENSIONS.join(" · ")} · up to {AI_MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB
       </Text>
     </View>

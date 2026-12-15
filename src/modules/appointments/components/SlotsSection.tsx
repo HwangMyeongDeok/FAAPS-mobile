@@ -6,13 +6,13 @@
  * 8-hour shifts as web) and pick up to `MAX_CONTIGUOUS_SLOTS` adjacent slots
  * for one longer session.
  */
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { CalendarX2, Clock } from "lucide-react-native";
 
 import { AppCard } from "@/components/ui/AppCard";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
-import { ErrorBlock } from "@/components/feedback";
 import type { AvailableSlot } from "@/types";
 import { useThemeColors } from "@/theme/colors";
 import { wallClockTime } from "../format";
@@ -134,7 +134,7 @@ export function SlotsSection({
         </View>
       ) : error ? (
         <View className="mt-3">
-          <ErrorBlock
+          <ErrorState
             title="Couldn't load availability"
             message="Unable to view availability for this day."
             onRetry={onRetry}

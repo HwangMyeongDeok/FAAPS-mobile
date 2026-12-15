@@ -1,9 +1,11 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MessageCircle } from "lucide-react-native";
 
 import { AppCard } from "@/components/ui/AppCard";
 import { StatusBadge } from "@/components/ui/status";
 import type { AdvisingRequest } from "@/types";
+import { useThemeColors } from "@/theme/colors";
 import { timeAgo } from "../format";
 
 interface ConversationRowProps {
@@ -11,11 +13,9 @@ interface ConversationRowProps {
   onPress: () => void;
 }
 
-const ORANGE = "#F37021";
-const MUTED = "#6B7280";
-
 /** One inbox card: icon, title, status badge + relative time. */
 export function ConversationRow({ conversation, onPress }: ConversationRowProps) {
+  const c = useThemeColors();
   const open =
     conversation.status === "PENDING" ||
     conversation.status === "OPEN" ||
@@ -28,7 +28,7 @@ export function ConversationRow({ conversation, onPress }: ConversationRowProps)
       accessibilityLabel={`${conversation.title}, ${conversation.status}`}
       className="active:opacity-80"
     >
-      <AppCard className="flex-row items-center gap-3">
+      <AppCard flat className="min-h-[44px] flex-row items-center gap-3">
         <View
           className={
             open
@@ -36,11 +36,11 @@ export function ConversationRow({ conversation, onPress }: ConversationRowProps)
               : "h-11 w-11 items-center justify-center rounded-full bg-raised dark:bg-raised-dark"
           }
         >
-          <MessageCircle size={19} color={open ? ORANGE : MUTED} />
+          <MessageCircle size={19} color={open ? c.brandInk : c.inkMuted} />
         </View>
         <View className="flex-1">
           <Text
-            className="text-[15px] leading-5 text-ink dark:text-ink-dark"
+            className="text-body text-ink dark:text-ink-dark"
             style={{ fontWeight: open ? "700" : "600" }}
             numberOfLines={1}
           >
@@ -48,7 +48,7 @@ export function ConversationRow({ conversation, onPress }: ConversationRowProps)
           </Text>
           <View className="mt-1.5 flex-row items-center gap-2">
             <StatusBadge status={conversation.status} />
-            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
+            <Text className="text-label text-ink-muted dark:text-ink-muted-dark">
               {timeAgo(conversation.updatedAt)}
             </Text>
           </View>

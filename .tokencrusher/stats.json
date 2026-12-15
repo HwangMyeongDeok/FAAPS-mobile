@@ -1,34 +1,34 @@
 {
-  "total_tokens_used": 6800,
-  "total_tokens_baseline": 49000,
-  "total_tokens_saved": 42200,
-  "total_sessions": 4,
-  "total_files_avoided": 1800,
-  "avg_crush_ratio": 5.3,
-  "cost_saved_usd": 0.13,
-  "cost_baseline_usd": 0.15,
-  "cost_actual_usd": 0.02,
+  "total_tokens_used": 326100,
+  "total_tokens_baseline": 956000,
+  "total_tokens_saved": 629900,
+  "total_sessions": 15,
+  "total_files_avoided": 51669,
+  "avg_crush_ratio": 10.4,
+  "cost_saved_usd": 1.89,
+  "cost_baseline_usd": 2.87,
+  "cost_actual_usd": 0.98,
   "by_ide": {
     "antigravity": {
-      "sessions": 1,
-      "tokens_used": 0,
-      "tokens_baseline": 0,
-      "tokens_saved": 0
+      "sessions": 6,
+      "tokens_used": 66300,
+      "tokens_baseline": 411500,
+      "tokens_saved": 345200
     },
     "cursor": {
-      "sessions": 3,
-      "tokens_used": 6800,
-      "tokens_baseline": 49000,
-      "tokens_saved": 42200
+      "sessions": 9,
+      "tokens_used": 259800,
+      "tokens_baseline": 544500,
+      "tokens_saved": 284700
     }
   },
   "by_task": {
-    "review": 0,
-    "refactor": 1,
+    "review": 0.22,
+    "refactor": 0.44,
     "onboarding": 0,
-    "general": 0
+    "general": 0.33
   },
-  "last_build": "2026-12-09T05:44:01.502Z",
-  "graph_nodes": 858,
-  "graph_edges": 1373
+  "last_build": "2026-12-13T19:12:42.774Z",
+  "graph_nodes": 1444,
+  "graph_edges": 4195
 }

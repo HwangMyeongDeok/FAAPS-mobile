@@ -12,16 +12,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Plus } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
-import { EmptyBlock, ErrorBlock } from "@/components/feedback";
+import { EmptyState, ErrorState } from "@/components/ui/states";
+import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
 import { useCourseLearningPlans } from "@/lib/queries/course-learning-plan";
 import { CreatePlanSheet, PlanCard } from "@/modules/learning-plans";
-import { ORANGE } from "@/modules/learning-plans/format";
+import { useThemeColors } from "@/theme/colors";
 
 export default function LearningPlansScreen() {
+  const c = useThemeColors();
   const { data: plans = [], isLoading, isError, refetch, isRefetching } =
     useCourseLearningPlans();
 
@@ -70,17 +72,17 @@ export default function LearningPlansScreen() {
             accessibilityRole="button"
             accessibilityLabel="Create a learning plan"
             hitSlop={10}
-            className="h-10 w-10 items-center justify-center rounded-full active:opacity-80"
-            style={{ backgroundColor: ORANGE }}
+            className="h-11 w-11 items-center justify-center rounded-full active:opacity-80"
+            style={{ backgroundColor: c.brandFill }}
           >
-            <MaterialCommunityIcons name="plus" size={22} color="#FFFFFF" />
+            <Plus size={22} color={c.onBrandFill} />
           </Pressable>
         }
       />
 
       {isError ? (
         <View className="flex-1 px-5 pt-6">
-          <ErrorBlock
+          <ErrorState
             title="Could not load your learning plans"
             message="Check your connection and try again."
             onRetry={() => refetch()}
@@ -99,12 +101,18 @@ export default function LearningPlansScreen() {
               onRefresh={() => {
                 refetch();
               }}
-              tintColor={ORANGE}
+              tintColor={c.brand}
             />
           }
           ListEmptyComponent={
-            isLoading ? undefined : (
-              <EmptyBlock
+            isLoading ? (
+              <View className="gap-3">
+                {[0, 1, 2].map((i) => (
+                  <SkeletonBlock key={i} height={104} />
+                ))}
+              </View>
+            ) : (
+              <EmptyState
                 icon="clipboard-text-clock-outline"
                 title="No learning plan yet"
                 message="Create a plan for a course to break it into small learning tasks."
@@ -118,12 +126,6 @@ export default function LearningPlansScreen() {
           )}
         />
       )}
-
-      {isLoading ? (
-        <View className="absolute inset-0 items-center justify-center">
-          <MaterialCommunityIcons name="loading" size={30} color={ORANGE} />
-        </View>
-      ) : null}
 
       <CreatePlanSheet open={creating} onClose={() => setCreating(false)} onPick={openPlan} />
     </SafeAreaView>

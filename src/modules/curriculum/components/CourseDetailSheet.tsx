@@ -1,9 +1,13 @@
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { View } from "react-native";
+import { Text } from "@/components/ui/Text";
+import { ArrowUp, CheckCircle2, GraduationCap } from "lucide-react-native";
 
 import { Badge, Separator, Sheet } from "@/components/ui";
+import { ErrorState } from "@/components/ui/states";
+import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
 import { useCourseDetail } from "@/lib/queries/course";
 import type { CoursePrerequisite } from "@/types/course";
+import { useThemeColors } from "@/theme/colors";
 import { categoryBadgeVariant, courseCategoryVisual } from "./CourseTypeIcon";
 
 /**
@@ -50,40 +54,33 @@ export function CourseDetailSheet({
   return (
     <Sheet open={!!courseId} onClose={onClose}>
       {isLoading ? (
-        <View className="items-center py-10">
-          <ActivityIndicator color="#F37021" />
-          <Text className="mt-3 text-[13px] text-ink-muted dark:text-ink-muted-dark">
-            Loading the course…
-          </Text>
+        <View accessibilityRole="progressbar" accessibilityLabel="Loading the course">
+          <View className="flex-row items-start gap-3">
+            <SkeletonBlock height={48} width={48} radius={8} />
+            <View className="flex-1 gap-2">
+              <SkeletonBlock height={20} width="70%" />
+              <SkeletonBlock height={14} width="45%" />
+            </View>
+          </View>
+          <View className="mt-5 gap-2">
+            <SkeletonBlock height={14} />
+            <SkeletonBlock height={14} width="90%" />
+            <SkeletonBlock height={14} width="80%" />
+          </View>
         </View>
       ) : isError ? (
-        <View className="items-center py-8">
-          <MaterialCommunityIcons
-            name="cloud-off-outline"
-            size={36}
-            color="#CBD5E1"
+        <View className="py-4">
+          <ErrorState
+            title="Could not load this course"
+            message="The details could not be fetched from the server."
+            onRetry={() => void refetch()}
           />
-          <Text className="mt-3 text-center text-sm font-semibold text-ink dark:text-ink-dark">
-            Could not load this course
-          </Text>
-          <Text className="mt-1 text-center text-xs text-ink-muted dark:text-ink-muted-dark">
-            The details could not be fetched from the server.
-          </Text>
-          <Pressable
-            onPress={() => refetch()}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-            className="mt-4 rounded-full px-5 py-2.5 active:opacity-85"
-            style={{ backgroundColor: "#F37021" }}
-          >
-            <Text className="text-xs font-bold text-white">Try again</Text>
-          </Pressable>
         </View>
       ) : detail ? (
         <CourseDetailContent detail={detail} curriculumMeta={curriculumMeta} />
       ) : (
         <View className="items-center py-8">
-          <Text className="text-ink-muted dark:text-ink-muted-dark">
+          <Text className="text-callout text-ink-muted dark:text-ink-muted-dark">
             Course information not found.
           </Text>
         </View>
@@ -103,6 +100,7 @@ function CourseDetailContent({
 }) {
   const { course, prerequisites } = detail;
   const cat = courseCategoryVisual(course.category);
+  const c = useThemeColors();
 
   // The prerequisites come as a flat list; the group number tells us which
   // ones are alternatives of each other.
@@ -111,25 +109,15 @@ function CourseDetailContent({
   return (
     <View>
       {/* Header */}
-      <View className="flex-row items-start gap-3 mb-4">
-        <View
-          className="h-12 w-12 items-center justify-center rounded-xl"
-          style={{ backgroundColor: `${cat.color}1A` }}
-        >
-          <MaterialCommunityIcons
-            name={cat.iconName as any}
-            size={24}
-            color={cat.color}
-          />
+      <View className="mb-4 flex-row items-start gap-3">
+        <View className="h-12 w-12 items-center justify-center rounded-sm bg-brand-tint dark:bg-brand-tint-dark">
+          <GraduationCap size={24} color={c.brandInk} />
         </View>
         <View className="flex-1">
-          <Text
-            className="text-lg font-bold text-ink dark:text-ink-dark"
-            numberOfLines={2}
-          >
+          <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark" numberOfLines={2}>
             {course.name}
           </Text>
-          <Text className="text-sm text-ink-muted dark:text-ink-muted-dark mt-0.5 font-mono">
+          <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
             {course.code} · {course.credits} credits
           </Text>
         </View>
@@ -166,10 +154,10 @@ function CourseDetailContent({
       {/* Description */}
       {course.description ? (
         <>
-          <Text className="text-sm font-semibold text-ink dark:text-ink-dark mb-1">
+          <Text className="mb-1 text-callout font-semibold text-ink dark:text-ink-dark">
             Description
           </Text>
-          <Text className="text-sm text-ink-muted dark:text-ink-muted-dark mb-3">
+          <Text className="mb-3 text-callout text-ink-muted dark:text-ink-muted-dark">
             {course.description}
           </Text>
         </>
@@ -178,10 +166,10 @@ function CourseDetailContent({
       {/* Objectives */}
       {course.objectives ? (
         <>
-          <Text className="text-sm font-semibold text-ink dark:text-ink-dark mb-1">
+          <Text className="mb-1 text-callout font-semibold text-ink dark:text-ink-dark">
             Objectives
           </Text>
-          <Text className="text-sm text-ink-muted dark:text-ink-muted-dark mb-3">
+          <Text className="mb-3 text-callout text-ink-muted dark:text-ink-muted-dark">
             {course.objectives}
           </Text>
         </>
@@ -190,10 +178,10 @@ function CourseDetailContent({
       {/* Learning outcomes */}
       {course.learningOutcomes ? (
         <>
-          <Text className="text-sm font-semibold text-ink dark:text-ink-dark mb-1">
+          <Text className="mb-1 text-callout font-semibold text-ink dark:text-ink-dark">
             Learning outcomes
           </Text>
-          <Text className="text-sm text-ink-muted dark:text-ink-muted-dark mb-3">
+          <Text className="mb-3 text-callout text-ink-muted dark:text-ink-muted-dark">
             {course.learningOutcomes}
           </Text>
         </>
@@ -202,31 +190,27 @@ function CourseDetailContent({
       <Separator className="my-3" />
 
       {/* Prerequisites */}
-      <Text className="text-sm font-semibold text-ink dark:text-ink-dark mb-2">
+      <Text className="mb-2 text-callout font-semibold text-ink dark:text-ink-dark">
         Prerequisites
       </Text>
       {prerequisites.length === 0 ? (
-        <View className="flex-row items-center gap-2 mb-3">
-          <MaterialCommunityIcons name="check-circle" size={16} color="#10B981" />
-          <Text className="text-sm text-emerald-600">
+        <View className="mb-3 flex-row items-center gap-2">
+          <CheckCircle2 size={16} color={c.success} />
+          <Text className="text-callout text-success dark:text-success-dark">
             No prerequisites required.
           </Text>
         </View>
       ) : (
-        <View className="gap-2 mb-3">
+        <View className="mb-3 gap-2">
           {groups.map((group) => (
             <View key={group.groupNo} className="gap-2">
               {group.courses.map((prereq) => (
                 <View
                   key={prereq.id}
-                  className="flex-row items-center gap-2 bg-raised dark:bg-raised-dark rounded-lg px-3 py-2"
+                  className="flex-row items-center gap-2 rounded-sm bg-raised px-3 py-2 dark:bg-raised-dark"
                 >
-                  <MaterialCommunityIcons
-                    name="arrow-up"
-                    size={14}
-                    color="#64748B"
-                  />
-                  <Text className="text-sm text-ink dark:text-ink-dark flex-1">
+                  <ArrowUp size={14} color={c.inkMuted} />
+                  <Text className="flex-1 text-callout text-ink dark:text-ink-dark">
                     {prereq.courseCode} – {prereq.courseName}
                   </Text>
                   {prereq.minimumScore != null ? (

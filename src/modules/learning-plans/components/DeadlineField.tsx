@@ -7,7 +7,8 @@
  */
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { createElement, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { AppButton } from "@/components/ui/AppButton";

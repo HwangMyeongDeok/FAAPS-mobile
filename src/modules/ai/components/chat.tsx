@@ -11,16 +11,9 @@
  * Times are formatted through `src/lib/date.ts` (Asia/Ho_Chi_Minh), not the
  * device locale.
  */
-import { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  Linking,
-  Pressable,
-  Text,
-  View,
-} from "react-native";
+import { memo, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Animated, Easing, Linking, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 
@@ -64,12 +57,12 @@ function RatingButton({
       accessibilityLabel={label}
       accessibilityState={{ selected: active, disabled }}
       hitSlop={8}
-      className="h-8 w-8 items-center justify-center rounded-full active:opacity-70"
+      className="h-11 w-11 items-center justify-center rounded-full active:opacity-70"
       style={{ backgroundColor: active ? c.brandTint : undefined, opacity: disabled ? 0.5 : 1 }}
     >
       <MaterialCommunityIcons
         name={(active ? activeIcon : icon) as never}
-        size={15}
+        size={18}
         color={active ? c.brandInk : c.inkMuted}
       />
     </Pressable>
@@ -87,14 +80,14 @@ function AssistantMeta({
 }) {
   return (
     <View className="mt-1 flex-row flex-wrap items-center gap-2 px-1">
-      <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">{formatTime(message.createdAt)}</Text>
+      <Text className="text-label text-ink-muted dark:text-ink-muted-dark">{formatTime(message.createdAt)}</Text>
       {message.questionCategory && message.questionCategory !== "OTHER" ? (
-        <Text className="rounded bg-brand-tint px-1.5 py-0.5 text-[10px] font-semibold text-brand-ink dark:bg-brand-tint-dark dark:text-brand-ink-dark">
+        <Text className="rounded bg-brand-tint px-1.5 py-0.5 text-label font-semibold text-brand-ink dark:bg-brand-tint-dark dark:text-brand-ink-dark">
           {message.questionCategory.replace(/_/g, " ").toLowerCase()}
         </Text>
       ) : null}
       {typeof message.confidenceScore === "number" ? (
-        <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
+        <Text className="text-label text-ink-muted dark:text-ink-muted-dark">
           Confidence {Math.round(message.confidenceScore * 100)}%
         </Text>
       ) : null}
@@ -137,7 +130,7 @@ export interface MessageBlockProps {
   onToggleSources: () => void;
 }
 
-export function MessageBlock({
+function MessageBlockBase({
   message,
   onRate,
   ratingDisabled,
@@ -154,9 +147,16 @@ export function MessageBlock({
   if (mine) {
     return (
       <View className="mb-3 flex-row justify-end">
-        <View className="max-w-[84%] rounded-2xl rounded-br-md bg-brand-500 px-4 py-3">
-          <Text className="text-[14px] leading-5 text-white">{message.content.trim()}</Text>
-          <Text className="mt-1 text-right text-[10px] text-white/75">{formatTime(message.createdAt)}</Text>
+        <View
+          className="max-w-[84%] rounded-lg rounded-br-sm px-4 py-3"
+          style={{ backgroundColor: c.brandFill }}
+        >
+          <Text className="text-body leading-5" style={{ color: c.onBrandFill }}>
+            {message.content.trim()}
+          </Text>
+          <Text className="mt-1 text-right text-caption" style={{ color: c.onBrandFill, opacity: 0.75 }}>
+            {formatTime(message.createdAt)}
+          </Text>
         </View>
       </View>
     );
@@ -164,18 +164,21 @@ export function MessageBlock({
 
   return (
     <View className="mb-4 flex-row gap-2.5">
-      <View className="mt-0.5 h-8 w-8 items-center justify-center rounded-full bg-brand-500">
-        <MaterialCommunityIcons name="school-outline" size={17} color="#FFFFFF" />
+      <View
+        className="mt-0.5 h-8 w-8 items-center justify-center rounded-full"
+        style={{ backgroundColor: c.brandTint }}
+      >
+        <MaterialCommunityIcons name="school-outline" size={17} color={c.brandInk} />
       </View>
       <View className="flex-1">
-        <View className="rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
+        <View className="rounded-lg rounded-bl-sm border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
           {message.isUnsupported ? (
             <View
               className="mb-2 flex-row items-center gap-1.5 self-start rounded px-2 py-1"
               style={{ backgroundColor: c.warningTint }}
             >
               <MaterialCommunityIcons name="alert-circle-outline" size={13} color={c.warning} />
-              <Text className="text-[11px] font-semibold" style={{ color: c.warning }}>
+              <Text className="text-label font-semibold" style={{ color: c.warning }}>
                 Question outside the supported scope
               </Text>
             </View>
@@ -188,7 +191,7 @@ export function MessageBlock({
             >
               <View className="flex-row items-center gap-1.5">
                 <MaterialCommunityIcons name="alert-outline" size={14} color={c.warning} />
-                <Text className="flex-1 text-[11px] font-semibold" style={{ color: c.warning }}>
+                <Text className="flex-1 text-label font-semibold" style={{ color: c.warning }}>
                   AI is unavailable, this is the fallback reply
                 </Text>
                 {onRetry ? (
@@ -202,7 +205,7 @@ export function MessageBlock({
                     style={{ opacity: retryDisabled ? 0.5 : 1 }}
                   >
                     <MaterialCommunityIcons name="refresh" size={13} color={c.warning} />
-                    <Text className="text-[11px] font-bold" style={{ color: c.warning }}>
+                    <Text className="text-label font-bold" style={{ color: c.warning }}>
                       Retry
                     </Text>
                   </Pressable>
@@ -267,6 +270,9 @@ export function MessageBlock({
 }
 
 /* ── Proposal ─────────────────────────────────────────────────────────── */
+
+/** Memoized: a streamed token or a new message must not re-render the whole thread. */
+export const MessageBlock = memo(MessageBlockBase);
 
 const PROPOSAL_COPY: Record<
   AiProposalKind,
@@ -349,7 +355,7 @@ export function ProposalCard({
               size={11}
               color={applied ? c.success : c.inkMuted}
             />
-            <Text className="text-[10px] font-bold" style={{ color: applied ? c.success : c.inkMuted }}>
+            <Text className="text-label font-bold" style={{ color: applied ? c.success : c.inkMuted }}>
               {applied ? "Applied" : "Dismissed"}
             </Text>
           </View>
@@ -379,12 +385,12 @@ export function ProposalCard({
           <View className="rounded-xl px-2.5 py-2" style={{ backgroundColor: c.warningTint }}>
             <View className="flex-row items-center gap-1">
               <MaterialCommunityIcons name="alert-outline" size={13} color={c.warning} />
-              <Text className="text-[11px] font-bold" style={{ color: c.warning }}>
+              <Text className="text-label font-bold" style={{ color: c.warning }}>
                 Check before applying
               </Text>
             </View>
             {warnings.slice(0, MAX_PROPOSAL_WARNINGS).map((warning, i) => (
-              <Text key={`${warning}-${i}`} className="mt-0.5 text-[11px] leading-4" style={{ color: c.warning }}>
+              <Text key={`${warning}-${i}`} className="mt-0.5 text-label leading-4" style={{ color: c.warning }}>
                 • {warning}
               </Text>
             ))}
@@ -393,7 +399,7 @@ export function ProposalCard({
 
         {terms.length > 0 ? (
           <View className="gap-1">
-            <Text className="text-[11px] font-bold text-ink-muted dark:text-ink-muted-dark">
+            <Text className="text-label font-bold text-ink-muted dark:text-ink-muted-dark">
               Resulting plan
               {proposal.projectedGraduationTerm ? ` · graduation ${proposal.projectedGraduationTerm}` : ""}
             </Text>
@@ -415,21 +421,21 @@ export function ProposalCard({
               disabled={deciding}
               accessibilityRole="button"
               accessibilityLabel="Dismiss this proposal"
-              className="h-8 items-center justify-center rounded-lg border border-line px-3 active:opacity-70 dark:border-line-dark"
+              className="h-11 items-center justify-center rounded-md border border-line px-3.5 active:opacity-70 dark:border-line-dark"
               style={{ opacity: deciding ? 0.5 : 1 }}
             >
-              <Text className="text-[12px] font-semibold text-ink-muted dark:text-ink-muted-dark">Dismiss</Text>
+              <Text className="text-label text-ink-muted dark:text-ink-muted-dark">Dismiss</Text>
             </Pressable>
             <Pressable
               onPress={() => onDecide("apply")}
               disabled={deciding}
               accessibilityRole="button"
               accessibilityLabel={copy.apply}
-              className="h-8 flex-row items-center gap-1.5 rounded-lg bg-brand-500 px-3 active:opacity-80"
-              style={{ opacity: deciding ? 0.5 : 1 }}
+              className="h-11 flex-row items-center gap-1.5 rounded-md px-3.5 active:opacity-80"
+              style={{ backgroundColor: c.brandFill, opacity: deciding ? 0.5 : 1 }}
             >
-              {deciding ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
-              <Text className="text-[12px] font-bold text-white">{copy.apply}</Text>
+              {deciding ? <ActivityIndicator size="small" color={c.onBrandFill} /> : null}
+              <Text className="text-label" style={{ color: c.onBrandFill }}>{copy.apply}</Text>
             </Pressable>
           </>
         ) : (
@@ -499,7 +505,7 @@ export function AttachmentList({
               {a.title}
             </Text>
             {a.description ? (
-              <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
+              <Text className="text-label text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
                 {a.description}
               </Text>
             ) : null}
@@ -524,14 +530,14 @@ export function SourceCard({ source, index }: { source: AiChatSource; index: num
           className="mt-0.5 h-5 w-5 items-center justify-center rounded-md"
           style={{ backgroundColor: c.surface }}
         >
-          <Text className="text-[11px] font-bold" style={{ color: c.brandInk }}>
+          <Text className="text-label font-bold" style={{ color: c.brandInk }}>
             {index + 1}
           </Text>
         </View>
         <View className="flex-1">
           <Text className="text-[12px] font-bold text-ink dark:text-ink-dark">{source.documentTitle}</Text>
           {source.sectionTitle ? (
-            <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">{source.sectionTitle}</Text>
+            <Text className="mt-0.5 text-label text-ink-muted dark:text-ink-muted-dark">{source.sectionTitle}</Text>
           ) : null}
           {source.quotedText ? (
             <Text className="mt-1.5 text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">
@@ -548,11 +554,15 @@ export function SourceCard({ source, index }: { source: AiChatSource; index: num
 
 /** The student's message right after submitting, while the advisor prepares a reply. */
 export function PendingUserBubble({ content, fileName }: { content: string; fileName?: string }) {
+  const c = useThemeColors();
   const text = [fileName ? `[Attached: ${fileName}]` : null, content.trim() || null].filter(Boolean).join("\n");
   return (
-    <View className="mb-3 flex-row justify-end">
-      <View className="max-w-[84%] rounded-2xl rounded-br-md bg-brand-500 px-4 py-3 opacity-90">
-        <Text className="text-[14px] leading-5 text-white">{text}</Text>
+    <View className="mb-3 flex-row justify-end" accessibilityLabel="Sending your message">
+      <View
+        className="max-w-[84%] rounded-lg rounded-br-sm px-4 py-3 opacity-90"
+        style={{ backgroundColor: c.brandFill }}
+      >
+        <Text className="text-body leading-5" style={{ color: c.onBrandFill }}>{text}</Text>
       </View>
     </View>
   );
@@ -560,13 +570,17 @@ export function PendingUserBubble({ content, fileName }: { content: string; file
 
 /** The advisor's answer while it is written: Markdown so far, with a caret. */
 export function StreamingBubble({ text }: { text: string }) {
+  const c = useThemeColors();
   return (
     <View className="mb-4 flex-row gap-2.5" accessibilityLiveRegion="polite" accessibilityLabel="AI is responding">
-      <View className="mt-0.5 h-8 w-8 items-center justify-center rounded-full bg-brand-500">
-        <MaterialCommunityIcons name="school-outline" size={17} color="#FFFFFF" />
+      <View
+        className="mt-0.5 h-8 w-8 items-center justify-center rounded-full"
+        style={{ backgroundColor: c.brandTint }}
+      >
+        <MaterialCommunityIcons name="school-outline" size={17} color={c.brandInk} />
       </View>
       <View className="flex-1">
-        <View className="rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
+        <View className="rounded-lg rounded-bl-sm border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
           <MarkdownMessage content={text} />
           <StreamingCaret />
         </View>
@@ -608,11 +622,14 @@ export function TypingIndicator() {
     return () => animations.forEach((a) => a.stop());
   }, [dots]);
   return (
-    <View className="mb-4 flex-row gap-2.5" accessibilityLabel="AI is responding">
-      <View className="mt-0.5 h-8 w-8 items-center justify-center rounded-full bg-brand-500">
-        <MaterialCommunityIcons name="school-outline" size={17} color="#FFFFFF" />
+    <View className="mb-4 flex-row gap-2.5" accessibilityLabel="AI is responding" accessibilityLiveRegion="polite">
+      <View
+        className="mt-0.5 h-8 w-8 items-center justify-center rounded-full"
+        style={{ backgroundColor: c.brandTint }}
+      >
+        <MaterialCommunityIcons name="school-outline" size={17} color={c.brandInk} />
       </View>
-      <View className="flex-row items-center gap-1.5 rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3.5 dark:border-line-dark dark:bg-surface-dark">
+      <View className="flex-row items-center gap-1.5 rounded-lg rounded-bl-sm border border-line bg-surface px-4 py-3.5 dark:border-line-dark dark:bg-surface-dark">
         {dots.map((dot, i) => (
           <Animated.View
             key={i}
@@ -710,10 +727,11 @@ export function WelcomeState({
                 onPress={() => router.push("/(app)/transcript" as Href)}
                 accessibilityRole="link"
                 accessibilityLabel="Upload transcript"
-                className="flex-row items-center gap-1 rounded-lg bg-brand-500 px-2.5 py-1.5 active:opacity-80"
+                className="min-h-[44px] flex-row items-center gap-1 rounded-md px-3 active:opacity-80"
+                style={{ backgroundColor: c.brandFill }}
               >
-                <MaterialCommunityIcons name="upload" size={13} color="#FFFFFF" />
-                <Text className="text-[11px] font-bold text-white">Upload transcript</Text>
+                <MaterialCommunityIcons name="upload" size={14} color={c.onBrandFill} />
+                <Text className="text-label" style={{ color: c.onBrandFill }}>Upload transcript</Text>
               </Pressable>
             ) : null}
             {missingCurriculum ? (
@@ -723,7 +741,7 @@ export function WelcomeState({
                 accessibilityLabel="Choose major"
                 className="rounded-lg border border-line bg-surface px-2.5 py-1.5 active:opacity-80 dark:border-line-dark dark:bg-surface-dark"
               >
-                <Text className="text-[11px] font-bold" style={{ color: c.warning }}>
+                <Text className="text-label font-bold" style={{ color: c.warning }}>
                   Choose major
                 </Text>
               </Pressable>

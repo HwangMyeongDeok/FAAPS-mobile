@@ -8,7 +8,8 @@
  * The backend sorts the list itself (assigned advisor first, then by name)
  * and exposes no "same major group" flag, so no recommendation badge is shown.
  */
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { Sheet } from "@/components/ui/sheet";

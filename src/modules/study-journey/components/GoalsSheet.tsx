@@ -8,7 +8,8 @@
  * strip for the terms and +/− steps plus presets for the GPA, because a phone
  * has no select and a slider is awkward to hit precisely.
  */
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
 import {
   Briefcase,
   FlaskConical,

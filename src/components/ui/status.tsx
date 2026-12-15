@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 import { AppBadge, type BadgeTone } from "@/components/ui/AppBadge";
 
@@ -63,7 +64,7 @@ export function RowDivider() {
 /** Small caption used under a card title. */
 export function Caption({ children }: { children: React.ReactNode }) {
   return (
-    <Text className="text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">
+    <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
       {children}
     </Text>
   );

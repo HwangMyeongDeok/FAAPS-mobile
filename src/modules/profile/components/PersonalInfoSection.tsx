@@ -2,7 +2,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Calendar, Mail, Phone, Save, UserRound } from "lucide-react-native";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { z } from "zod";
 
 import { AppButton } from "@/components/ui/AppButton";
@@ -127,7 +128,7 @@ export function PersonalInfoSection({ identity }: { identity: UserIdentity }) {
             onPress={() => void submit()}
             disabled={!isDirty}
             loading={save.isPending}
-            icon={<Save size={16} color="#FFFFFF" />}
+            icon={<Save size={16} />}
           />
         </View>
       </View>
@@ -150,19 +151,18 @@ function ContactRow({
   const c = useThemeColors();
   return (
     <View
-      style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: c.line }}
-      className="flex-row items-center gap-3 py-3"
+      className={`flex-row items-center gap-3 py-3 ${
+        last ? "" : "border-b border-rule dark:border-rule-dark"
+      }`}
     >
-      <View className="h-8 w-8 items-center justify-center rounded-lg bg-raised dark:bg-raised-dark">
+      <View className="h-8 w-8 items-center justify-center rounded-sm bg-raised dark:bg-raised-dark">
         <Icon size={15} color={c.inkMuted} />
       </View>
       <View className="flex-1">
-        <Text className="text-[14px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }} numberOfLines={1}>
+        <Text className="text-callout font-semibold text-ink dark:text-ink-dark" numberOfLines={1}>
           {label}
         </Text>
-        <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
-          {note}
-        </Text>
+        <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">{note}</Text>
       </View>
     </View>
   );

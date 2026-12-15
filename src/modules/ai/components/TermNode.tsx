@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { Check, ChevronDown, ChevronUp, Star } from "lucide-react-native";
 
 import { AppBadge } from "@/components/ui/AppBadge";

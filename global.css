@@ -16,3 +16,10 @@
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 .safe-left   { padding-left: env(safe-area-inset-left); }
 .safe-right  { padding-right: env(safe-area-inset-right); }
+
+/*
+ * Font family is applied by the Text / TextInput wrappers in
+ * `src/components/ui/Text.tsx`, not here: NativeWind drops element
+ * selectors (`Text {}`) on native, so a base rule would only ever work
+ * on web. Weights are `font-*` utilities mapped to the four font files.
+ */

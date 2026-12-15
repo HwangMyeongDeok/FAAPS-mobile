@@ -8,14 +8,14 @@
  */
 
 import { type ReactNode, useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
+import { FlatList, Pressable, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
+import { useThemeScheme } from "@/stores/theme";
 import { useFocusEffect } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { MessageCircle, Plus } from "lucide-react-native";
 
 import { Sheet } from "@/components/ui";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { ErrorBlock, LoadingBlock } from "@/components/feedback";
+import { EmptyState, ErrorState, LoadingBlock } from "@/components/ui/states";
 import {
   useAdvisingRequests,
   useAdvisorAssignment,
@@ -25,7 +25,8 @@ import {
 import { useMyAdvisor } from "@/lib/queries/profile";
 import { FilterChip } from "@/modules/notifications/components/FilterChip";
 import type { AdvisingRequest } from "@/types";
-import { ORANGE, matchesTicketFilter, type TicketFilter } from "../format";
+import { matchesTicketFilter, type TicketFilter } from "../format";
+import { useThemeColors } from "@/theme/colors";
 import { AdvisorAssignmentCard } from "./AdvisorAssignmentCard";
 import { ConversationRow } from "./ConversationRow";
 import { Thread } from "./Thread";
@@ -59,6 +60,7 @@ export function TicketsPanel({
   onOpenAppointments,
 }: TicketsPanelProps) {
   const { data: advisor, refetch: refetchAdvisor } = useMyAdvisor();
+  const c = useThemeColors();
 
   const [activeId, setActiveId] = useState<string | null>(conversation ?? null);
   const [lastLink, setLastLink] = useState(conversation);
@@ -86,7 +88,7 @@ export function TicketsPanel({
       void refetch();
     }, [refetch]),
   );
-  const isDark = useColorScheme() === "dark";
+  const isDark = useThemeScheme() === "dark";
   const createRequest = useCreateAdvisingRequest();
 
   // Advisor assignment — the student may not have an advisor yet, in which
@@ -189,11 +191,13 @@ export function TicketsPanel({
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+    <View className="flex-1 bg-ground dark:bg-ground-dark">
       {header}
 
       <View className="flex-row items-center justify-between px-5 pt-4">
-        <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">Your tickets</Text>
+        <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
+          Your tickets
+        </Text>
         <Pressable
           onPress={() => {
             setFormError(null);
@@ -201,11 +205,11 @@ export function TicketsPanel({
           }}
           accessibilityRole="button"
           accessibilityLabel="Create a new advising ticket"
-          className="flex-row items-center gap-1.5 rounded-xl px-3.5 py-2.5 active:opacity-80"
-          style={{ backgroundColor: ORANGE }}
+          className="min-h-[44px] flex-row items-center gap-1.5 rounded-md px-3.5 active:opacity-80"
+          style={{ backgroundColor: c.brandFill }}
         >
-          <Plus size={15} color="#FFFFFF" />
-          <Text className="text-xs" style={{ color: "#FFFFFF", fontWeight: "700" }}>
+          <Plus size={15} color={c.onBrandFill} />
+          <Text className="text-caption font-semibold" style={{ color: c.onBrandFill }}>
             New ticket
           </Text>
         </Pressable>
@@ -213,14 +217,15 @@ export function TicketsPanel({
 
       {isLoading ? (
         <View className="flex-1 px-5 pt-6">
-          <LoadingBlock message="Loading conversations…" />
+          <LoadingBlock rows={3} message="Loading conversations…" />
         </View>
       ) : isError ? (
         <View className="flex-1 px-5 pt-6">
-          <ErrorBlock
+          <ErrorState
             title="Couldn't load conversations"
             message="Check your connection, then pull down to try again."
-            onRetry={() => refetch()}
+            onRetry={() => void refetch()}
+            retrying={isRefetching}
           />
         </View>
       ) : (
@@ -267,14 +272,14 @@ export function TicketsPanel({
           }
           ListEmptyComponent={
             conversations.length > 0 ? (
-              <Text className="pt-6 text-center text-sm text-ink-muted dark:text-ink-muted-dark">
+              <Text className="pt-6 text-center text-callout text-ink-muted dark:text-ink-muted-dark">
                 No tickets match this filter.
               </Text>
             ) : hasAdvisor ? (
               <View className="pt-10">
                 <EmptyState
                   muted
-                  icon={<MessageCircle size={26} color="#9CA3AF" />}
+                  icon={<MessageCircle size={26} color={c.inkMuted} />}
                   title="No conversations yet"
                   message="When your advisor replies to your questions, the conversation will appear here."
                   actionLabel="New request"
@@ -313,6 +318,6 @@ export function TicketsPanel({
           onSubmit={onCreate}
         />
       </Sheet>
-    </SafeAreaView>
+    </View>
   );
 }

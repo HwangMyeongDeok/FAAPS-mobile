@@ -1,102 +1,73 @@
-import { Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { CalendarClock, CalendarX } from "lucide-react-native";
+import { memo } from "react";
+import { View } from "react-native";
 import { router } from "expo-router";
 
 import { StatusBadge } from "@/components/ui/status";
-import type { BookedAppointment, StudentAdvisor } from "@/types";
+import { EmptyState, ErrorState } from "@/components/ui/states";
+import type { BookedAppointment } from "@/types";
 import { dateOf, shortDate, timeOf } from "@/modules/appointments/format";
+import { useThemeColors } from "@/theme/colors";
+import { SectionTitle } from "./common";
 import { UpcomingRow } from "./kpi";
 
-const CARD_SHADOW = {
-  shadowColor: "#000",
-  shadowOpacity: 0.05,
-  shadowRadius: 3,
-  shadowOffset: { width: 0, height: 1 },
-  elevation: 1,
-} as const;
-
-
-function SectionHeading({ title, action }: { title: string; action?: string }) {
-  return (
-    <View className="flex-row items-center justify-between px-4 pb-1 pt-4">
-      <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
-        {title}
-      </Text>
-      {action ? (
-        <Text
-          className="text-[12px]"
-          style={{ color: "#F37021", fontWeight: "700" }}
-          onPress={() => router.push("/(app)/(tabs)/appointments")}
-        >
-          {action}
-        </Text>
-      ) : null}
-    </View>
-  );
+/** The next session that is still ahead of the student. */
+export function nextAppointment(appointments: BookedAppointment[]): BookedAppointment | undefined {
+  return appointments
+    .filter((a) => a.status === "PENDING" || a.status === "ACCEPTED" || a.status === "SCHEDULED")
+    .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
 }
 
 /**
- * "Sắp tới" — the next advisor session plus a shortcut to the advisor.
+ * Upcoming appointment block. It owns its empty and error states: a new
+ * student with no bookings still sees a card, not a hole in the page.
  */
-export function UpcomingSection({
+export const UpcomingSection = memo(function UpcomingSection({
   appointments,
-  advisor,
+  isError,
+  isRetrying,
+  onRetry,
 }: {
   appointments: BookedAppointment[];
-  advisor?: StudentAdvisor | null;
+  isError: boolean;
+  isRetrying?: boolean;
+  onRetry: () => void;
 }) {
-  const next = appointments
-    .filter(
-      (a) => a.status === "PENDING" || a.status === "ACCEPTED" || a.status === "SCHEDULED",
-    )
-    .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+  const c = useThemeColors();
+  const next = nextAppointment(appointments);
 
   return (
-    <View className="px-5 pt-5">
-      <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-        Upcoming
-      </Text>
-      <View
-        className="mt-3 overflow-hidden rounded-2xl border border-line dark:border-line-dark bg-surface dark:bg-surface-dark"
-        style={CARD_SHADOW}
-      >
-        {next ? (
-          <>
-            <SectionHeading title="Upcoming appointment" action="Schedule" />
+    <View className="px-5 pt-6">
+      <SectionTitle
+        title="Upcoming"
+        action="Schedule"
+        onPress={() => router.push("/(app)/(tabs)/appointments")}
+      />
+      <View className="mt-3">
+        {isError ? (
+          <ErrorState
+            title="Couldn't load your appointments"
+            onRetry={onRetry}
+            retrying={isRetrying}
+          />
+        ) : next ? (
+          <View className="overflow-hidden rounded-md border border-line bg-surface dark:border-line-dark dark:bg-surface-dark">
             <UpcomingRow
-              icon="calendar-clock"
+              icon={<CalendarClock size={19} color={c.brand} />}
               title={`${shortDate(dateOf(next.startTime)).dow} · ${timeOf(next.startTime)}`}
               meta={next.reason || "Session with your advisor"}
               badge={<StatusBadge status={next.status} />}
               onPress={() => router.push("/(app)/(tabs)/appointments")}
             />
-            <View className="mx-4 h-px bg-line dark:bg-line-dark" />
-          </>
-        ) : null}
-
-        {advisor ? (
-          <UpcomingRow
-            icon="account-tie-outline"
-            title={advisor.fullName}
-            meta={advisor.email ?? advisor.specialization ?? "Your advisor"}
-            onPress={() => router.push("/(app)/(tabs)/appointments?view=tickets")}
-          />
-        ) : (
-          <View className="flex-row items-center gap-3 px-4 py-4">
-            <View className="h-10 w-10 items-center justify-center rounded-xl bg-raised dark:bg-raised-dark">
-              <MaterialCommunityIcons name="account-tie-outline" size={19} color="#6B7280" />
-            </View>
-            <View className="flex-1">
-              <Text className="text-[14px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-                No advisor yet
-              </Text>
-              <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">
-                Contact the academic office to get assigned.
-              </Text>
-            </View>
           </View>
+        ) : (
+          <EmptyState
+            icon={<CalendarX size={24} color={c.brand} />}
+            title="No upcoming sessions"
+            message="Book a slot with your advisor and it will show up here."
+          />
         )}
       </View>
     </View>
   );
-}
+});

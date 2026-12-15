@@ -6,7 +6,8 @@
  * `TermNode` timeline: the web board is a wide horizontal strip, a phone
  * stacks the terms, so each term is a card with its own disclosure.
  */
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 
 import { AppBadge } from "@/components/ui/AppBadge";

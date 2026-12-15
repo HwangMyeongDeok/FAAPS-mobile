@@ -13,7 +13,8 @@
  * curriculum courses.
  */
 import { useMemo, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
 import { ChevronDown, ChevronUp, Plus, RotateCcw, Trash2, X } from "lucide-react-native";
 
 import { AppBadge } from "@/components/ui/AppBadge";

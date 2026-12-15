@@ -8,7 +8,8 @@
  * No HTML from the model is ever injected.
  */
 import { Fragment, type ReactNode } from "react";
-import { Linking, ScrollView, Text, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { router, type Href } from "expo-router";
 
 import { resolveServerRoute } from "@/lib/navigation";

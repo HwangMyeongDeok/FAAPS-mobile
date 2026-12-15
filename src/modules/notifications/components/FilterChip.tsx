@@ -1,5 +1,7 @@
-import { Pressable, Text, useColorScheme } from "react-native";
-import { ORANGE } from "../format";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
+
+import { useThemeColors } from "@/theme/colors";
 
 interface FilterChipProps {
   label: string;
@@ -8,39 +10,46 @@ interface FilterChipProps {
   onPress: () => void;
 }
 
-/** One filter chip: active is solid orange, inactive is an outline. */
+/**
+ * One filter chip. The active chip is a brand fill with on-brand ink; the
+ * inactive one is an outline. Selection is announced, not only coloured.
+ */
 export function FilterChip({ label, count, active, onPress }: FilterChipProps) {
-  const isDark = useColorScheme() === "dark";
+  const c = useThemeColors();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={`${label} notifications, ${count}`}
       accessibilityState={{ selected: active }}
-      className="flex-row items-center gap-1.5 rounded-full px-3.5 py-2 active:opacity-70"
+      className="min-h-[44px] flex-row items-center gap-1.5 rounded-full px-3.5 active:opacity-70"
       style={
         active
-          ? { backgroundColor: ORANGE }
+          ? { backgroundColor: c.brandFill }
           : {
               backgroundColor: "transparent",
               borderWidth: 1,
-              borderColor: isDark ? "#302A24" : "#E5E7EB",
+              borderColor: c.line,
             }
       }
     >
       <Text
         className="text-xs font-bold"
-        style={{ color: active ? "#FFFFFF" : isDark ? "#A79C93" : "#6B7280" }}
+        style={{ color: active ? c.onBrandFill : c.inkMuted }}
       >
         {label}
       </Text>
-      <Text
-        className="text-xs font-semibold tabular-nums"
-        style={{
-          color: active ? "rgba(255,255,255,0.8)" : isDark ? "#7D746C" : "#6B7280",
-        }}
+      <View
+        className="min-w-[20px] items-center rounded-full px-1"
+        style={{ backgroundColor: active ? c.onBrandFill + "26" : c.raised }}
       >
-        {count}
-      </Text>
+        <Text
+          className="text-xs font-semibold tabular-nums"
+          style={{ color: active ? c.onBrandFill : c.inkMuted }}
+        >
+          {count}
+        </Text>
+      </View>
     </Pressable>
   );
 }

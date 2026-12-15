@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ORANGE } from "../format";
 

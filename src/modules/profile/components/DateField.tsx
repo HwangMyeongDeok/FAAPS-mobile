@@ -1,7 +1,8 @@
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Calendar } from "lucide-react-native";
 import { createElement, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 import { AppButton } from "@/components/ui/AppButton";
 import { useThemeColors } from "@/theme/colors";

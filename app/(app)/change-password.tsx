@@ -9,15 +9,16 @@ import { router } from "expo-router";
 import { Eye, EyeOff, Lock } from "lucide-react-native";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { z } from "zod";
 
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { AppButton } from "@/components/ui/AppButton";
+import { Input } from "@/components/ui/input";
 import { apiErrorMessage } from "@/lib/apiError";
 import { toast } from "@/lib/toast";
-import { AuthField } from "@/modules/auth/components/AuthField";
 import { passwordSchema } from "@/modules/auth/schemas/register.schema";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeColors } from "@/theme/colors";
@@ -39,10 +40,34 @@ const schema = z
 
 type ChangePasswordForm = z.infer<typeof schema>;
 
-const FIELDS: { name: keyof ChangePasswordForm; label: string; placeholder: string }[] = [
-  { name: "currentPassword", label: "Current password", placeholder: "Your current password" },
-  { name: "newPassword", label: "New password", placeholder: "At least 8 characters" },
-  { name: "confirmPassword", label: "Confirm new password", placeholder: "Repeat your new password" },
+const FIELDS: {
+  name: keyof ChangePasswordForm;
+  label: string;
+  placeholder: string;
+  textContentType: "password" | "newPassword";
+  autoComplete: "current-password" | "new-password";
+}[] = [
+  {
+    name: "currentPassword",
+    label: "Current password",
+    placeholder: "Your current password",
+    textContentType: "password",
+    autoComplete: "current-password",
+  },
+  {
+    name: "newPassword",
+    label: "New password",
+    placeholder: "At least 8 characters",
+    textContentType: "newPassword",
+    autoComplete: "new-password",
+  },
+  {
+    name: "confirmPassword",
+    label: "Confirm new password",
+    placeholder: "Repeat your new password",
+    textContentType: "newPassword",
+    autoComplete: "new-password",
+  },
 ];
 
 const leave = () => {
@@ -85,42 +110,46 @@ export default function ChangePasswordScreen() {
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
       <ScreenHeader title="Change password" onBack={leave} />
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} className="flex-1">
         <ScrollView
           contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 16 }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         >
-          {FIELDS.map(({ name, label, placeholder }) => (
+          {FIELDS.map(({ name, label, placeholder, textContentType, autoComplete }) => (
             <Controller
               key={name}
               control={control}
               name={name}
               render={({ field }) => (
-                <AuthField
+                <Input
                   label={label}
-                  icon={<Lock size={17} color={c.inkMuted} />}
+                  leftElement={<Lock size={17} color={c.inkMuted} />}
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
                   placeholder={placeholder}
                   secureTextEntry={!show}
                   editable={!isSubmitting}
+                  textContentType={textContentType}
+                  autoComplete={autoComplete}
+                  autoCapitalize="none"
                   error={errors[name]?.message}
+                  rightElement={
+                    <Pressable
+                      onPress={() => setShow((v) => !v)}
+                      accessibilityRole="button"
+                      accessibilityLabel={show ? "Hide password" : "Show password"}
+                      hitSlop={8}
+                      className="h-8 w-8 items-center justify-center active:opacity-70"
+                    >
+                      {show ? <EyeOff size={16} color={c.inkMuted} /> : <Eye size={16} color={c.inkMuted} />}
+                    </Pressable>
+                  }
                 />
               )}
             />
           ))}
-          <Pressable
-            onPress={() => setShow((v) => !v)}
-            accessibilityRole="button"
-            hitSlop={8}
-            className="flex-row items-center gap-2"
-          >
-            {show ? <EyeOff size={16} color={c.inkMuted} /> : <Eye size={16} color={c.inkMuted} />}
-            <Text className="text-xs text-ink-muted dark:text-ink-muted-dark">
-              {show ? "Hide passwords" : "Show passwords"}
-            </Text>
-          </Pressable>
           {errors.root?.message ? (
             <Text accessibilityRole="alert" className="text-xs" style={{ color: c.danger }}>
               {errors.root.message}

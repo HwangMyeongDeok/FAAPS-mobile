@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -62,7 +63,7 @@ export function SegmentedTabs<T extends string>({
             </Text>
             {option.count ? (
               <View className="min-w-5 items-center rounded-full bg-primary px-1.5 py-0.5">
-                <Text className="text-[10px] font-bold text-white">{option.count}</Text>
+                <Text className="text-label text-white">{option.count}</Text>
               </View>
             ) : null}
           </Pressable>

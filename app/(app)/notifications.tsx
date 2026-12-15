@@ -5,11 +5,14 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, useColorScheme, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { BellOff } from "lucide-react-native";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
-import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/feedback";
+import { EmptyState, ErrorState, LoadingBlock } from "@/components/ui/states";
+import { useThemeColors } from "@/theme/colors";
 import { confirmAction } from "@/lib/confirm";
 import {
   useClearAllNotifications,
@@ -18,12 +21,13 @@ import {
   useNotificationPages,
   useUnreadCount,
 } from "@/lib/queries/notifications";
-import { ORANGE, ORANGE_DEEP, type NotificationFilter } from "@/modules/notifications/format";
+import type { NotificationFilter } from "@/modules/notifications/format";
 import { FilterChip } from "@/modules/notifications/components/FilterChip";
 import { NotificationRow } from "@/modules/notifications/components/NotificationRow";
 import type { AppNotification } from "@/types";
 
 export default function NotificationsScreen() {
+  const c = useThemeColors();
   const {
     data,
     isLoading,
@@ -40,7 +44,6 @@ export default function NotificationsScreen() {
   const clearAll = useClearAllNotifications();
   const [filter, setFilter] = useState<NotificationFilter>("all");
   const [toast, setToast] = useState<string | null>(null);
-  const isDark = useColorScheme() === "dark";
 
   useEffect(() => {
     if (!toast) return;
@@ -48,10 +51,10 @@ export default function NotificationsScreen() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const tint = isDark ? "#2E1C0E" : "#FFF1E7";
-  const tintInk = isDark ? "#FFA371" : ORANGE_DEEP;
-  const dotRead = isDark ? "#4A423B" : "#D6CCC3";
-  const chevron = isDark ? "#4A423B" : "#C3B8AD";
+  const tint = c.brandTint;
+  const tintInk = c.brandInk;
+  const dotRead = c.line;
+  const chevron = c.inkFaint;
 
   const notifications = useMemo(() => {
     // Pages can overlap when new notifications arrive between two loads.
@@ -98,8 +101,10 @@ export default function NotificationsScreen() {
               onPress={() => markAllRead.mutate()}
               disabled={markAllRead.isPending}
               accessibilityRole="button"
+              accessibilityLabel="Mark all notifications as read"
+              accessibilityState={{ disabled: markAllRead.isPending, busy: markAllRead.isPending }}
               hitSlop={8}
-              className="rounded-full px-3 py-2 active:opacity-70"
+              className="min-h-[44px] justify-center rounded-full px-3.5 active:opacity-70"
               style={{ backgroundColor: tint }}
             >
               <Text className="text-xs font-bold" style={{ color: tintInk }}>
@@ -119,8 +124,10 @@ export default function NotificationsScreen() {
             onPress={() => void onClearAll()}
             disabled={clearAll.isPending}
             accessibilityRole="button"
+            accessibilityLabel="Clear all notifications"
+            accessibilityState={{ disabled: clearAll.isPending, busy: clearAll.isPending }}
             hitSlop={8}
-            className="justify-center px-1 active:opacity-70"
+            className="min-h-[44px] justify-center px-1 active:opacity-70"
           >
             <Text className="text-xs font-semibold text-ink-muted dark:text-ink-muted-dark">
               {clearAll.isPending ? "Clearing…" : "Clear all"}
@@ -131,14 +138,14 @@ export default function NotificationsScreen() {
 
       {isLoading ? (
         <View className="flex-1 px-5 pt-4">
-          <LoadingBlock message="Loading notifications…" />
+          <LoadingBlock message="Loading notifications…" rows={4} />
         </View>
       ) : isError ? (
         <View className="flex-1 px-5 pt-4">
-          <ErrorBlock
+          <ErrorState
             title="Could not load notifications"
-            message="Check your connection and try again."
-            onRetry={() => refetch()}
+            onRetry={() => void refetch()}
+            retrying={isRefetching}
           />
         </View>
       ) : (
@@ -154,7 +161,7 @@ export default function NotificationsScreen() {
                 void refetch();
                 void refetchUnread();
               }}
-              tintColor={ORANGE}
+              tintColor={c.brand}
             />
           }
           onEndReachedThreshold={0.4}
@@ -164,15 +171,21 @@ export default function NotificationsScreen() {
           ListFooterComponent={
             isFetchingNextPage ? (
               <View className="py-4">
-                <ActivityIndicator color={ORANGE} />
+                <ActivityIndicator color={c.brand} accessibilityLabel="Loading more notifications" />
               </View>
             ) : undefined
           }
           ListEmptyComponent={
-            <EmptyBlock
-              icon="bell-check-outline"
+            <EmptyState
+              muted
+              bare
+              icon={<BellOff size={22} color={c.inkMuted} />}
               title={filter === "unread" ? "No unread notifications" : "No notifications yet"}
-              message="When your advisor replies or a study plan is updated, it shows up here."
+              message={
+                filter === "unread"
+                  ? "Everything here has been read already."
+                  : "When your advisor replies or a study plan is updated, it shows up here."
+              }
             />
           }
           renderItem={({ item }) => (
@@ -191,8 +204,11 @@ export default function NotificationsScreen() {
 
       {toast ? (
         <View className="absolute bottom-6 left-5 right-5 items-center" pointerEvents="none">
-          <View className="rounded-full px-4 py-2.5" style={{ backgroundColor: isDark ? "#1B1815" : "#1A1A1A" }}>
-            <Text className="text-xs font-semibold text-white">{toast}</Text>
+          <View
+            accessibilityLiveRegion="polite"
+            className="rounded-full bg-ink px-4 py-2.5 dark:bg-ink-dark"
+          >
+            <Text className="text-xs font-semibold text-ground dark:text-ground-dark">{toast}</Text>
           </View>
         </View>
       ) : null}

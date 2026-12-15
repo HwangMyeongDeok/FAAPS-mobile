@@ -1,11 +1,18 @@
 {
-  "version": 1,
   "skills": {
     "design-taste-frontend": {
-      "source": "Leonxlnx/taste-skill",
-      "sourceType": "github",
+      "computedHash": "57f64afe2268436831f00327c3986ead24661324a022024d76665d84ee455537",
       "skillPath": "skills/taste-skill/SKILL.md",
-      "computedHash": "048a9bff8064f1efa51c2733558428ac93a0d8398e33ad11e7b68500f8e0525f"
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github"
+    },
+    "react-native-design": {
+      "commit": "edd184f345625e244201f3b75ea0742f0aaaba0c",
+      "computedHash": "9caaaaf096816521b9099dfdb25666e3babbc88c77819f2634e9741eec8d8c44",
+      "skillPath": "react-native-design/SKILL.md",
+      "source": "brunoviews/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

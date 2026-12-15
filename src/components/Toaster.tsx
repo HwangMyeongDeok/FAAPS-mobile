@@ -10,7 +10,8 @@
  * dark mode.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Animated, Easing, Text, View } from "react-native";
+import { Animated, Easing, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AlertCircle, CheckCircle2, Info } from "lucide-react-native";
 
@@ -84,9 +85,9 @@ export function Toaster() {
         opacity: progress,
       }}
     >
-      <View className="flex-row items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm dark:border-line-dark dark:bg-surface-dark">
+      <View className="flex-row items-center gap-2.5 rounded-md border border-line bg-surface px-4 py-3 shadow-sm dark:border-line-dark dark:bg-surface-dark">
         {icon}
-        <Text className="flex-1 text-[13px] text-ink dark:text-ink-dark">
+        <Text className="flex-1 text-caption text-ink dark:text-ink-dark">
           {shown.message}
         </Text>
       </View>

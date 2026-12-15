@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { memo, useCallback, useMemo, useState } from "react";
+import { FlatList, RefreshControl, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
-import { ErrorBlock, LoadingBlock } from "@/components/feedback";
+import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import {
   CourseDetailSheet,
   CurriculumLegend,
@@ -15,50 +16,103 @@ import {
   type CourseItemData,
 } from "@/modules/curriculum";
 import { useMyProfile } from "@/lib/queries/profile";
+import { useThemeColors } from "@/theme/colors";
+
+type Group = ReturnType<typeof useGroupedCourses>["groups"][number];
+/** A group whose courses have been mapped to the view's row shape. */
+type ViewGroup = Omit<Group, "courses"> & { courses: CourseItemData[] };
+
+/** One semester block, memoized: the list is long and rows never change. */
+const SemesterRow = memo(function SemesterRow({
+  group,
+  onCoursePress,
+}: {
+  group: ViewGroup;
+  onCoursePress: (course: CourseItemData) => void;
+}) {
+  return (
+    <SemesterBlock
+      semesterNumber={group.semester}
+      totalCredits={group.totalCredits}
+      earnedCredits={group.earnedCredits}
+      status={group.status}
+      courses={group.courses}
+      onCoursePress={onCoursePress}
+    />
+  );
+});
 
 export default function CurriculumScreen() {
-  const { data: profile, isLoading: profileLoading, refetch: refetchProfile } = useMyProfile();
-  const { groups, isLoading: groupsLoading, isError, refetch: refetchGroups } = useGroupedCourses(
-    profile?.currentSemester,
-  );
+  const c = useThemeColors();
+  const {
+    data: profile,
+    isLoading: profileLoading,
+    isRefetching: profileRefetching,
+    refetch: refetchProfile,
+  } = useMyProfile();
+  const {
+    groups,
+    isLoading: groupsLoading,
+    isError,
+    refetch: refetchGroups,
+  } = useGroupedCourses(profile?.currentSemester);
   const completedCodes = useCompletedCourseIds();
 
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [selectedCourseMeta, setSelectedCourseMeta] = useState<CourseCurriculumMeta | null>(null);
 
-  const totalCourses = groups.reduce((s, g) => s + g.courses.length, 0);
-  const completedCourses = groups.reduce(
-    (s, g) => s + g.courses.filter((c) => completedCodes.has(c.code)).length,
-    0,
-  );
-  const totalCredits = groups.reduce((s, g) => s + g.totalCredits, 0);
-  const earnedCredits = groups.reduce((s, g) => s + g.earnedCredits, 0);
-  const overallPercent = totalCredits === 0 ? 0 : Math.round((earnedCredits / totalCredits) * 100);
+  const totals = useMemo(() => {
+    const totalCourses = groups.reduce((s, g) => s + g.courses.length, 0);
+    const completedCourses = groups.reduce(
+      (s, g) => s + g.courses.filter((course) => completedCodes.has(course.code)).length,
+      0,
+    );
+    const totalCredits = groups.reduce((s, g) => s + g.totalCredits, 0);
+    const earnedCredits = groups.reduce((s, g) => s + g.earnedCredits, 0);
+    const overallPercent =
+      totalCredits === 0 ? 0 : Math.round((earnedCredits / totalCredits) * 100);
+    return { totalCourses, completedCourses, totalCredits, earnedCredits, overallPercent };
+  }, [groups, completedCodes]);
 
   const groupsForView = useMemo(
     () =>
       groups.map((g) => ({
         ...g,
-        courses: g.courses.map<CourseItemData>((c) => ({
-          id: c.courseId,
-          code: c.code,
-          name: c.name,
-          credits: c.credits,
-          semester: c.semesterNumber,
-          mandatory: c.mandatory,
-          groupName: c.groupName,
-          completed: completedCodes.has(c.code),
+        courses: g.courses.map<CourseItemData>((course) => ({
+          id: course.courseId,
+          code: course.code,
+          name: course.name,
+          credits: course.credits,
+          semester: course.semesterNumber,
+          mandatory: course.mandatory,
+          groupName: course.groupName,
+          completed: completedCodes.has(course.code),
         })),
       })),
     [groups, completedCodes],
   );
+
+  const onCoursePress = useCallback((course: CourseItemData) => {
+    setSelectedCourseId(course.id);
+    setSelectedCourseMeta({
+      semester: course.semester,
+      mandatory: course.mandatory,
+      groupName: course.groupName,
+      completed: course.completed,
+    });
+  }, []);
+
+  const reload = useCallback(() => {
+    void refetchProfile();
+    void refetchGroups();
+  }, [refetchProfile, refetchGroups]);
 
   if (profileLoading || groupsLoading) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
         <ScreenHeader title="Curriculum" onBack={goBack} />
         <View className="flex-1 px-5 pt-4">
-          <LoadingBlock message="Loading curriculum…" />
+          <LoadingBlock message="Loading curriculum…" rows={4} />
         </View>
       </SafeAreaView>
     );
@@ -69,13 +123,10 @@ export default function CurriculumScreen() {
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
         <ScreenHeader title="Curriculum" onBack={goBack} />
         <View className="flex-1 px-5 pt-4">
-          <ErrorBlock
+          <ErrorState
             title="Could not load the curriculum"
             message="Check your connection and try again."
-            onRetry={() => {
-              refetchProfile();
-              refetchGroups();
-            }}
+            onRetry={reload}
           />
         </View>
       </SafeAreaView>
@@ -90,46 +141,44 @@ export default function CurriculumScreen() {
         onBack={goBack}
       />
 
-      <ScrollView
-        className="flex-1"
+      <FlatList
+        data={groupsForView}
+        keyExtractor={(g) => String(g.semester)}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40 }}
-      >
-        <CurriculumOverview
-          completedCourses={completedCourses}
-          totalCourses={totalCourses}
-          earnedCredits={earnedCredits}
-          totalCredits={totalCredits}
-          overallPercent={overallPercent}
-        />
-        <CurriculumLegend />
-
-        <Text className="mb-3 text-[15px] font-bold text-ink dark:text-ink-dark">
-          Courses by semester
-        </Text>
-        {groupsForView.map((g) => (
-          <SemesterBlock
-            key={g.semester}
-            semesterNumber={g.semester}
-            totalCredits={g.totalCredits}
-            earnedCredits={g.earnedCredits}
-            status={g.status}
-            courses={g.courses}
-            onCoursePress={(c) => {
-              setSelectedCourseId(c.id);
-              setSelectedCourseMeta({
-                semester: c.semester,
-                mandatory: c.mandatory,
-                groupName: c.groupName,
-                completed: c.completed,
-              });
-            }}
+        initialNumToRender={6}
+        windowSize={7}
+        refreshControl={
+          <RefreshControl
+            refreshing={profileRefetching}
+            onRefresh={reload}
+            tintColor={c.brand}
           />
-        ))}
-
-        <Text className="mt-4 text-center text-xs text-ink-muted dark:text-ink-muted-dark">
-          Tap a course to see its details.
-        </Text>
-      </ScrollView>
+        }
+        ListHeaderComponent={
+          <>
+            <CurriculumOverview
+              completedCourses={totals.completedCourses}
+              totalCourses={totals.totalCourses}
+              earnedCredits={totals.earnedCredits}
+              totalCredits={totals.totalCredits}
+              overallPercent={totals.overallPercent}
+            />
+            <CurriculumLegend />
+            <Text
+              accessibilityRole="header"
+              className="mb-3 text-headline text-ink dark:text-ink-dark"
+            >
+              Courses by semester
+            </Text>
+          </>
+        }
+        renderItem={({ item }) => <SemesterRow group={item} onCoursePress={onCoursePress} />}
+        ListFooterComponent={
+          <Text className="mt-4 text-center text-caption text-ink-muted dark:text-ink-muted-dark">
+            Tap a course to see its details.
+          </Text>
+        }
+      />
 
       <CourseDetailSheet
         courseId={selectedCourseId}

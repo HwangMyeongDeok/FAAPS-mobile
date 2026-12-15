@@ -1,24 +1,36 @@
 import type { TranscriptRow } from "@/types";
+import tokens from "@/theme/tokens.json";
+import { BRAND_INK, BRAND_TINT } from "@/theme/colors";
 
-export const ORANGE = "#F37021";
-export const ORANGE_DEEP = "#B45309";
+/** Brand text/tint tokens (re-exported so this module stays the one import). */
+export const ORANGE = BRAND_INK;
+export const ORANGE_DEEP = BRAND_INK;
+export const ORANGE_TINT = BRAND_TINT;
 
-export function gradeTone(grade: number | null, isDark: boolean): { bg: string; fg: string } {
+/** One grade band: its surface, its ink, and the words that carry the meaning. */
+export interface GradeTone {
+  bg: string;
+  fg: string;
+  /** Written meaning, so the band never relies on colour alone. */
+  label: string;
+}
+
+/**
+ * Grade bands, from the semantic tokens rather than hand-picked hex.
+ *
+ * Each band returns a label as well as two colours: a score badge alone is
+ * colour-coded, so callers print `label` next to it.
+ */
+export function gradeTone(grade: number | null, isDark: boolean): GradeTone {
+  const t = isDark ? tokens.color.dark : tokens.color.light;
   // No score yet (still studying) is neutral, not a fail.
   if (grade == null) {
-    return isDark ? { bg: "#2A241E", fg: "#A8A29E" } : { bg: "#F3F4F6", fg: "#6B7280" };
+    return { bg: t.neutralTint, fg: t.inkMuted, label: "Not graded" };
   }
-  const value = grade;
-  if (value >= 8) {
-    return isDark ? { bg: "#0B2E1F", fg: "#6EE7B7" } : { bg: "#DCFCE7", fg: "#047857" };
-  }
-  if (value >= 6.5) {
-    return isDark ? { bg: "#2E1C0E", fg: "#FFA371" } : { bg: "#FFF1E7", fg: ORANGE_DEEP };
-  }
-  if (value >= 5) {
-    return isDark ? { bg: "#3A2A0A", fg: "#FCD34D" } : { bg: "#FEF3C7", fg: "#92400E" };
-  }
-  return isDark ? { bg: "#3B0F0F", fg: "#FCA5A5" } : { bg: "#FEE2E2", fg: "#EF4444" };
+  if (grade >= 8) return { bg: t.successTint, fg: t.success, label: "Excellent" };
+  if (grade >= 6.5) return { bg: t.brandTint, fg: t.brandInk, label: "Good" };
+  if (grade >= 5) return { bg: t.warningTint, fg: t.warning, label: "Pass" };
+  return { bg: t.dangerTint, fg: t.danger, label: "Not passed" };
 }
 
 /** The semesters of the transcript, newest first, with their rows. */

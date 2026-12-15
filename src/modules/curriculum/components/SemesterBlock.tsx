@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Animated, Pressable, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
-import { Badge, Progress, Separator } from "@/components/ui";
-import { CourseItem, type CourseItemData } from "./CourseItem";
+import { AppBadge } from "@/components/ui/AppBadge";
+import { useThemeColors } from "@/theme/colors";
+import { CourseItem, ExpandChevron, type CourseItemData } from "./CourseItem";
 
 interface SemesterBlockProps {
   semesterNumber: number;
@@ -17,13 +18,19 @@ interface SemesterBlockProps {
 
 const statusBadge: Record<
   SemesterBlockProps["status"],
-  { label: string; variant: "default" | "secondary" | "success" | "warning" }
+  { label: string; tone: "success" | "warning" | "neutral" }
 > = {
-  completed: { label: "Completed", variant: "success" },
-  in_progress: { label: "In progress", variant: "warning" },
-  upcoming: { label: "Upcoming", variant: "secondary" },
+  completed: { label: "Completed", tone: "success" },
+  in_progress: { label: "In progress", tone: "warning" },
+  upcoming: { label: "Upcoming", tone: "neutral" },
 };
 
+/**
+ * One semester of the curriculum: a header that expands into its courses.
+ *
+ * Static rows, so no per-row animation: the chevron is the only thing that
+ * changes, and it changes through style, not an Animated driver.
+ */
 export function SemesterBlock({
   semesterNumber,
   totalCredits,
@@ -32,90 +39,85 @@ export function SemesterBlock({
   courses,
   onCoursePress,
 }: SemesterBlockProps) {
+  const c = useThemeColors();
   const [open, setOpen] = useState(status === "in_progress");
-  const rotateAnim = useState(new Animated.Value(open ? 1 : 0))[0];
-
-  const toggle = () => {
-    Animated.spring(rotateAnim, {
-      toValue: open ? 0 : 1,
-      friction: 6,
-      useNativeDriver: true,
-    }).start();
-    setOpen(!open);
-  };
 
   const completionPercent =
     totalCredits === 0 ? 0 : Math.round((earnedCredits / totalCredits) * 100);
   const meta = statusBadge[status];
 
   return (
-    <View className="rounded-3xl border border-line bg-surface dark:border-line-dark dark:bg-surface-dark mb-3 overflow-hidden">
-      <Pressable onPress={toggle} className="flex-row items-center p-4">
-        <View className="h-10 w-10 items-center justify-center rounded-full bg-brand-tint dark:bg-brand-tint-dark mr-3">
-          <Text className="text-sm font-bold text-brand-ink dark:text-brand-ink-dark">
+    <View className="mb-3 overflow-hidden rounded-md border border-line bg-surface dark:border-line-dark dark:bg-surface-dark">
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityLabel={`Semester ${semesterNumber}, ${meta.label}, ${earnedCredits} of ${totalCredits} credits`}
+        accessibilityState={{ expanded: open }}
+        className="flex-row items-center p-4 active:opacity-80"
+      >
+        <View className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-brand-tint dark:bg-brand-tint-dark">
+          <Text className="text-callout font-semibold text-brand-ink dark:text-brand-ink-dark">
             {semesterNumber}
           </Text>
         </View>
 
         <View className="flex-1">
-          <View className="flex-row items-center gap-2">
-            <Text className="text-base font-semibold text-ink dark:text-ink-dark">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="text-body font-semibold text-ink dark:text-ink-dark">
               Semester {semesterNumber}
             </Text>
-            <Badge variant={meta.variant}>{meta.label}</Badge>
+            <AppBadge label={meta.label} tone={meta.tone} />
           </View>
-          <Text className="text-xs text-ink-muted dark:text-ink-muted-dark mt-1">
+          <Text className="mt-1 text-caption text-ink-muted dark:text-ink-muted-dark">
             {earnedCredits}/{totalCredits} credits · {courses.length} courses
           </Text>
-          {totalCredits > 0 && (
-            <View className="mt-2">
-              <Progress
-                value={completionPercent}
-                color={
-                  status === "completed"
-                    ? "success"
-                    : status === "in_progress"
-                      ? "primary"
-                      : "warning"
-                }
-              />
+          {totalCredits > 0 ? (
+            <View className="mt-2 flex-row items-center gap-2">
+              <View
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                className="h-1.5 flex-1 overflow-hidden rounded-full bg-line dark:bg-line-dark"
+              >
+                <View
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${completionPercent}%`,
+                    backgroundColor:
+                      status === "completed"
+                        ? c.success
+                        : status === "in_progress"
+                          ? c.brandFill
+                          : c.warning,
+                  }}
+                />
+              </View>
+              <Text className="text-label tabular-nums text-ink-muted dark:text-ink-muted-dark">
+                {completionPercent}%
+              </Text>
             </View>
-          )}
+          ) : null}
         </View>
 
-        <Animated.View
-          style={{
-            transform: [
-              {
-                rotate: rotateAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ["0deg", "-180deg"],
-                }),
-              },
-            ],
-          }}
-        >
-          <MaterialCommunityIcons name="chevron-down" size={20} color="#6B7280" />
-        </Animated.View>
+        <ExpandChevron open={open} color={c.inkMuted} />
       </Pressable>
 
-      {open && (
+      {open ? (
         <View className="px-4 pb-4">
-          <Separator className="mb-1" />
+          <View className="mb-1 h-px bg-rule dark:bg-rule-dark" />
           {courses.length === 0 ? (
-            <Text className="text-sm text-ink-muted dark:text-ink-muted-dark text-center py-4">
+            <Text className="py-4 text-center text-callout text-ink-muted dark:text-ink-muted-dark">
               No courses in this semester.
             </Text>
           ) : (
-            courses.map((c, idx) => (
-              <View key={c.id}>
-                <CourseItem course={c} onPress={onCoursePress} />
-                {idx < courses.length - 1 && <Separator />}
+            courses.map((course, idx) => (
+              <View key={course.id}>
+                <CourseItem course={course} onPress={onCoursePress} />
+                {idx < courses.length - 1 ? <View className="h-px bg-rule dark:bg-rule-dark" /> : null}
               </View>
             ))
           )}
         </View>
-      )}
+      ) : null}
     </View>
   );
 }

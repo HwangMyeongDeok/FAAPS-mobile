@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useThemeColors } from "@/theme/colors";
 import { useEffect, useMemo, useState } from "react";
 import { Animated, View } from "react-native";
 
@@ -9,17 +10,19 @@ interface ProgressProps {
   color?: "primary" | "success" | "warning" | "destructive";
 }
 
-// Inline styles: an Animated.View does not reliably pick up className
-// (height / background), which left the fill invisible.
-const colorMap = {
-  primary: "#F37021",
-  success: "#10B981",
-  warning: "#F59E0B",
-  destructive: "#EF4444",
-};
-
 export function Progress({ value = 0, max = 100, className, color = "primary" }: ProgressProps) {
+  const c = useThemeColors();
   const clamped = Math.min(100, Math.max(0, (value / max) * 100));
+
+  // Inline styles: an Animated.View does not reliably pick up className
+  // (height / background), which left the fill invisible. Colours come from
+  // the theme tokens so light and dark mode both stay correct.
+  const colorMap = {
+    primary: c.brand,
+    success: c.success,
+    warning: c.warning,
+    destructive: c.danger,
+  };
   // `useState` (not `useRef`) so the Animated.Value is a plain value rather than
   // a ref — reading it during render is then legal (react-hooks/refs).
   const [widthAnim] = useState(() => new Animated.Value(0));

@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { ChevronLeft, RefreshCw } from "lucide-react-native";
 
 import { goBack } from "@/components/ScreenHeader";
@@ -22,7 +23,7 @@ export function RoadmapHeader({ isRegenerating, onRegenerate, subtitle }: Roadma
           accessibilityRole="button"
           accessibilityLabel="Back"
           hitSlop={10}
-          className="-ml-1 h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+          className="-ml-1 h-11 w-11 items-center justify-center rounded-full active:opacity-70"
         >
           <ChevronLeft size={24} color={c.ink} />
         </Pressable>
@@ -41,11 +42,12 @@ export function RoadmapHeader({ isRegenerating, onRegenerate, subtitle }: Roadma
           disabled={isRegenerating}
           accessibilityRole="button"
           accessibilityLabel="Regenerate roadmap"
-          className="flex-row items-center gap-1.5 rounded-xl px-3.5 py-2.5 active:opacity-80"
-          style={{ backgroundColor: "#F37021", opacity: isRegenerating ? 0.6 : 1 }}
+          accessibilityState={{ disabled: isRegenerating, busy: isRegenerating }}
+          className="min-h-[44px] flex-row items-center gap-1.5 rounded-md px-3.5 active:opacity-80"
+          style={{ backgroundColor: c.brandFill, opacity: isRegenerating ? 0.6 : 1 }}
         >
-          <RefreshCw size={14} color="#FFFFFF" />
-          <Text className="text-[12px]" style={{ color: "#FFFFFF", fontWeight: "700" }}>
+          <RefreshCw size={14} color={c.onBrandFill} />
+          <Text className="text-label" style={{ color: c.onBrandFill }}>
             Regenerate
           </Text>
         </Pressable>

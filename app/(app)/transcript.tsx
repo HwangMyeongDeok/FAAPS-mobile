@@ -3,46 +3,30 @@
  * Container keeps data logic; visuals live in `src/modules/transcript/`.
  */
 
-import { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  useColorScheme,
-  View,
-} from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { FlatList, Pressable, RefreshControl, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { ChevronRight, FileUp, Info } from "lucide-react-native";
 import { router } from "expo-router";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
-import { Skeleton } from "@/components/ui";
-import { ErrorBlock, EmptyBlock } from "@/components/feedback";
+import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
+import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useMyProfile, useMyProgress } from "@/lib/queries/profile";
 import { useTranscript } from "@/lib/queries/transcript";
-import {
-  ORANGE,
-  ORANGE_DEEP,
-  groupBySemester,
-} from "@/modules/transcript/format";
+import { groupBySemester, type TranscriptSemester } from "@/modules/transcript/format";
 import { WarningBanner } from "@/modules/transcript/components/WarningBanner";
 import { TranscriptHero } from "@/modules/transcript/components/TranscriptHero";
 import { SemesterCard } from "@/modules/transcript/components/SemesterCard";
 import { GpaTrendCard } from "@/modules/transcript/components/GpaTrendCard";
+import { useThemeColors } from "@/theme/colors";
 
 export default function TranscriptScreen() {
-  const isDark = useColorScheme() === "dark";
+  const c = useThemeColors();
   const { data: profile } = useMyProfile();
   const { data: progress } = useMyProgress();
-  const {
-    data: transcript = [],
-    isLoading,
-    isError,
-    refetch,
-    isRefetching,
-  } = useTranscript();
+  const { data: transcript = [], isLoading, isError, refetch, isRefetching } = useTranscript();
 
   const semesters = useMemo(() => groupBySemester(transcript), [transcript]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -53,12 +37,12 @@ export default function TranscriptScreen() {
     let courses = 0;
     let failed = 0;
     for (const sem of semesters) {
-      for (const c of sem.rows) {
-        attempted += c.credits;
+      for (const course of sem.rows) {
+        attempted += course.credits;
         courses += 1;
-        if (c.status === "PASSED" || c.status === "EXEMPTED") {
-          earned += c.creditsEarned ?? c.credits;
-        } else if (c.status === "FAILED") {
+        if (course.status === "PASSED" || course.status === "EXEMPTED") {
+          earned += course.creditsEarned ?? course.credits;
+        } else if (course.status === "FAILED") {
           failed += 1;
         }
       }
@@ -73,6 +57,10 @@ export default function TranscriptScreen() {
     return { earned, total, pct, left: Math.max(0, total - earned) };
   }, [progress, profile]);
 
+  const toggle = useCallback((key: string, fallbackOpen: boolean) => {
+    setExpanded((prev) => ({ ...prev, [key]: !(prev[key] ?? fallbackOpen) }));
+  }, []);
+
   if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
@@ -81,14 +69,15 @@ export default function TranscriptScreen() {
           subtitle="Your academic results & graduation progress"
           onBack={goBack}
         />
-        <View className="px-5 pt-4">
-          <Skeleton height={210} className="rounded-[28px]" />
-          <Skeleton height={120} className="mt-4 rounded-3xl" />
-          <Skeleton height={76} className="mt-4 rounded-3xl" />
-          <Skeleton height={76} className="mt-3 rounded-3xl" />
-          <View className="mt-6 items-center">
-            <ActivityIndicator color={ORANGE} />
-          </View>
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel="Loading your transcript"
+          className="px-5 pt-4"
+        >
+          <SkeletonBlock height={210} radius={12} />
+          <SkeletonBlock height={120} radius={12} className="mt-4" />
+          <SkeletonBlock height={76} radius={12} className="mt-4" />
+          <SkeletonBlock height={76} radius={12} className="mt-3" />
         </View>
       </SafeAreaView>
     );
@@ -103,10 +92,11 @@ export default function TranscriptScreen() {
           onBack={goBack}
         />
         <View className="flex-1 px-5 pt-6">
-          <ErrorBlock
+          <ErrorState
             title="Could not load your transcript"
             message="Check your connection and pull down to try again."
-            onRetry={() => refetch()}
+            onRetry={() => void refetch()}
+            retrying={isRefetching}
           />
         </View>
       </SafeAreaView>
@@ -115,8 +105,8 @@ export default function TranscriptScreen() {
 
   const onProbation = profile?.academicStatus === "PROBATION";
   const failedCourses = semesters
-    .flatMap((s) => s.rows.filter((c) => c.status === "FAILED"))
-    .map((c) => c.courseCode);
+    .flatMap((s) => s.rows.filter((course) => course.status === "FAILED"))
+    .map((course) => course.courseCode);
   const cumulativeGpa = progress?.currentGpa ?? profile?.currentGpa ?? null;
 
   return (
@@ -126,105 +116,105 @@ export default function TranscriptScreen() {
         subtitle={`${profile?.studentCode ?? ""} · ${profile?.cohort ?? ""}`}
         onBack={goBack}
         right={
-          <View
-            className="rounded-full px-3 py-1.5"
-            style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFF1E7" }}
-          >
-            <Text
-              className="text-[11px] font-bold"
-              style={{ color: isDark ? "#FFA371" : ORANGE_DEEP }}
-            >
+          <View className="rounded-full bg-brand-tint px-3 py-1.5 dark:bg-brand-tint-dark">
+            <Text className="text-label text-brand-ink dark:text-brand-ink-dark">
               {semesters.length} terms · {stats.courses} courses
             </Text>
           </View>
         }
       />
 
-      <ScrollView
-        className="flex-1"
-        showsVerticalScrollIndicator={false}
+      <FlatList<TranscriptSemester>
+        data={semesters}
+        keyExtractor={(sem) => sem.key}
         contentContainerStyle={{ paddingBottom: 48 }}
+        initialNumToRender={4}
+        windowSize={7}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={ORANGE} />
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => void refetch()}
+            tintColor={c.brand}
+          />
         }
-      >
-        {onProbation ? <WarningBanner failedCourses={failedCourses} isDark={isDark} /> : null}
+        ListHeaderComponent={
+          <>
+      {onProbation ? <WarningBanner failedCourses={failedCourses} /> : null}
 
-        <TranscriptHero
-          cumulativeGpa={cumulativeGpa}
-          courseCount={stats.courses}
-          earned={grad.earned}
-          total={grad.total}
-        />
+            <TranscriptHero
+              cumulativeGpa={cumulativeGpa}
+              courseCount={stats.courses}
+              earned={grad.earned}
+              total={grad.total}
+            />
 
-        {progress ? <GpaTrendCard semesters={progress.semesters} /> : null}
+            {progress ? <GpaTrendCard semesters={progress.semesters} /> : null}
 
-        <View className="px-5 pt-6">
-          <View className="flex-row items-end justify-between">
-            <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">
-              Results by semester
-            </Text>
-            {stats.failed > 0 ? (
-              <Text className="text-[11px] font-bold" style={{ color: "#EF4444" }}>
-                {stats.failed} not passed
+            <View className="flex-row items-end justify-between px-5 pt-6">
+              <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
+                Results by semester
               </Text>
-            ) : null}
+              {stats.failed > 0 ? (
+                <Text className="text-label text-danger dark:text-danger-dark">
+                  {stats.failed} not passed
+                </Text>
+              ) : null}
+            </View>
+          </>
+        }
+        renderItem={({ item, index }) => (
+          <View className="px-5 pt-3">
+            <SemesterCard
+              semester={item}
+              open={expanded[item.key] ?? index === 0}
+              onToggle={() => toggle(item.key, index === 0)}
+            />
           </View>
-
-          {semesters.length === 0 ? (
-            <View className="mt-3">
-              <EmptyBlock
-                icon="file-document-outline"
-                iconColor="#CBD5E1"
-                title="No results yet"
-                message="Your transcript will appear here once your first semester is graded."
-              />
-            </View>
-          ) : (
-            <View className="mt-3 gap-3">
-              {semesters.map((sem, index) => (
-                <SemesterCard
-                  key={sem.key}
-                  semester={sem}
-                  isDark={isDark}
-                  open={expanded[sem.key] ?? index === 0}
-                  onToggle={() =>
-                    setExpanded((p) => ({ ...p, [sem.key]: !(p[sem.key] ?? index === 0) }))
-                  }
-                />
-              ))}
-            </View>
-          )}
-
-          <Text className="mt-4 text-center text-[11px] leading-4 text-ink-faint dark:text-ink-faint-dark">
-            <MaterialCommunityIcons name="information-outline" size={11} /> Scores are on a
-            10-point scale · a course below 5.00 is not passed and must be retaken
-          </Text>
-        </View>
-
-        {/* Importing lives in the Profile tab (Profile · Import). */}
-        <View className="px-5 pt-6">
-          <Pressable
-            onPress={() =>
-              router.push({ pathname: "/(app)/(tabs)/profile", params: { view: "import" } })
-            }
-            accessibilityRole="button"
-            accessibilityLabel="Import a transcript file"
-            className="flex-row items-center gap-3 rounded-2xl border border-line bg-surface p-4 active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
-          >
-            <MaterialCommunityIcons name="file-upload-outline" size={22} color={ORANGE} />
-            <View className="flex-1">
-              <Text className="text-[14px] font-bold text-ink dark:text-ink-dark">
-                Import a transcript file
-              </Text>
-              <Text className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark">
-                Upload an .xlsx file and see your import history in Profile
+        )}
+        ListEmptyComponent={
+          <View className="px-5 pt-3">
+            <EmptyState
+              muted
+              icon={<FileUp size={24} color={c.inkMuted} />}
+              title="No results yet"
+              message="Your transcript will appear here once your first semester is graded."
+            />
+          </View>
+        }
+        ListFooterComponent={
+          <View className="px-5 pt-6">
+            <View className="flex-row items-start gap-1.5">
+              <Info size={14} color={c.inkFaint} />
+              <Text className="flex-1 text-label text-ink-faint dark:text-ink-faint-dark">
+                Scores are on a 10-point scale · a course below 5.00 is not passed and must be
+                retaken
               </Text>
             </View>
-            <MaterialCommunityIcons name="chevron-right" size={22} color="#9CA3AF" />
-          </Pressable>
-        </View>
-      </ScrollView>
+
+            {/* Importing lives in the Profile tab (Profile · Import). */}
+            <Pressable
+              onPress={() =>
+                router.push({ pathname: "/(app)/(tabs)/profile", params: { view: "import" } })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Import a transcript file"
+              accessibilityHint="Opens the Import view of your profile"
+              className="mt-4 min-h-[44px] flex-row items-center gap-3 rounded-md border border-line bg-surface p-4 active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
+            >
+              <FileUp size={22} color={c.brandInk} />
+              <View className="flex-1">
+                <Text className="text-callout font-semibold text-ink dark:text-ink-dark">
+                  Import a transcript file
+                </Text>
+                <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
+                  Upload an .xlsx file and see your import history in Profile
+                </Text>
+              </View>
+              <ChevronRight size={22} color={c.inkFaint} />
+            </Pressable>
+          </View>
+        }
+      />
     </SafeAreaView>
   );
 }

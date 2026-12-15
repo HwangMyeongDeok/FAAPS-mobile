@@ -5,8 +5,9 @@
  * both light and dark mode.
  */
 import { cn } from "@/lib/utils";
+import { useThemeScheme } from "@/stores/theme";
 import { CARD_SHADOW } from "@/theme/colors";
-import { useColorScheme, View, type ViewProps } from "react-native";
+import { View, type ViewProps } from "react-native";
 
 export { CARD_SHADOW };
 export const CARD_RADIUS = 16;
@@ -25,7 +26,7 @@ export function AppCard({
   children,
   ...props
 }: AppCardProps) {
-  const isDark = useColorScheme() === "dark";
+  const isDark = useThemeScheme() === "dark";
   return (
     <View
       {...props}

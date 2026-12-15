@@ -1,6 +1,7 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { ChevronLeft } from "lucide-react-native";
 import { router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 import { useThemeColors } from "@/theme/colors";
 
@@ -13,8 +14,8 @@ interface ScreenHeaderProps {
 }
 
 /**
- * The one screen header of the app: surface bar, 24px bold title, optional
- * subtitle, back chevron and right-hand slot.
+ * The one screen header of the app: surface bar, title, optional subtitle,
+ * back chevron and right-hand slot.
  */
 export function ScreenHeader({ title, subtitle, right, onBack }: ScreenHeaderProps) {
   const c = useThemeColors();
@@ -28,19 +29,23 @@ export function ScreenHeader({ title, subtitle, right, onBack }: ScreenHeaderPro
             accessibilityRole="button"
             accessibilityLabel="Go back"
             hitSlop={10}
-            className="-ml-2 mr-1 h-10 w-10 items-center justify-center rounded-full active:bg-raised dark:active:bg-raised-dark"
+            className="-ml-2 mr-1 h-11 w-11 items-center justify-center rounded-full active:bg-raised dark:active:bg-raised-dark"
           >
-            <MaterialCommunityIcons name="chevron-left" size={26} color={c.ink} />
+            <ChevronLeft size={26} color={c.ink} />
           </Pressable>
         ) : null}
 
         <View className="flex-1 pr-3">
-          <Text className="text-2xl font-bold text-ink dark:text-ink-dark" numberOfLines={1}>
+          <Text
+            accessibilityRole="header"
+            className="text-title text-ink dark:text-ink-dark"
+            numberOfLines={1}
+          >
             {title}
           </Text>
           {subtitle ? (
             <Text
-              className="mt-1 text-sm text-ink-muted dark:text-ink-muted-dark"
+              className="mt-1 text-callout text-ink-muted dark:text-ink-muted-dark"
               numberOfLines={2}
             >
               {subtitle}

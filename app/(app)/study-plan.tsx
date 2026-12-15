@@ -10,23 +10,17 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  useColorScheme,
-  View,
-} from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useThemeScheme } from "@/stores/theme";
+import { ChevronDown, ChevronUp, Lock, PlusCircle } from "lucide-react-native";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
-import { ErrorBlock } from "@/components/feedback";
+import { ErrorState } from "@/components/ui/states";
 import { apiErrorMessage } from "@/lib/apiError";
 import { usePersistBoard } from "@/lib/queries/planning";
-import { ORANGE, ORANGE_DEEP } from "@/modules/planning/format";
+import { useThemeColors } from "@/theme/colors";
 import { CourseActionSheet } from "@/modules/planning/components/CourseActionSheet";
 import { PlanToolbar } from "@/modules/planning/components/PlanToolbar";
 import { SubmissionsList } from "@/modules/planning/components/SubmissionsList";
@@ -43,7 +37,8 @@ import type { CurriculumPlan } from "@/types";
 
 /** "Unsaved changes" comparison: everything is a placement or a terms count. */
 export default function StudyPlanBoardScreen() {
-  const isDark = useColorScheme() === "dark";
+  const c = useThemeColors();
+  const isDark = useThemeScheme() === "dark";
 
   const board = useStudyPlanBoard();
   const persist = usePersistBoard();
@@ -249,10 +244,11 @@ export default function StudyPlanBoardScreen() {
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
         <ScreenHeader title="Study plan" subtitle="Plan your terms" onBack={goBack} />
         <View className="flex-1 px-5 pt-6">
-          <ErrorBlock
+          <ErrorState
             title="Could not load your study plan"
             message="Check your connection and try again."
             onRetry={() => board.refetch()}
+            retrying={board.isRefetching}
           />
         </View>
       </SafeAreaView>
@@ -268,10 +264,12 @@ export default function StudyPlanBoardScreen() {
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
       <ScreenHeader
         title="Study plan"
-        subtitle={`${placed.length} placed · ${placed.reduce((s, c) => s + c.credits, 0)} credits`}
+        subtitle={`${placed.length} placed · ${placed.reduce((s, course) => s + course.credits, 0)} credits`}
         onBack={goBack}
         right={
-          board.isRefetching ? <ActivityIndicator size="small" color={ORANGE} /> : undefined
+          board.isRefetching ? (
+            <Text className="text-label text-ink-muted dark:text-ink-muted-dark">Updating…</Text>
+          ) : undefined
         }
       />
 
@@ -280,7 +278,11 @@ export default function StudyPlanBoardScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 48 }}
         refreshControl={
-          <RefreshControl refreshing={board.isRefetching} onRefresh={() => board.refetch()} tintColor={ORANGE} />
+          <RefreshControl
+            refreshing={board.isRefetching}
+            onRefresh={() => board.refetch()}
+            tintColor={c.brand}
+          />
         }
       >
         <View className="px-5 pt-3">
@@ -304,22 +306,16 @@ export default function StudyPlanBoardScreen() {
           />
 
           <View className="mt-3 flex-row items-center gap-1.5">
-            <MaterialCommunityIcons
-              name="cellphone-lock"
-              size={13}
-              color={isDark ? "#A79C93" : "#9CA3AF"}
-            />
-            <Text className="flex-1 text-[11px] text-ink-faint dark:text-ink-faint-dark">
+            <Lock size={13} color={c.inkFaint} />
+            <Text className="flex-1 text-label text-ink-faint dark:text-ink-faint-dark">
               {draftLabel} · the draft stays on this device until you save or send it.
             </Text>
           </View>
 
           {exportPath ? (
-            <View className="mt-3 rounded-2xl border border-line px-3 py-2.5 dark:border-line-dark">
-              <Text className="text-[10px] font-bold uppercase tracking-wide text-ink-faint dark:text-ink-faint-dark">
-                Saved file
-              </Text>
-              <Text selectable className="mt-0.5 text-[11px] leading-[16px] text-ink dark:text-ink-dark">
+            <View className="mt-3 rounded-sm border border-line px-3 py-2.5 dark:border-line-dark">
+              <Text className="text-label text-ink-faint dark:text-ink-faint-dark">Saved file</Text>
+              <Text selectable className="mt-0.5 text-caption text-ink dark:text-ink-dark">
                 {exportPath}
               </Text>
             </View>
@@ -339,8 +335,10 @@ export default function StudyPlanBoardScreen() {
 
         {/* ── terms ── */}
         <View className="px-5 pt-6">
-          <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">Terms</Text>
-          <Text className="mt-0.5 text-[12px] text-ink-muted dark:text-ink-muted-dark">
+          <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
+            Terms
+          </Text>
+          <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
             Tap a term to open it, tap a course to move it
           </Text>
 
@@ -381,30 +379,28 @@ export default function StudyPlanBoardScreen() {
             accessibilityRole="button"
             accessibilityState={{ expanded: poolOpen }}
             accessibilityLabel={`${poolOpen ? "Hide" : "Show"} the course pool, ${pool.length} courses`}
-            className="flex-row items-center gap-2 active:opacity-70"
+            className="min-h-[44px] flex-row items-center gap-2 active:opacity-70"
           >
-            <Text className="flex-1 text-[15px] font-bold text-ink dark:text-ink-dark">
-              Course pool
-            </Text>
-            <View className="rounded-full px-2.5 py-0.5" style={{ backgroundColor: isDark ? "#241F1B" : "#F6F5F4" }}>
-              <Text className="text-[11px] font-bold tabular-nums" style={{ color: ORANGE_DEEP }}>
+            <Text className="flex-1 text-headline text-ink dark:text-ink-dark">Course pool</Text>
+            <View className="rounded-full bg-neutral-tint px-2.5 py-0.5 dark:bg-neutral-tint-dark">
+              <Text className="text-label tabular-nums text-brand-ink dark:text-brand-ink-dark">
                 {pool.length}
               </Text>
             </View>
-            <MaterialCommunityIcons
-              name={poolOpen ? "chevron-up" : "chevron-down"}
-              size={20}
-              color={isDark ? "#A79C93" : "#6B7280"}
-            />
+            {poolOpen ? (
+              <ChevronUp size={20} color={c.inkMuted} />
+            ) : (
+              <ChevronDown size={20} color={c.inkMuted} />
+            )}
           </Pressable>
-          <Text className="mt-0.5 text-[12px] text-ink-muted dark:text-ink-muted-dark">
+          <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
             Courses not placed in any term
           </Text>
 
           {poolOpen ? (
             <View className="mt-3 gap-1.5">
               {pool.length === 0 ? (
-                <Text className="py-3 text-[12px] text-ink-faint dark:text-ink-faint-dark">
+                <Text className="py-3 text-caption text-ink-faint dark:text-ink-faint-dark">
                   Every course is placed. Remove one from a term to see it here.
                 </Text>
               ) : (
@@ -414,18 +410,18 @@ export default function StudyPlanBoardScreen() {
                     onPress={() => setSelected(course)}
                     accessibilityRole="button"
                     accessibilityLabel={`${course.code} ${course.name}. Place in a term.`}
-                    className="flex-row items-center gap-2 rounded-2xl border border-line px-3 py-2.5 active:opacity-70 dark:border-line-dark"
+                    className="min-h-[44px] flex-row items-center gap-2 rounded-sm border border-line px-3 py-2.5 active:opacity-70 dark:border-line-dark"
                   >
-                    <Text className="text-[11px] font-bold tabular-nums" style={{ color: isDark ? "#FFA371" : "#B45309" }}>
+                    <Text className="text-label tabular-nums text-brand-ink dark:text-brand-ink-dark">
                       {course.code}
                     </Text>
-                    <Text className="flex-1 text-[13px] text-ink dark:text-ink-dark" numberOfLines={1}>
+                    <Text className="flex-1 text-callout text-ink dark:text-ink-dark" numberOfLines={1}>
                       {course.name}
                     </Text>
-                    <Text className="text-[11px] tabular-nums text-ink-faint dark:text-ink-faint-dark">
+                    <Text className="text-label tabular-nums text-ink-faint dark:text-ink-faint-dark">
                       {course.credits} cr
                     </Text>
-                    <MaterialCommunityIcons name="plus-circle-outline" size={17} color={isDark ? "#A79C93" : "#9CA3AF"} />
+                    <PlusCircle size={17} color={c.inkMuted} />
                   </Pressable>
                 ))
               )}
@@ -435,8 +431,10 @@ export default function StudyPlanBoardScreen() {
 
         {/* ── submissions ── */}
         <View className="px-5 pt-6">
-          <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">Your submissions</Text>
-          <Text className="mt-0.5 text-[12px] text-ink-muted dark:text-ink-muted-dark">
+          <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
+            Your submissions
+          </Text>
+          <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
             Tap one to see its versions and the advisor&apos;s notes
           </Text>
           <View className="mt-3">
@@ -444,7 +442,7 @@ export default function StudyPlanBoardScreen() {
           </View>
         </View>
 
-        <Text className="mt-6 px-5 text-center text-[11px] leading-4 text-ink-faint dark:text-ink-faint-dark">
+        <Text className="mt-6 px-5 text-center text-label text-ink-faint dark:text-ink-faint-dark">
           Keep each term to 14–18 credits so you stay on track for graduation.
         </Text>
       </ScrollView>
@@ -468,10 +466,12 @@ export default function StudyPlanBoardScreen() {
       {toast ? (
         <View className="absolute bottom-6 left-4 right-4" pointerEvents="none">
           <View
-            className="rounded-2xl px-4 py-3"
-            style={{ backgroundColor: isDark ? "#1B1815" : "#1A1A1A" }}
+            accessibilityRole="alert"
+            className="rounded-md bg-ink px-4 py-3 dark:bg-ink-dark"
           >
-            <Text className="text-[12px] font-semibold leading-[18px] text-white">{toast}</Text>
+            <Text className="text-caption font-semibold text-ground dark:text-ground-dark">
+              {toast}
+            </Text>
           </View>
         </View>
       ) : null}

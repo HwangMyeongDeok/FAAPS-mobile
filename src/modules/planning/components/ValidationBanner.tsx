@@ -6,7 +6,8 @@
  * the local check looks at the order of the terms, the backend at the
  * student's records (see `validateBoard`).
  */
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import type { BoardIssue } from "../utils/validateBoard";

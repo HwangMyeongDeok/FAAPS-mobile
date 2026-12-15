@@ -5,7 +5,8 @@
  * and, when the failure points at another step, a button that jumps there.
  */
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 import { useThemeColors } from "@/theme/colors";
 

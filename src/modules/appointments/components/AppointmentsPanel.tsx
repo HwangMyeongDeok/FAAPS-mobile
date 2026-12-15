@@ -16,13 +16,15 @@
  * in another timezone.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { useFocusEffect } from "expo-router";
 
 import { AppButton } from "@/components/ui/AppButton";
 import { AppCard } from "@/components/ui/AppCard";
 import { Sheet } from "@/components/ui/sheet";
 import { apiErrorMessage, apiErrorStatus } from "@/lib/apiError";
+import { hapticLight, hapticSuccess, hapticWarning } from "@/lib/haptics";
 import { formatLongDay, fromDateKey, todayKey } from "@/lib/date";
 import { useMyAdvisor } from "@/lib/queries/profile";
 import {
@@ -209,6 +211,7 @@ export function AppointmentsPanel({
     }
     setSelectedTimes(next);
     setBookError(null);
+    hapticLight();
   };
 
   const openBooking = () => {
@@ -256,6 +259,8 @@ export function AppointmentsPanel({
           setReasonTouched(false);
           setSelectedTimes([]);
           setJustBooked(appt.id);
+          setToast("Session booked. Check your appointments below.");
+          hapticSuccess();
           void slotsQuery.refetch();
           void refetchAppts();
         },
@@ -263,6 +268,7 @@ export function AppointmentsPanel({
           const status = apiErrorStatus(error);
           const message = apiErrorMessage(error, "Could not book the appointment.");
           setBookError(message);
+          hapticWarning();
           // 409 = someone took the slot between the list and the booking.
           if (status === 409) {
             void slotsQuery.refetch();
