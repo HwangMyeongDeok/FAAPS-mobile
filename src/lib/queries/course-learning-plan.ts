@@ -1,11 +1,20 @@
 /**
  * React Query hooks for the student's course learning plans.
+ *
+ * The list (`GET /course-learning-plans`) always holds the LATEST version of
+ * every course, so screens pick a course's plan from the list by `courseId`.
+ * A save creates a new plan id; picking by course keeps the screen on the
+ * newest version, and later ticks use the new id.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { apiErrorMessage } from "@/lib/apiError";
+import { toast } from "@/lib/toast";
 
 import {
   createCourseLearningPlan,
   getCourseLearningPlan,
+  getCourseLearningPlanVersions,
   getCourseLearningPlans,
   toggleCourseLearningTask,
 } from "@/lib/api/course-learning-plan";
@@ -18,18 +27,24 @@ export const coursePlanKeys = {
   all: ["course-learning-plans"] as const,
   list: () => ["course-learning-plans", "list"] as const,
   detail: (planId: string) => ["course-learning-plans", "detail", planId] as const,
+  versions: (courseId: string) => ["course-learning-plans", "versions", courseId] as const,
 };
 
-/** Every course learning plan of the student. */
-export function useCourseLearningPlans() {
+/** While a plan is open, pick up ticks made on the web. */
+export const PLAN_POLL_INTERVAL = 15_000;
+
+/** Every course learning plan of the student (latest version per course). */
+export function useCourseLearningPlans(options: { poll?: boolean } = {}) {
   return useQuery({
     queryKey: coursePlanKeys.list(),
     queryFn: getCourseLearningPlans,
-    staleTime: 5 * 60_000,
+    staleTime: options.poll ? 0 : 5 * 60_000,
+    refetchInterval: options.poll ? PLAN_POLL_INTERVAL : false,
+    refetchIntervalInBackground: false,
   });
 }
 
-/** One plan with its tasks — used by the detail sheet. */
+/** One plan with its tasks. */
 export function useCourseLearningPlan(planId: string | null) {
   return useQuery({
     queryKey: coursePlanKeys.detail(planId ?? ""),
@@ -39,36 +54,89 @@ export function useCourseLearningPlan(planId: string | null) {
   });
 }
 
-/** Creates a plan; refreshes the list so the new card shows up. */
-export function useCreateCourseLearningPlan() {
+/** Every saved version of a course's plan, newest first. */
+export function useCoursePlanVersions(plan: { planId: string; courseId: string } | null) {
+  return useQuery({
+    queryKey: coursePlanKeys.versions(plan?.courseId ?? ""),
+    queryFn: () => getCourseLearningPlanVersions(plan!.planId),
+    enabled: !!plan,
+    staleTime: 0,
+  });
+}
+
+/** Puts a freshly saved/updated plan in place of its course's entry in the list. */
+function replaceInList(old: CourseLearningPlan[] | undefined, plan: CourseLearningPlan) {
+  if (!old) return [plan];
+  const rest = old.filter((p) => p.header.courseId !== plan.header.courseId);
+  const index = old.findIndex((p) => p.header.courseId === plan.header.courseId);
+  if (index < 0) return [plan, ...rest];
+  const next = [...rest];
+  next.splice(index, 0, plan);
+  return next;
+}
+
+/**
+ * Saves a course's whole plan (create, add/edit/delete/reorder tasks).
+ * Every call creates a new version.
+ */
+export function useSaveCourseLearningPlan() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateCourseLearningPlanInput) => createCourseLearningPlan(input),
     onSuccess: (plan: CourseLearningPlan) => {
-      qc.invalidateQueries({ queryKey: coursePlanKeys.all });
+      qc.setQueryData<CourseLearningPlan[]>(coursePlanKeys.list(), (old) => replaceInList(old, plan));
       qc.setQueryData(coursePlanKeys.detail(plan.header.id), plan);
+      void qc.invalidateQueries({ queryKey: coursePlanKeys.versions(plan.header.courseId) });
+      void qc.invalidateQueries({ queryKey: coursePlanKeys.list() });
     },
   });
 }
 
+interface ToggleVars {
+  planId: string;
+  courseId: string;
+  taskId: string;
+  completed: boolean;
+}
+
+function setTaskDone(plan: CourseLearningPlan, taskId: string, completed: boolean): CourseLearningPlan {
+  return {
+    ...plan,
+    tasks: plan.tasks.map((t) => (t.id === taskId ? { ...t, completed } : t)),
+  };
+}
+
 /**
- * Ticks a task off (or back on).
+ * Ticks a task off (or back on), optimistically.
  *
- * The endpoint returns the whole updated plan, so both the detail cache and
- * the list cache (which carries the progress bars) are refreshed from the
- * server response — no optimistic guess, no second round trip.
+ * The tick shows at once. Taps on the same task run one after another
+ * (mutation scope), so fast repeated taps end in the state of the LAST tap.
+ * Only the latest version can be ticked: the screen never offers a tick on
+ * an old version.
  */
-export function useToggleCourseLearningTask() {
+export function useToggleCourseLearningTask(taskId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: {
-      planId: string;
-      taskId: string;
-      completed: boolean;
-    }) => toggleCourseLearningTask(vars.planId, vars.taskId, { completed: vars.completed }),
+    scope: { id: `course-plan-task-${taskId}` },
+    mutationFn: (vars: ToggleVars) =>
+      toggleCourseLearningTask(vars.planId, vars.taskId, { completed: vars.completed }),
+    onMutate: async (vars: ToggleVars) => {
+      await qc.cancelQueries({ queryKey: coursePlanKeys.list() });
+      qc.setQueryData<CourseLearningPlan[]>(coursePlanKeys.list(), (old) =>
+        old?.map((p) => (p.header.id === vars.planId ? setTaskDone(p, vars.taskId, vars.completed) : p)),
+      );
+    },
     onSuccess: (plan: CourseLearningPlan) => {
       qc.setQueryData(coursePlanKeys.detail(plan.header.id), plan);
-      qc.invalidateQueries({ queryKey: coursePlanKeys.list() });
+    },
+    onError: (err) => {
+      toast.error(apiErrorMessage(err, "Could not update the task. Please try again."));
+    },
+    onSettled: () => {
+      // Once no tick is in flight, take the server's word for it.
+      if (qc.isMutating({ predicate: (m) => m.options.scope?.id?.startsWith("course-plan-task-") ?? false }) <= 1) {
+        void qc.invalidateQueries({ queryKey: coursePlanKeys.list() });
+      }
     },
   });
 }

@@ -17,7 +17,7 @@
  *     (valid = green, errors = red), scrollable error list with a red
  *     row-number badge, full-width orange confirm button.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -46,6 +46,12 @@ import type {
   TranscriptImportPreview,
 } from "@/lib/api/transcript-import";
 import { ORANGE } from "@/modules/transcript/format";
+
+/** Backend limit for a transcript workbook (TranscriptWorkbookParser). */
+const MAX_XLSX_BYTES = 5_000_000;
+
+/** The backend answer when an import was already confirmed (double tap, or confirmed elsewhere). */
+const ALREADY_CONFIRMED = /already confirmed/i;
 
 const XLSX_MIME =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -189,6 +195,35 @@ export function TranscriptImportHistory() {
   const history = useImportHistory(true);
   const detail = useImportDetail(detailId);
   const downloadMut = useDownloadErrorFile();
+  const confirmMut = useConfirmImport();
+  const confirming = useRef(false);
+
+  const detailEntry = history.data?.find((e) => e.id === detailId) ?? null;
+  // A preview the student left without confirming (closed the sheet, left
+  // the app): it can still be confirmed from here.
+  const resumable =
+    !!detailEntry && detailEntry.status === "PREVIEW" && !!detail.data && detail.data.errorCount === 0;
+
+  const confirmPending = async () => {
+    if (!detailId || confirming.current) return;
+    confirming.current = true;
+    try {
+      const result = await confirmMut.mutateAsync({ importId: detailId });
+      setToast({ kind: "success", message: `Imported ${result.importedCount} courses.` });
+      setDetailId(null);
+    } catch (error) {
+      const message = errorMessageOf(error, "Could not confirm the import. Please try again.");
+      if (ALREADY_CONFIRMED.test(message)) {
+        void history.refetch();
+        setToast({ kind: "success", message: "This file was already imported." });
+        setDetailId(null);
+      } else {
+        setToast({ kind: "error", message });
+      }
+    } finally {
+      confirming.current = false;
+    }
+  };
 
   const downloadErrors = async (entry: TranscriptImportHistoryEntry) => {
     setDownloadingId(entry.id);
@@ -390,6 +425,29 @@ export function TranscriptImportHistory() {
               ))}
             </View>
           )}
+
+          {resumable ? (
+            <View className="mt-4">
+              <Text className="text-xs leading-4 text-ink-muted dark:text-ink-muted-dark">
+                This preview was never confirmed. Confirm it now to add these results to your
+                transcript.
+              </Text>
+              <Pressable
+                onPress={() => void confirmPending()}
+                disabled={confirmMut.isPending}
+                accessibilityRole="button"
+                accessibilityLabel="Confirm this import"
+                style={{ backgroundColor: ORANGE, opacity: confirmMut.isPending ? 0.55 : 1 }}
+                className="mt-3 flex-row items-center justify-center gap-2 rounded-xl py-3.5 active:opacity-85"
+              >
+                {confirmMut.isPending ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text className="text-[15px] font-bold text-white">Confirm import</Text>
+                )}
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       </Sheet>
 
@@ -418,6 +476,9 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
 
   const previewMut = usePreviewImport();
   const confirmMut = useConfirmImport();
+  // A second tap before the button re-renders as disabled must not send a
+  // second confirm.
+  const confirming = useRef(false);
 
   const pickFile = async () => {
     try {
@@ -431,6 +492,12 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
       const name = asset.name ?? "transcript.xlsx";
       if (!/\.xlsx$/i.test(name)) {
         setToast({ kind: "error", message: "Only .xlsx files are accepted. Please choose another file." });
+        return;
+      }
+      // Checked here too: a file over the server's upload limit is refused
+      // before the backend can explain why.
+      if (asset.size != null && asset.size > MAX_XLSX_BYTES) {
+        setToast({ kind: "error", message: "Choose an .xlsx file up to 5 MB." });
         return;
       }
       setFileName(name);
@@ -451,7 +518,8 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
   };
 
   const confirm = async () => {
-    if (!preview || preview.errorCount > 0) return;
+    if (!preview || preview.errorCount > 0 || confirming.current) return;
+    confirming.current = true;
     try {
       const result = await confirmMut.mutateAsync({ importId: preview.importId });
       setToast({
@@ -461,10 +529,17 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
       setPreview(null);
       setFileName(null);
     } catch (error) {
-      setToast({
-        kind: "error",
-        message: errorMessageOf(error, "Could not confirm the import. Please try again."),
-      });
+      const message = errorMessageOf(error, "Could not confirm the import. Please try again.");
+      if (ALREADY_CONFIRMED.test(message)) {
+        // The first tap (or another device) already saved it.
+        setToast({ kind: "success", message: "This file was already imported." });
+        setPreview(null);
+        setFileName(null);
+      } else {
+        setToast({ kind: "error", message });
+      }
+    } finally {
+      confirming.current = false;
     }
   };
 
@@ -629,7 +704,8 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
                   style={{ color: isDark ? "#6EE7B7" : "#047857" }}
                 >
                   All rows are valid. Tap confirm to add {preview.rowCount} courses to your
-                  transcript.
+                  transcript. A row with the same course, term and attempt as a result you
+                  already have updates that result instead of adding a copy.
                 </Text>
               </View>
             )}
@@ -654,11 +730,6 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
                 </>
               )}
             </Pressable>
-            {confirmMut.isError ? (
-              <Text className="mt-2 text-center text-xs font-semibold" style={{ color: "#EF4444" }}>
-                {errorMessageOf(confirmMut.error, "Could not confirm the import.")}
-              </Text>
-            ) : null}
             <Pressable
               onPress={() => setPreview(null)}
               className="mt-1 items-center py-3 active:opacity-70"

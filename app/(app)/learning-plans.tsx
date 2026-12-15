@@ -2,21 +2,23 @@
  * FE-S — Course learning plans.
  *
  * "Kế hoạch học tập từng môn": the list of the student's per-course
- * learning plans (goal + tasks + progress). Tapping a plan opens its
- * detail sheet; the "+" button opens the create sheet.
+ * learning plans (goal + tasks + progress). Tapping a plan opens the
+ * course plan screen; "+" picks a curriculum course first. A web link with
+ * `?course=CODE` opens that course's plan directly.
  *
  * Container keeps all data logic (React Query + selection state);
  * every visual block lives in `src/modules/learning-plans/components/`.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { EmptyBlock, ErrorBlock } from "@/components/feedback";
 import { useCourseLearningPlans } from "@/lib/queries/course-learning-plan";
-import { CreatePlanSheet, PlanCard, PlanDetailSheet } from "@/modules/learning-plans";
+import { CreatePlanSheet, PlanCard } from "@/modules/learning-plans";
 import { ORANGE } from "@/modules/learning-plans/format";
 
 export default function LearningPlansScreen() {
@@ -24,9 +26,19 @@ export default function LearningPlansScreen() {
     useCourseLearningPlans();
 
   const [creating, setCreating] = useState(false);
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const { course } = useLocalSearchParams<{ course?: string }>();
 
-  const openPlan = useCallback((planId: string) => setSelectedPlanId(planId), []);
+  const openPlan = useCallback((courseId: string) => {
+    router.push({ pathname: "/(app)/course-plan", params: { courseId } });
+  }, []);
+
+  // `/student/learning-plan?course=CODE` from the web or a notification.
+  useEffect(() => {
+    if (course) {
+      router.setParams({ course: undefined });
+      router.push({ pathname: "/(app)/course-plan", params: { course } });
+    }
+  }, [course]);
 
   const totals = useMemo(() => {
     let courses = 0;
@@ -102,7 +114,7 @@ export default function LearningPlansScreen() {
             )
           }
           renderItem={({ item }) => (
-            <PlanCard plan={item} onPress={() => openPlan(item.header.id)} />
+            <PlanCard plan={item} onPress={() => openPlan(item.header.courseId)} />
           )}
         />
       )}
@@ -113,15 +125,7 @@ export default function LearningPlansScreen() {
         </View>
       ) : null}
 
-      {/* Detail */}
-      <PlanDetailSheet planId={selectedPlanId} onClose={() => setSelectedPlanId(null)} />
-
-      {/* Create */}
-      <CreatePlanSheet
-        open={creating}
-        onClose={() => setCreating(false)}
-        onCreated={(planId) => setSelectedPlanId(planId)}
-      />
+      <CreatePlanSheet open={creating} onClose={() => setCreating(false)} onPick={openPlan} />
     </SafeAreaView>
   );
 }

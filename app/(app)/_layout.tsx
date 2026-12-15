@@ -101,6 +101,7 @@ export default function AppLayout() {
       <Stack.Screen name="courses" />
       <Stack.Screen name="study-plan" />
       <Stack.Screen name="learning-plans" />
+      <Stack.Screen name="course-plan" />
       <Stack.Screen name="transcript" />
       <Stack.Screen name="advising" />
       <Stack.Screen name="notifications" />

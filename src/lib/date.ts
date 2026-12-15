@@ -32,23 +32,19 @@ export function parseServerDate(value: string | Date | null | undefined): Date |
   // A bare "2026-10-25" is a Vietnam calendar day: anchor it at Vietnam
   // midnight (a date with an offset but no time is not a valid Date string).
   if (DATE_ONLY.test(raw)) {
-    const day = new Date(`${raw}T00:00:00+07:00`);
+    const day = new Date(`${raw}T00:00:00${VN_OFFSET_SUFFIX}`);
     return Number.isNaN(day.getTime()) ? null : day;
   }
   const normalized = raw.includes(" ") && !raw.includes("T") ? raw.replace(" ", "T") : raw;
-  // Without a zone the string is already Vietnam wall-clock time, and
-  // `new Date("2026-10-25T09:00:00")` parses it in the device timezone.
-  const date = new Date(HAS_ZONE.test(normalized) ? normalized : `${normalized}${offsetSuffix()}`);
+  // Without a zone the string is already Vietnam wall-clock time. Pin it to
+  // +07:00: the device offset would shift it on a phone set to another zone
+  // (an emulator on UTC showed 09:00 as 16:00).
+  const date = new Date(HAS_ZONE.test(normalized) ? normalized : `${normalized}${VN_OFFSET_SUFFIX}`);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** "+07:00" / "-05:00" suffix for the *device* timezone, so zone-less strings stay wall-clock. */
-function offsetSuffix(): string {
-  const offset = -new Date().getTimezoneOffset();
-  const sign = offset >= 0 ? "+" : "-";
-  const abs = Math.abs(offset);
-  return `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
-}
+/** Zone suffix for Vietnam wall-clock strings. */
+const VN_OFFSET_SUFFIX = "+07:00";
 
 function pad(n: number): string {
   return String(n).padStart(2, "0");
