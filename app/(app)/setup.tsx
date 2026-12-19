@@ -20,24 +20,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import {
-  ActivityIndicator,
-  BackHandler,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Calendar, IdCard, LogOut, Phone } from "lucide-react-native";
 
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { ErrorBlock, LoadingBlock } from "@/components/feedback";
+import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppCard } from "@/components/ui/AppCard";
 import { apiErrorMessage, apiErrorStatus } from "@/lib/apiError";
+import { confirmAction } from "@/lib/confirm";
 import {
   useChangeCurriculum,
   useCompleteOnboarding,
@@ -211,7 +204,7 @@ export default function SetupScreen() {
   /* ── Step 1 form ────────────────────────────────────────────────────── */
   // `useForm` runs before the early returns, so the profile may still be
   // undefined on the first render: seed the form once it arrives.
-  const { control, handleSubmit, setError, reset, formState: { errors } } =
+  const { control, handleSubmit, setError, reset, formState: { errors, dirtyFields } } =
     useForm<CompleteRegistrationInput>({
       resolver: zodResolver(completeRegistrationSchema),
       defaultValues: {
@@ -330,19 +323,41 @@ export default function SetupScreen() {
 
   /* ── Android back: previous step inside the wizard, else leave ──────── */
   const index = stepIndexOf(activeStep);
+  // Data typed but not saved yet: leaving the step would drop it silently.
+  const hasUnsavedEntry =
+    curriculumOverride !== null ||
+    comboOverride !== null ||
+    englishOverride !== null ||
+    instrumentOverride !== null ||
+    peOverride !== null ||
+    Object.values(dirtyFields).some(Boolean);
+
   const goBack = useCallback(() => {
     if (showDobPicker) {
       setShowDobPicker(false);
       return;
     }
     if (index > 0 && !forcedStep) {
-      setStepError(null);
-      setStep(WIZARD_STEPS[index - 1].key);
+      const stepBack = () => {
+        setStepError(null);
+        setStep(WIZARD_STEPS[index - 1].key);
+      };
+      if (!hasUnsavedEntry) {
+        stepBack();
+        return;
+      }
+      void confirmAction(
+        "Leave this step?",
+        "What you entered here has not been saved yet and will be lost.",
+        "Leave",
+      ).then((ok) => {
+        if (ok) stepBack();
+      });
       return;
     }
     if (router.canGoBack()) router.back();
     else router.replace(forcedStep ? "/(app)/(tabs)/profile" : "/(app)/(tabs)");
-  }, [index, showDobPicker, forcedStep]);
+  }, [index, showDobPicker, forcedStep, hasUnsavedEntry]);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -373,7 +388,7 @@ export default function SetupScreen() {
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
         <ScreenHeader title="Finish your setup" />
         <View className="flex-1 px-5 pt-6">
-          <ErrorBlock
+          <ErrorState
             title="Could not load your account"
             message="Check your connection and try again."
             onRetry={() => void profileQuery.refetch()}
@@ -423,13 +438,14 @@ export default function SetupScreen() {
       {forcedStep ? null : <StepIndicator current={activeStep} done={doneSteps} />}
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         className="flex-1"
       >
         <ScrollView
           className="flex-1"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 20, paddingBottom: 48 }}
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+          contentContainerStyle={{ padding: 20, paddingBottom: 48, flexGrow: 1 }}
           showsVerticalScrollIndicator={false}
         >
           {stepError ? (
@@ -566,7 +582,7 @@ function DetailsStep({
 }: DetailsStepProps) {
   const c = useThemeColors();
   return (
-    <View>
+    <View className="flex-1">
       <Text className="text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
         Add your Student ID, date of birth and phone number. They are checked against your FPT
         record, so use exactly what appears there.
@@ -679,7 +695,7 @@ function DetailsStep({
         </View>
       ) : null}
 
-      <View className="mt-5">
+      <View className="mt-auto pt-5">
         <AppButton label="Save and continue" loading={pending} disabled={pending} onPress={onSubmit} />
       </View>
 
@@ -754,7 +770,7 @@ function CurriculumStep({
   const selected = choices.find((item) => item.id === value) ?? null;
 
   return (
-    <View>
+    <View className="flex-1">
       <Text className="text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
         Pick the major and curriculum you are enrolled in. It drives your progress, your study plan
         and the courses FAAPS shows you.
@@ -763,7 +779,7 @@ function CurriculumStep({
       {identity ? (
         <View className="mt-3 flex-row items-center gap-2">
           <View className="rounded-full bg-brand-tint px-2.5 py-1 dark:bg-brand-tint-dark">
-            <Text className="text-[11px] font-bold text-brand-ink dark:text-brand-ink-dark">
+            <Text className="text-label font-bold text-brand-ink dark:text-brand-ink-dark">
               Cohort {identity.cohort} · {identity.code}
             </Text>
           </View>
@@ -772,7 +788,7 @@ function CurriculumStep({
 
       {loadError ? (
         <View className="mt-4">
-          <ErrorBlock
+          <ErrorState
             title="Could not load curriculums"
             message="Check your connection and try again."
             onRetry={onRetryLoad}
@@ -815,7 +831,7 @@ function CurriculumStep({
         </View>
       )}
 
-      <View className="mt-5">
+      <View className="mt-auto pt-5">
         <AppButton
           // Already saved (e.g. derived from the Student ID in step 1): the
           // button only moves on, so it must stay enabled.
@@ -912,7 +928,7 @@ function FlmStep({
 
   if (loadError) {
     return (
-      <ErrorBlock
+      <ErrorState
         title="Could not load your options"
         message="Your specialization and elective options could not be loaded."
         onRetry={onRetryLoad}
@@ -921,7 +937,7 @@ function FlmStep({
   }
 
   return (
-    <View>
+    <View className="flex-1">
       <Text className="text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
         These choices fill the FLM placeholders in your curriculum (Semester 0 and Semester 5+).
         The specialization combo is optional, but choose at least one of English level, Physical
@@ -950,7 +966,7 @@ function FlmStep({
                 key={course.code}
                 className="rounded-full bg-brand-tint px-2.5 py-1 dark:bg-brand-tint-dark"
               >
-                <Text className="text-[11px] font-bold text-brand-ink dark:text-brand-ink-dark">
+                <Text className="text-label font-bold text-brand-ink dark:text-brand-ink-dark">
                   {course.code}
                 </Text>
               </View>
@@ -993,7 +1009,7 @@ function FlmStep({
         />
       </View>
 
-      <View className="mt-5">
+      <View className="mt-auto pt-5">
         <AppButton
           label="Save and continue"
           loading={pending}
@@ -1002,7 +1018,7 @@ function FlmStep({
         />
       </View>
       {!anySelected ? (
-        <Text className="mt-2 text-center text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">
+        <Text className="mt-2 text-center text-label leading-4 text-ink-muted dark:text-ink-muted-dark">
           Choose at least one option to continue.
         </Text>
       ) : null}
@@ -1032,7 +1048,7 @@ function TranscriptStep({
   const c = useThemeColors();
   const imported = rowCount > 0;
   return (
-    <View>
+    <View className="flex-1">
       <Text className="text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
         Import your FPTU transcript from an .xlsx file so FAAPS can compute your GPA, credits and
         current semester. You will see a preview before anything is saved.
@@ -1046,7 +1062,7 @@ function TranscriptStep({
           className="h-6 w-6 items-center justify-center rounded-full"
           style={{ backgroundColor: imported ? c.success : c.warning }}
         >
-          <Text className="text-[11px] font-bold text-white">{imported ? "✓" : "!"}</Text>
+          <Text className="text-label font-bold text-white">{imported ? "✓" : "!"}</Text>
         </View>
         <Text
           className="flex-1 text-[12px] font-semibold leading-4"
@@ -1069,7 +1085,7 @@ function TranscriptStep({
         </View>
       ) : loadError ? (
         <View className="mt-4">
-          <ErrorBlock
+          <ErrorState
             title="Could not check your transcript"
             message="Check your connection and try again."
             onRetry={onRetryLoad}
@@ -1077,11 +1093,11 @@ function TranscriptStep({
         </View>
       ) : null}
 
-      <View className="mt-5">
+      <View className="mt-auto pt-5">
         <AppButton label="Continue" disabled={!imported || loading} onPress={onContinue} />
       </View>
       {!imported && !loading ? (
-        <Text className="mt-2 text-center text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">
+        <Text className="mt-2 text-center text-label leading-4 text-ink-muted dark:text-ink-muted-dark">
           The next step unlocks once your transcript is imported.
         </Text>
       ) : null}
@@ -1111,7 +1127,7 @@ function FinishStep({ state, pending, onSubmit, onJump }: FinishStepProps) {
   const ready = items.every((item) => item.done);
 
   return (
-    <View>
+    <View className="flex-1">
       <Text className="text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
         Check everything below, then finish. The same setup is required on the web portal, so once
         this is done you will not be asked again there either.
@@ -1130,7 +1146,7 @@ function FinishStep({ state, pending, onSubmit, onJump }: FinishStepProps) {
               style={{ backgroundColor: item.done ? c.successTint : c.warningTint }}
             >
               <Text
-                className="text-[11px] font-bold"
+                className="text-label font-bold"
                 style={{ color: item.done ? c.success : c.warning }}
               >
                 {item.done ? "✓" : "!"}
@@ -1138,7 +1154,7 @@ function FinishStep({ state, pending, onSubmit, onJump }: FinishStepProps) {
             </View>
             <Text className="flex-1 text-[13px] text-ink dark:text-ink-dark">{item.label}</Text>
             {item.done ? (
-              <Text className="text-[11px] font-bold" style={{ color: c.success }}>
+              <Text className="text-label font-bold" style={{ color: c.success }}>
                 Ready
               </Text>
             ) : (
@@ -1150,7 +1166,7 @@ function FinishStep({ state, pending, onSubmit, onJump }: FinishStepProps) {
                 className="rounded-full px-3 py-1 active:opacity-70"
                 style={{ backgroundColor: c.brandTint }}
               >
-                <Text className="text-[11px] font-bold" style={{ color: c.brandInk }}>
+                <Text className="text-label font-bold" style={{ color: c.brandInk }}>
                   Complete
                 </Text>
               </Pressable>
@@ -1159,7 +1175,7 @@ function FinishStep({ state, pending, onSubmit, onJump }: FinishStepProps) {
         ))}
       </AppCard>
 
-      <View className="mt-5">
+      <View className="mt-auto pt-5">
         <AppButton
           label="Finish setup"
           loading={pending}
@@ -1168,7 +1184,7 @@ function FinishStep({ state, pending, onSubmit, onJump }: FinishStepProps) {
         />
       </View>
       {!ready ? (
-        <Text className="mt-2 text-center text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">
+        <Text className="mt-2 text-center text-label leading-4 text-ink-muted dark:text-ink-muted-dark">
           Complete every step to unlock FAAPS.
         </Text>
       ) : null}

@@ -4,7 +4,8 @@
  * yet = dashed box ("Studying"). A dashed line marks the term GPA.
  */
 import { useState } from "react";
-import { Text, View, useColorScheme } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import Svg, { G, Line, Rect, Text as SvgText } from "react-native-svg";
 
 import { useThemeColors } from "@/theme/colors";
@@ -17,9 +18,8 @@ const BOTTOM = 30;
 const LEFT = 18;
 
 export function TermScores({ rows }: { rows: TranscriptRow[] }) {
-  const isDark = useColorScheme() === "dark";
   const c = useThemeColors();
-  const orange = isDark ? "#D95926" : "#F26F21";
+  const orange = c.brandFill;
   const [width, setWidth] = useState(0);
 
   const scores = termCourseScores(rows);
@@ -40,10 +40,11 @@ export function TermScores({ rows }: { rows: TranscriptRow[] }) {
   const yAt = (v: number) => TOP + (1 - v / 10) * plotH;
   const slot = width > 0 ? (width - LEFT) / scores.length : 0;
   const bw = Math.min(26, slot * 0.6);
+  const hasFailed = scores.some((s) => s.state === "FAILED");
 
   return (
     <View className="py-3">
-      <Text className="text-[10px] font-bold uppercase text-ink-muted dark:text-ink-muted-dark">
+      <Text accessibilityRole="header" className="text-label text-ink-muted dark:text-ink-muted-dark">
         Course scores
       </Text>
       <View className="mt-2 flex-row gap-2">
@@ -56,13 +57,18 @@ export function TermScores({ rows }: { rows: TranscriptRow[] }) {
         ) : null}
       </View>
 
-      <View className="mt-3" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View
+        className="mt-3"
+        accessible
+        accessibilityLabel={`Bar chart of course scores this term. ${hasFailed ? "Outlined bars are courses not passed. " : ""}Dashed boxes are courses not graded yet.`}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      >
         {width > 0 ? (
           <Svg width={width} height={H}>
             {[0, 2, 4, 6, 8, 10].map((t) => (
               <G key={t}>
                 <Line x1={LEFT} x2={width} y1={yAt(t)} y2={yAt(t)} stroke={c.line} strokeWidth={1} />
-                <SvgText x={0} y={yAt(t) + 3} fontSize={9} fill={c.inkFaint}>
+                <SvgText x={0} y={yAt(t) + 4} fontSize={12} fill={c.inkFaint}>
                   {t}
                 </SvgText>
               </G>
@@ -72,10 +78,10 @@ export function TermScores({ rows }: { rows: TranscriptRow[] }) {
               const x = cx - bw / 2;
               const label = (
                 <G>
-                  <SvgText x={cx} y={H - BOTTOM + 12} fontSize={9} fill={c.inkMuted} textAnchor="middle">
+                  <SvgText x={cx} y={H - BOTTOM + 13} fontSize={12} fill={c.inkMuted} textAnchor="middle">
                     {s.code}
                   </SvgText>
-                  <SvgText x={cx} y={H - BOTTOM + 23} fontSize={8} fill={c.inkFaint} textAnchor="middle">
+                  <SvgText x={cx} y={H - BOTTOM + 26} fontSize={12} fill={c.inkFaint} textAnchor="middle">
                     {`${s.credits}cr`}
                   </SvgText>
                 </G>
@@ -96,7 +102,7 @@ export function TermScores({ rows }: { rows: TranscriptRow[] }) {
                     <SvgText
                       x={cx}
                       y={yAt(5)}
-                      fontSize={8}
+                      fontSize={12}
                       fill={c.inkFaint}
                       textAnchor="middle"
                       rotation={-90}
@@ -124,13 +130,13 @@ export function TermScores({ rows }: { rows: TranscriptRow[] }) {
                   />
                   <SvgText
                     x={cx}
-                    y={TOP + plotH - h - 3}
-                    fontSize={9}
+                    y={TOP + plotH - h - 4}
+                    fontSize={12}
                     fontWeight="bold"
                     fill={failed ? c.danger : c.ink}
                     textAnchor="middle"
                   >
-                    {s.score.toFixed(1)}
+                    {failed ? `${s.score.toFixed(1)} ✕` : s.score.toFixed(1)}
                   </SvgText>
                   {label}
                 </G>
@@ -150,24 +156,32 @@ export function TermScores({ rows }: { rows: TranscriptRow[] }) {
           </Svg>
         ) : null}
       </View>
-      {gpa != null ? (
-        <Text className="mt-1 text-[10px] text-ink-faint dark:text-ink-faint-dark">
-          Dashed line: term GPA
+      <View className="mt-1 flex-row flex-wrap gap-x-3 gap-y-1">
+        {gpa != null ? (
+          <Text className="text-label text-ink-faint dark:text-ink-faint-dark">
+            Dashed line: term GPA
+          </Text>
+        ) : null}
+        {hasFailed ? (
+          <Text className="text-label text-danger dark:text-danger-dark">✕ outlined: not passed</Text>
+        ) : null}
+        <Text className="text-label text-ink-faint dark:text-ink-faint-dark">
+          Dashed box: not graded yet
         </Text>
-      ) : null}
+      </View>
     </View>
   );
 }
 
 function Figure({ label, value, meta }: { label: string; value: string; meta?: string }) {
   return (
-    <View className="flex-1 rounded-xl bg-raised px-2.5 py-2 dark:bg-raised-dark">
-      <Text className="text-[10px] text-ink-muted dark:text-ink-muted-dark">{label}</Text>
-      <Text className="mt-0.5 text-[13px] font-bold tabular-nums text-ink dark:text-ink-dark" numberOfLines={1}>
+    <View className="flex-1 rounded-sm bg-raised px-2.5 py-2 dark:bg-raised-dark">
+      <Text className="text-label text-ink dark:text-ink-dark">{label}</Text>
+      <Text className="mt-0.5 text-callout font-semibold tabular-nums text-ink dark:text-ink-dark" numberOfLines={1}>
         {value}
       </Text>
       {meta ? (
-        <Text className="text-[10px] text-ink-faint dark:text-ink-faint-dark" numberOfLines={1}>
+        <Text className="text-label text-ink dark:text-ink-dark" numberOfLines={1}>
           {meta}
         </Text>
       ) : null}

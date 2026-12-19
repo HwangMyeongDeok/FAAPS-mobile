@@ -10,14 +10,15 @@
  * - Icon lucide-react-native. Không gradient, không neon.
  */
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
 import { AlertTriangle, CheckCircle2, Search, X } from "lucide-react-native";
 
 import type { CurriculumCourse, CurriculumPlan, PlanSemester } from "@/types";
 import { type EditorCourseRow } from "../format";
 
-import { useThemeColors } from "@/theme/colors";
-const FPT_ORANGE = "#F37021";
+import { useThemeColors, BRAND } from "@/theme/colors";
+const FPT_ORANGE = BRAND;
 const MUTED = "#6B7280";
 const SUCCESS = "#10B981";
 const WARNING_BG = "#FEF3E2";

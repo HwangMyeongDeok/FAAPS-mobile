@@ -2,3 +2,14 @@
 {"ts":1796917998,"session_id":"b72b0a24","ide":"cursor","task_type":"implement","tokens_used":2800,"tokens_baseline":22000,"files_consulted":1600,"files_avoided":700,"graph_hits":9}
 {"ts":1796924696,"session_id":"fc290a8c","ide":"cursor","task_type":"refactor","tokens_used":900,"tokens_baseline":6000,"files_consulted":700,"files_avoided":300,"graph_hits":3}
 {"ts":1796946241,"session_id":"efe62067","ide":"cursor","task_type":"implement","tokens_used":3100,"tokens_baseline":21000,"files_consulted":2100,"files_avoided":800,"graph_hits":11}
+{"ts":1797274425,"session_id":"cc5b7533","ide":"cursor","task_type":"review","tokens_used":38000,"tokens_baseline":60500,"files_consulted":32,"files_avoided":89,"graph_hits":2}
+{"ts":1797334202,"session_id":"e5a9c38c","ide":"antigravity","task_type":"review","tokens_used":26000,"tokens_baseline":38000,"files_consulted":26,"files_avoided":50,"graph_hits":2}
+{"ts":1797335861,"session_id":"4f218e4a","ide":"antigravity","task_type":"refactor","tokens_used":30000,"tokens_baseline":40000,"files_consulted":40,"files_avoided":60,"graph_hits":2}
+{"ts":1797339839,"session_id":"f9faaa1c","ide":"cursor","task_type":"refactor","tokens_used":48000,"tokens_baseline":96000,"files_consulted":14,"files_avoided":0,"graph_hits":0}
+{"ts":1797340942,"session_id":"df292142","ide":"cursor","task_type":"refactor","tokens_used":62000,"tokens_baseline":124000,"files_consulted":21,"files_avoided":0,"graph_hits":0}
+{"ts":1797341787,"session_id":"53245084","ide":"cursor","task_type":"ui-polish","tokens_used":5800,"tokens_baseline":9000,"files_consulted":11,"files_avoided":4,"graph_hits":9}
+{"ts":1797344600,"session_id":"6891e54a","ide":"cursor","task_type":"ui-polish","tokens_used":92000,"tokens_baseline":165000,"files_consulted":24000,"files_avoided":49000,"graph_hits":12}
+{"ts":1797346516,"session_id":"642bf614","ide":"cursor","task_type":"ui","tokens_used":7200,"tokens_baseline":41000,"files_consulted":5,"files_avoided":9,"graph_hits":3}
+{"ts":1797350405,"session_id":"0afae67a","ide":"antigravity","task_type":"general","tokens_used":1600,"tokens_baseline":150000,"files_consulted":3,"files_avoided":300,"graph_hits":3}
+{"ts":1797350510,"session_id":"22e191af","ide":"antigravity","task_type":"general","tokens_used":700,"tokens_baseline":1000,"files_consulted":5,"files_avoided":0,"graph_hits":0}
+{"ts":1797356608,"session_id":"cc5f1f2d","ide":"antigravity","task_type":"general","tokens_used":8000,"tokens_baseline":182500,"files_consulted":8,"files_avoided":357,"graph_hits":5}

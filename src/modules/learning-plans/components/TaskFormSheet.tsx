@@ -5,7 +5,8 @@
  * whole plan (a new version), which the caller does in `onSubmit`.
  */
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { View } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
 
 import { AppButton } from "@/components/ui/AppButton";
 import { Sheet } from "@/components/ui";

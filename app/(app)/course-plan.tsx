@@ -12,14 +12,15 @@
  * task list, i.e. saves a new version.
  */
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { BookX, ClipboardList, History, Plus } from "lucide-react-native";
 import { useIsMutating } from "@tanstack/react-query";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
-import { EmptyBlock, ErrorBlock } from "@/components/feedback";
+import { EmptyState, ErrorState, LoadingBlock } from "@/components/ui/states";
 import { Progress } from "@/components/ui/progress";
 import { AppButton } from "@/components/ui/AppButton";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -34,7 +35,6 @@ import { useCurriculumCourses } from "@/modules/curriculum/hooks/useGroupedCours
 import {
   MAX_TASKS,
   ORANGE,
-  ORANGE_DEEP,
   draftToInput,
   progressLabel,
   progressOf,
@@ -173,13 +173,13 @@ export default function CoursePlanScreen() {
 
   const renderGroup = (title: string, group: CoursePlanTask[], empty: string) => (
     <View className="mt-5">
-      <Text className="mb-2 text-[13px] font-bold text-ink dark:text-ink-dark">
+      <Text className="mb-2 text-body font-bold text-ink dark:text-ink-dark">
         {title} ({group.length})
       </Text>
       {group.length === 0 ? (
-        <Text className="text-[12px] text-ink-faint dark:text-ink-faint-dark">{empty}</Text>
+        <Text className="text-caption text-ink-faint dark:text-ink-faint-dark">{empty}</Text>
       ) : (
-        <View className="overflow-hidden rounded-2xl border border-line dark:border-line-dark">
+        <View className="overflow-hidden rounded-md border border-line dark:border-line-dark">
           {group.map((task, i) => (
             <TaskItem
               key={task.id}
@@ -219,21 +219,21 @@ export default function CoursePlanScreen() {
               accessibilityRole="button"
               accessibilityLabel="Version history"
               hitSlop={10}
-              className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+              className="h-11 w-11 items-center justify-center rounded-full active:bg-raised dark:active:bg-raised-dark"
             >
-              <MaterialCommunityIcons name="history" size={22} color={c.inkMuted} />
+              <History size={22} color={c.inkMuted} />
             </Pressable>
           ) : undefined
         }
       />
 
       {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={ORANGE} />
+        <View className="px-5 pt-6">
+          <LoadingBlock rows={4} message="Loading your learning plan…" />
         </View>
       ) : plans.isError && !plans.data ? (
         <View className="px-5 pt-6">
-          <ErrorBlock
+          <ErrorState
             title="Unable to load your learning plans"
             message={apiErrorMessage(plans.error, "Check your connection and try again.")}
             retryLabel="Try again"
@@ -242,8 +242,8 @@ export default function CoursePlanScreen() {
         </View>
       ) : unknownCourse ? (
         <View className="px-5 pt-6">
-          <EmptyBlock
-            icon="book-off-outline"
+          <EmptyState
+            icon={<BookX size={24} color={c.brand} />}
             title="Course not found"
             message="This course is not in your curriculum, so it cannot have a learning plan."
           />
@@ -262,28 +262,28 @@ export default function CoursePlanScreen() {
           {plan ? (
             <>
               {plan.header.learningGoal ? (
-                <View className="mb-4 rounded-2xl bg-brand-tint px-3.5 py-3 dark:bg-brand-tint-dark">
-                  <Text className="text-[10px] font-bold uppercase" style={{ color: ORANGE_DEEP }}>
+                <View className="mb-4 rounded-md bg-brand-tint px-3.5 py-3 dark:bg-brand-tint-dark">
+                  <Text className="text-label font-bold uppercase text-brand-ink dark:text-brand-ink-dark">
                     Learning goal
                   </Text>
-                  <Text className="mt-1 text-[12px] leading-[17px] text-ink dark:text-ink-dark">
+                  <Text className="mt-1 text-caption leading-5 text-ink dark:text-ink-dark">
                     {plan.header.learningGoal}
                   </Text>
                 </View>
               ) : null}
 
               <View className="flex-row items-center justify-between">
-                <Text className="text-[13px] font-bold text-ink dark:text-ink-dark">
+                <Text className="text-body font-bold text-ink dark:text-ink-dark">
                   Progress · version {plan.header.version}
                 </Text>
-                <Text className="text-[13px] font-bold tabular-nums" style={{ color: ORANGE }}>
+                <Text className="text-body font-bold tabular-nums text-brand-ink dark:text-brand-ink-dark">
                   {percent}%
                 </Text>
               </View>
               <View className="mt-2">
                 <Progress value={percent} color="primary" />
               </View>
-              <Text className="mt-1.5 text-[11px] tabular-nums text-ink-muted dark:text-ink-muted-dark">
+              <Text className="mt-1.5 text-label tabular-nums text-ink-muted dark:text-ink-muted-dark">
                 {progressLabel(completed, total)}
               </Text>
 
@@ -292,7 +292,7 @@ export default function CoursePlanScreen() {
                   label="New task"
                   onPress={openAdd}
                   disabled={busy || tasks.length >= MAX_TASKS}
-                  icon={<MaterialCommunityIcons name="plus" size={18} color="#FFFFFF" />}
+                  icon={<Plus size={18} color={c.onBrandFill} />}
                 />
               </View>
 
@@ -309,13 +309,13 @@ export default function CoursePlanScreen() {
                 "Nothing completed yet — check off a task above to see it here.",
               )}
 
-              <Text className="mt-4 text-[11px] text-ink-faint dark:text-ink-faint-dark">
+              <Text className="mt-4 text-label text-ink-faint dark:text-ink-faint-dark">
                 Overdue tasks are highlighted in red so nothing slips past its deadline.
               </Text>
             </>
           ) : (
-            <EmptyBlock
-              icon="clipboard-text-clock-outline"
+            <EmptyState
+              icon={<ClipboardList size={24} color={c.brand} />}
               title="No tasks yet"
               message="Break the course into steps with a deadline and a study link each."
               actionLabel="First task"

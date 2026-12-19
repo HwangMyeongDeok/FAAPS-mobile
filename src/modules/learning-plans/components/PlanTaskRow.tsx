@@ -5,7 +5,8 @@
  * link. In edit mode it also shows move up/down, edit and delete. A
  * read-only row (an old version) has no checkbox action.
  */
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { toast } from "@/lib/toast";

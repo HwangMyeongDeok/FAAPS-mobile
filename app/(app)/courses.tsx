@@ -4,25 +4,33 @@
  */
 
 import { useCallback, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  TextInput,
-  View,
-} from "react-native";
+import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Search, X } from "lucide-react-native";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
-import { EmptyBlock, ErrorBlock } from "@/components/feedback";
+import { EmptyState, ErrorState } from "@/components/ui/states";
+import { Input } from "@/components/ui/input";
+import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
 import { useCourses } from "@/lib/queries/course";
 import { CourseDetailSheet } from "@/modules/curriculum";
 import { CourseListItem, useDebounce } from "@/modules/courses";
 import type { Course } from "@/types/course";
+import { useThemeColors } from "@/theme/colors";
+
+/** Skeleton rows that keep the list's shape while the first page loads. */
+function CourseListSkeleton() {
+  return (
+    <View accessibilityRole="progressbar" accessibilityLabel="Loading courses" className="gap-2">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <SkeletonBlock key={i} height={76} radius={12} />
+      ))}
+    </View>
+  );
+}
 
 export default function CoursesScreen() {
+  const c = useThemeColors();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
 
@@ -53,6 +61,8 @@ export default function CoursesScreen() {
     setSelectedCourseId(course.id);
   }, []);
 
+  const clearSearch = useCallback(() => setSearchQuery(""), []);
+
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
       <ScreenHeader
@@ -62,31 +72,38 @@ export default function CoursesScreen() {
       />
 
       <View className="px-5 pb-3 pt-3">
-        <View className="flex-row items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2 dark:border-line-dark dark:bg-surface-dark">
-          <MaterialCommunityIcons name="magnify" size={20} color="#6B7280" />
-          <TextInput
-            className="flex-1 text-sm text-ink dark:text-ink-dark"
-            placeholder="Search by course code or name..."
-            placeholderTextColor="#6B7280"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {searchQuery.length > 0 && (
-            <Pressable onPress={() => setSearchQuery("")} hitSlop={8} className="active:opacity-60">
-              <MaterialCommunityIcons name="close-circle" size={18} color="#6B7280" />
-            </Pressable>
-          )}
-        </View>
+        <Input
+          accessibilityLabel="Search courses"
+          placeholder="Search by course code or name…"
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          leftElement={<Search size={20} color={c.inkMuted} />}
+          rightElement={
+            searchQuery.length > 0 ? (
+              <Pressable
+                onPress={clearSearch}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Clear the search"
+                className="active:opacity-60"
+              >
+                <X size={18} color={c.inkMuted} />
+              </Pressable>
+            ) : undefined
+          }
+        />
       </View>
 
       {isError && !isLoading ? (
         <View className="flex-1 px-5 pt-2">
-          <ErrorBlock
+          <ErrorState
             title="Could not load the course list"
             message="Check your connection and try again."
-            onRetry={() => refetch()}
+            onRetry={() => void refetch()}
+            retrying={isRefetching}
           />
         </View>
       ) : (
@@ -95,45 +112,49 @@ export default function CoursesScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
           ItemSeparatorComponent={() => <View className="h-2" />}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          initialNumToRender={8}
+          windowSize={7}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
               onRefresh={() => {
                 void refetch();
               }}
-              tintColor="#F37021"
+              tintColor={c.brand}
             />
           }
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.5}
           ListFooterComponent={
             isFetchingNextPage ? (
-              <View className="items-center py-6">
-                <ActivityIndicator color="#F37021" />
+              <View className="gap-2 pt-2">
+                <SkeletonBlock height={76} radius={12} />
+                <SkeletonBlock height={76} radius={12} />
               </View>
             ) : undefined
           }
           ListEmptyComponent={
-            !isLoading ? (
-              <EmptyBlock
-                icon="book-search-outline"
+            isLoading ? (
+              <CourseListSkeleton />
+            ) : (
+              <EmptyState
+                icon={<Search size={24} color={c.inkMuted} />}
+                muted
                 title="No courses found"
                 message={
                   searchQuery
                     ? `Nothing matches "${searchQuery}". Try another code or name.`
                     : "The catalogue is empty right now."
                 }
+                actionLabel={searchQuery ? "Clear search" : undefined}
+                onAction={searchQuery ? clearSearch : undefined}
               />
-            ) : undefined
+            )
           }
           renderItem={({ item }) => <CourseListItem course={item} onPress={handleCoursePress} />}
         />
-      )}
-
-      {isLoading && (
-        <View className="absolute inset-0 items-center justify-center bg-ground/60 dark:bg-ground-dark/60">
-          <ActivityIndicator color="#F37021" size="large" />
-        </View>
       )}
 
       <CourseDetailSheet courseId={selectedCourseId} onClose={() => setSelectedCourseId(null)} />

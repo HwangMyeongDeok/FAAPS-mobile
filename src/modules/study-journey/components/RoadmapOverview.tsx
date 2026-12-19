@@ -6,7 +6,8 @@
  * cells out in a responsive grid; mobile scrolls them horizontally so every
  * figure stays readable on a phone.
  */
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 import { useThemeColors } from "@/theme/colors";
 import type { AiRoadmap } from "@/types/ai";

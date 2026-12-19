@@ -5,14 +5,16 @@
  * - Card trắng #FFFFFF, bo góc 16px, viền #E5E7EB, shadow nhẹ.
  * - Cam FPT #F37021 làm accent duy nhất.
  */
-import { Pressable, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
+import { ChevronRight } from "lucide-react-native";
 
 import { AppBadge } from "@/components/ui/AppBadge";
 import { AppCard } from "@/components/ui/AppCard";
 import { Progress } from "@/components/ui/progress";
 import type { CourseLearningPlan } from "@/types/course-learning-plan";
-import { ORANGE, progressLabel, progressOf } from "../format";
+import { progressLabel, progressOf } from "../format";
+import { useThemeColors } from "@/theme/colors";
 
 interface PlanCardProps {
   plan: CourseLearningPlan;
@@ -20,6 +22,7 @@ interface PlanCardProps {
 }
 
 export function PlanCard({ plan, onPress }: PlanCardProps) {
+  const c = useThemeColors();
   const { header, tasks } = plan;
   const { completed, total, percent } = progressOf(tasks);
   const isDone = total > 0 && completed === total;
@@ -37,7 +40,7 @@ export function PlanCard({ plan, onPress }: PlanCardProps) {
           <View
             className="h-11 w-11 items-center justify-center rounded-xl bg-brand-tint dark:bg-brand-tint-dark"
           >
-            <Text className="text-[13px]" style={{ color: ORANGE, fontWeight: "700" }}>
+            <Text className="text-[13px] font-bold text-brand-ink dark:text-brand-ink-dark">
               {header.courseCode}
             </Text>
           </View>
@@ -74,14 +77,14 @@ export function PlanCard({ plan, onPress }: PlanCardProps) {
         </View>
 
         <View className="mt-2 flex-row items-center justify-between">
-          <Text className="text-[11px] text-ink-muted tabular-nums dark:text-ink-muted-dark">
+          <Text className="text-label text-ink-muted tabular-nums dark:text-ink-muted-dark">
             {progressLabel(completed, total)}
           </Text>
           <View className="flex-row items-center gap-1">
-            <Text className="text-[11px] text-ink-faint dark:text-ink-faint-dark">
+            <Text className="text-label text-ink-faint dark:text-ink-faint-dark">
               Open plan
             </Text>
-            <MaterialCommunityIcons name="chevron-right" size={14} color="#9CA3AF" />
+            <ChevronRight size={14} color={c.inkFaint} />
           </View>
         </View>
       </AppCard>

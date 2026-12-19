@@ -11,7 +11,8 @@
  * screen behind it would fail with the same network error, so letting the
  * user through would only produce a confusing empty app.
  */
-import { Platform, Text, View } from "react-native";
+import { Platform, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isDevice } from "expo-device";
 import { WifiOff } from "lucide-react-native";
@@ -46,17 +47,17 @@ export function LoopbackBanner() {
           <WifiOff size={28} color={c.brand} />
         </View>
         <Text
-          className="mt-5 text-center text-lg text-ink dark:text-ink-dark"
-          style={{ fontWeight: "700" }}
+          accessibilityRole="header"
+          className="mt-5 text-center text-title text-ink dark:text-ink-dark"
         >
           {missing ? "Backend URL is not configured" : "Cannot reach the backend"}
         </Text>
-        <Text className="mt-2 text-center text-sm leading-5 text-ink-muted dark:text-ink-muted-dark">
+        <Text className="mt-2 text-center text-body leading-6 text-ink-muted dark:text-ink-muted-dark">
           {missing
             ? "Set EXPO_PUBLIC_API_BASE_URL in your .env file, then restart the app."
             : `The app is pointing at ${apiBaseUrl}, which is this phone itself. Use your computer's LAN IP instead (for example http://192.168.1.10:8080).`}
         </Text>
-        <Text className="mt-4 text-center text-xs text-ink-muted dark:text-ink-muted-dark">
+        <Text className="mt-4 text-center text-caption text-ink-muted dark:text-ink-muted-dark">
           Physical device? Use the computer{"\u2019"}s LAN IP and make sure both are on the same Wi-Fi.
         </Text>
       </View>

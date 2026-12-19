@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ActivityIndicator, Pressable, ScrollView, Text, useColorScheme, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import {
   advisorKeys,
   useAdvisingRequestDetail,
@@ -12,7 +14,9 @@ import {
 import type { AdvisingMessage, AdvisingRequest } from "@/types";
 import { apiErrorMessage } from "@/lib/apiError";
 import { confirmAction } from "@/lib/confirm";
-import { ORANGE, STATUS_LABEL, initials, isClosedTicket, timeAgo } from "../format";
+import { hapticWarning } from "@/lib/haptics";
+import { useThemeColors } from "@/theme/colors";
+import { STATUS_LABEL, initials, isClosedTicket, timeAgo } from "../format";
 
 interface ThreadProps {
   request: AdvisingRequest;
@@ -35,7 +39,6 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
   const { data: detail, isLoading, isError, refetch } = useAdvisingRequestDetail(request.id);
   const cancel = useCancelAdvisingRequest(request.id);
   const [error, setError] = useState<string | null>(null);
-  const isDark = useColorScheme() === "dark";
 
   // The polled detail is the source of truth: the advisor can reply or close
   // the ticket while it is open on screen.
@@ -59,13 +62,14 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
       "Cancel ticket",
     );
     if (!ok) return;
+    hapticWarning();
     setError(null);
     cancel.mutate(undefined, {
       onError: (err) => setError(apiErrorMessage(err, "Could not cancel the ticket. Please try again.")),
     });
   };
 
-  const label = "mb-1.5 text-[11px] font-bold uppercase text-ink-muted dark:text-ink-muted-dark";
+  const label = "mb-1.5 text-label text-ink-muted dark:text-ink-muted-dark";
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
@@ -74,11 +78,8 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
         subtitle={`${statusLabel} · ${ticket.advisorName || "Waiting for an advisor"}`}
         onBack={onBack}
         right={
-          <View
-            className="h-10 w-10 items-center justify-center rounded-full"
-            style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFE5D4" }}
-          >
-            <Text className="text-sm font-bold" style={{ color: isDark ? "#FFA371" : "#B45309" }}>
+          <View className="h-10 w-10 items-center justify-center rounded-full bg-brand-tint dark:bg-brand-tint-dark">
+            <Text className="text-callout font-semibold text-brand-ink dark:text-brand-ink-dark">
               {initials(ticket.advisorName || "AD")}
             </Text>
           </View>
@@ -86,22 +87,24 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
       />
 
       {isLoading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={ORANGE} />
+        <View className="flex-1 px-5 pt-6">
+          <LoadingBlock rows={3} message="Loading this ticket…" />
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 }}>
           {isError && !detail ? (
-            <Pressable onPress={() => void refetch()} className="mb-4 active:opacity-70">
-              <Text className="text-sm text-red-700 dark:text-red-300">
-                Could not load this ticket. Tap to try again.
-              </Text>
-            </Pressable>
+            <View className="mb-4">
+              <ErrorState
+                title="Could not load this ticket"
+                onRetry={() => void refetch()}
+                retryLabel="Try again"
+              />
+            </View>
           ) : null}
 
           <Text className={label}>Your question</Text>
-          <View className="mb-5 rounded-2xl border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
-            <Text className="text-[14px] leading-5 text-ink dark:text-ink-dark">
+          <View className="mb-5 rounded-md border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
+            <Text className="text-callout text-ink dark:text-ink-dark">
               {ticket.description || "—"}
             </Text>
           </View>
@@ -109,8 +112,8 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
           {closed && ticket.resolutionSummary ? (
             <>
               <Text className={label}>{ticket.status === "REJECTED" ? "Advisor note" : "Advisor comment"}</Text>
-              <View className="mb-5 rounded-2xl border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
-                <Text className="text-[14px] leading-5 text-ink dark:text-ink-dark">
+              <View className="mb-5 rounded-md border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
+                <Text className="text-callout text-ink dark:text-ink-dark">
                   {ticket.resolutionSummary}
                 </Text>
               </View>
@@ -125,11 +128,11 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
               ))}
             </>
           ) : !closed ? (
-            <View className="rounded-2xl bg-brand-tint px-4 py-3 dark:bg-brand-tint-dark">
-              <Text className="text-[13px] font-semibold text-brand-ink dark:text-brand-ink-dark">
+            <View className="rounded-md bg-brand-tint px-4 py-3 dark:bg-brand-tint-dark">
+              <Text className="text-callout font-semibold text-brand-ink dark:text-brand-ink-dark">
                 Waiting for your advisor
               </Text>
-              <Text className="mt-1 text-xs leading-4 text-brand-ink dark:text-brand-ink-dark">
+              <Text className="mt-1 text-caption text-brand-ink dark:text-brand-ink-dark">
                 Your advisor will reply here in writing. If you need a live 1-on-1 discussion, book an
                 appointment below.
               </Text>
@@ -139,14 +142,17 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
       )}
 
       {error ? (
-        <View className="border-t border-line bg-red-50 px-4 py-2 dark:border-line-dark dark:bg-red-950/40">
-          <Text className="text-xs text-red-700 dark:text-red-300">{error}</Text>
+        <View
+          accessibilityRole="alert"
+          className="border-t border-line bg-danger-tint px-4 py-2 dark:border-line-dark dark:bg-danger-tint-dark"
+        >
+          <Text className="text-caption text-danger dark:text-danger-dark">{error}</Text>
         </View>
       ) : null}
 
       {closed ? (
         <View className="border-t border-line bg-surface px-4 py-4 dark:border-line-dark dark:bg-surface-dark">
-          <Text className="text-center text-xs text-ink-muted dark:text-ink-muted-dark">
+          <Text className="text-center text-caption text-ink-muted dark:text-ink-muted-dark">
             This ticket is {statusLabel.toLowerCase()}.
           </Text>
         </View>
@@ -154,7 +160,7 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
         <View className="gap-1 border-t border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
           {onBook || onOpenAppointments ? (
             <View className="flex-row items-center justify-between gap-3">
-              <Text className="flex-1 text-xs text-ink-muted dark:text-ink-muted-dark">
+              <Text className="flex-1 text-caption text-ink-muted dark:text-ink-muted-dark">
                 {ticket.linkedAppointmentId
                   ? "An appointment is booked for this ticket."
                   : "Need to talk it through? Book a session about this ticket."}
@@ -162,10 +168,13 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
               <Pressable
                 onPress={() => (ticket.linkedAppointmentId ? onOpenAppointments?.() : onBook?.(ticket))}
                 accessibilityRole="button"
+                accessibilityLabel={
+                  ticket.linkedAppointmentId ? "View the appointment" : "Book an appointment"
+                }
                 hitSlop={8}
-                className="active:opacity-70"
+                className="min-h-[44px] justify-center active:opacity-70"
               >
-                <Text className="text-xs font-bold" style={{ color: ORANGE }}>
+                <Text className="text-caption font-semibold text-brand-ink dark:text-brand-ink-dark">
                   {ticket.linkedAppointmentId ? "View appointment" : "Book appointment"}
                 </Text>
               </Pressable>
@@ -176,10 +185,11 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
             disabled={cancel.isPending}
             accessibilityRole="button"
             accessibilityLabel="Cancel this ticket"
+            accessibilityState={{ disabled: cancel.isPending, busy: cancel.isPending }}
             hitSlop={8}
-            className="self-start py-1 active:opacity-70"
+            className="min-h-[44px] justify-center self-start active:opacity-70"
           >
-            <Text className="text-[11px] font-semibold text-ink-faint underline dark:text-ink-faint-dark">
+            <Text className="text-label font-semibold text-ink-faint underline dark:text-ink-faint-dark">
               {cancel.isPending ? "Cancelling…" : "Cancel ticket"}
             </Text>
           </Pressable>
@@ -189,7 +199,13 @@ export function Thread({ request, onBack, onBook, onOpenAppointments }: ThreadPr
   );
 }
 
-/** One chat bubble — student right/orange, advisor left/white. */
+/**
+ * One chat bubble.
+ *
+ * The student's own message used to be white on #F37021 (2.93:1). It is now
+ * brand orange with the dark ink label (6.16:1), matching the primary button;
+ * the advisor's reply is a neutral surface with a hairline.
+ */
 export function Bubble({
   message,
   studentId,
@@ -197,33 +213,33 @@ export function Bubble({
   message: AdvisingMessage;
   studentId: string;
 }) {
-  const isDark = useColorScheme() === "dark";
+  const c = useThemeColors();
   const mine = message.senderId === studentId;
   return (
     <View className={`mb-2 flex-row ${mine ? "justify-end" : "justify-start"}`}>
       <View
-        className="max-w-[82%] rounded-2xl px-4 py-3"
+        className="max-w-[82%] rounded-md px-4 py-3"
         style={
           mine
-            ? { backgroundColor: ORANGE, borderBottomRightRadius: 6 }
+            ? { backgroundColor: c.brandFill, borderBottomRightRadius: 4 }
             : {
-                backgroundColor: isDark ? "#1B1815" : "#FFFFFF",
-                borderBottomLeftRadius: 6,
+                backgroundColor: c.surface,
+                borderBottomLeftRadius: 4,
                 borderWidth: 1,
-                borderColor: isDark ? "#302A24" : "#E5E7EB",
+                borderColor: c.line,
               }
         }
       >
         <Text
-          className="text-[14px] leading-5"
-          style={{ color: mine ? "#FFFFFF" : isDark ? "#F7F2EC" : "#1A1A1A" }}
+          className="text-callout"
+          style={{ color: mine ? c.onBrandFill : c.ink }}
         >
           {message.content}
         </Text>
         <Text
-          className="mt-1 text-[10px]"
+          className="mt-1 text-label"
           style={{
-            color: mine ? "rgba(255,255,255,0.78)" : isDark ? "#7D746C" : "#6B7280",
+            color: mine ? c.onBrandFill : c.inkFaint,
             textAlign: mine ? "right" : "left",
           }}
         >

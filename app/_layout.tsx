@@ -1,5 +1,12 @@
 import "../global.css";
 
+import {
+  BeVietnamPro_400Regular,
+  BeVietnamPro_500Medium,
+  BeVietnamPro_600SemiBold,
+  BeVietnamPro_700Bold,
+  useFonts,
+} from "@expo-google-fonts/be-vietnam-pro";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -18,6 +25,7 @@ import { toast } from "@/lib/toast";
 import { apiErrorMessage, apiErrorStatus } from "@/lib/apiError";
 import { colorsFor } from "@/theme/colors";
 import { LoopbackBanner } from "@/components/LoopbackBanner";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { Toaster } from "@/components/Toaster";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -30,6 +38,16 @@ export default function RootLayout() {
   const setSystemScheme = useThemeStore((s) => s.setSystemScheme);
   const scheme = useThemeScheme();
   const palette = colorsFor(scheme);
+
+  // Be Vietnam Pro is the only family: hold the splash until every weight
+  // is registered, otherwise the first screen flashes the system font.
+  const [fontsLoaded, fontError] = useFonts({
+    BeVietnamPro_400Regular,
+    BeVietnamPro_500Medium,
+    BeVietnamPro_600SemiBold,
+    BeVietnamPro_700Bold,
+  });
+  const fontsReady = fontsLoaded || fontError != null;
 
   // Dùng useRef để chặn việc gọi hydrate 2 lần trong React 18 Strict Mode
   const hasHydrated = useRef(false);
@@ -54,10 +72,10 @@ export default function RootLayout() {
   useEffect(() => onSessionExpired(() => markSessionExpired()), [markSessionExpired]);
 
   useEffect(() => {
-    if (status !== "unknown") {
+    if (status !== "unknown" && fontsReady) {
       void SplashScreen.hideAsync().catch(() => undefined);
     }
-  }, [status]);
+  }, [status, fontsReady]);
 
   // Global error reporting (the mobile equivalent of the web axios interceptor):
   // silent for the expected auth-bootstrap misses and for 400s, which forms show inline.
@@ -104,7 +122,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
         <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-        {status === "unknown" ? (
+        {status === "unknown" || !fontsReady ? (
           <View className="flex-1 items-center justify-center bg-ground dark:bg-ground-dark">
             <ActivityIndicator color={palette.brand} size="large" />
           </View>
@@ -114,6 +132,8 @@ export default function RootLayout() {
             <Stack.Screen name="(app)" />
           </Stack>
         )}
+        {/* One mount for the whole shell: every screen gets the offline notice. */}
+        <OfflineBanner />
         {/* Rendered last so the blocking overlay sits above the router. */}
         <LoopbackBanner />
         <Toaster />

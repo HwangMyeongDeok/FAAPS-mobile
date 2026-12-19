@@ -1,10 +1,10 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { AlertCircle, CalendarPlus, Check, X } from "lucide-react-native";
 
 import { AppCard } from "@/components/ui/AppCard";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
-import { ErrorBlock } from "@/components/feedback";
 import { StatusBadge } from "@/components/ui/status";
 import type { BookedAppointment } from "@/types";
 import { useThemeColors } from "@/theme/colors";
@@ -56,7 +56,7 @@ export function SessionsPanel({
         </View>
       ) : apptsError ? (
         <View className="mt-3">
-          <ErrorBlock
+          <ErrorState
             title="Could not load your appointments"
             message="Check your connection and try again."
             onRetry={onRetry}

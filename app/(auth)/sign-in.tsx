@@ -1,18 +1,13 @@
-import { LogIn, Sparkles } from "lucide-react-native";
+import { Eye, EyeOff, LogIn } from "lucide-react-native";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Platform, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { Redirect, router } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
-import { Badge, Button } from "@/components/ui";
+import { AppButton } from "@/components/ui/AppButton";
+import { Input } from "@/components/ui/input";
+import { ScreenContainer } from "@/components/ScreenContainer";
 import { isRoleSupportedByMobile } from "@/modules/auth";
 import { useAuthStore } from "@/stores/auth";
 import {
@@ -24,6 +19,7 @@ import {
   type LoginNotice,
 } from "@/lib/authErrors";
 import { openGoogleSignIn } from "@/modules/auth/google";
+import { hapticWarning } from "@/lib/haptics";
 import { useThemeColors } from "@/theme/colors";
 
 export default function SignIn() {
@@ -41,6 +37,7 @@ export default function SignIn() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<LoginNotice | null>(null);
 
   // A failed refresh lands here with an explanation, not silently. A refused
@@ -68,6 +65,7 @@ export default function SignIn() {
     if (loading) return;
     const mail = email.trim();
     if (!mail || !password) {
+      hapticWarning();
       setError({
         title: "Missing information",
         message: "Enter your email and password to continue.",
@@ -114,179 +112,161 @@ export default function SignIn() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark">
-      <View className="flex-1 px-6 py-8 justify-between">
-        {/* Top — branding */}
-        <View className="flex-1 items-center justify-center">
-          <View className="h-20 w-20 rounded-2xl bg-primary items-center justify-center mb-6 shadow-lg">
-            <Text className="text-3xl font-bold text-white">F</Text>
-          </View>
-          <Text className="text-3xl font-bold text-ink dark:text-ink-dark text-center">
-            FAAPS
-          </Text>
-          <Text className="text-base text-ink-muted dark:text-ink-muted-dark text-center mt-2">
+    <ScreenContainer dismissKeyboardOnTap>
+      <View className="flex-1 justify-between gap-8 py-6">
+        {/* Wordmark: the product's name and scope, no template logo tile. */}
+        <View className="pt-8">
+          <Text className="text-display text-ink dark:text-ink-dark">FAAPS</Text>
+          <Text className="mt-2 text-body text-ink-muted dark:text-ink-muted-dark">
             FPT AI Academic Planning System
           </Text>
-          <Text className="text-sm text-ink-muted dark:text-ink-muted-dark text-center mt-1">
+          <Text className="mt-1 text-caption text-ink-faint dark:text-ink-faint-dark">
             For FPT University HCMC students
           </Text>
-
-          {/* Feature pills */}
-          <View className="flex-row flex-wrap items-center justify-center gap-2 mt-6">
-            <Badge variant="secondary">
-              <View className="flex-row items-center gap-1">
-                <Sparkles size={12} color={c.ink} />
-                <Text>AI study planning</Text>
-              </View>
-            </Badge>
-            <Badge variant="secondary">1-on-1 advising</Badge>
-            <Badge variant="secondary">GPA tracking</Badge>
-          </View>
         </View>
 
-        {/* Bottom — sign-in card */}
         <View>
-          <View className="rounded-2xl bg-surface dark:bg-surface-dark border border-line dark:border-line-dark p-5">
-            <Text className="text-base font-semibold text-ink dark:text-ink-dark mb-2">
-              Sign in
-            </Text>
-            <Text className="text-sm text-ink-muted dark:text-ink-muted-dark leading-5 mb-5">
-              Use the FPT account issued to you. Your academic data stays in
-              sync with the FAP portal.
-            </Text>
+          <Text className="text-headline text-ink dark:text-ink-dark">Sign in</Text>
+          <Text className="mb-6 mt-1 text-callout text-ink-muted dark:text-ink-muted-dark">
+            Use the FPT account issued to you. Your academic data stays in sync
+            with the FAP portal.
+          </Text>
 
-            <Text className="text-xs font-semibold text-ink dark:text-ink-dark mb-1.5">
-              Email
-            </Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="student@fpt.edu.vn"
-              placeholderTextColor={c.inkFaint}
+          <Input
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="student@fpt.edu.vn"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            editable={!loading}
+            returnKeyType="next"
+            textContentType="emailAddress"
+          />
+
+          <View className="mt-4">
+            <Input
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Your password"
+              secureTextEntry={!showPassword}
               autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
               editable={!loading}
-              className="rounded-xl border border-line dark:border-line-dark bg-ground dark:bg-ground-dark px-3 py-3 text-sm text-ink dark:text-ink-dark"
+              onSubmitEditing={onSubmit}
+              returnKeyType="go"
+              textContentType="password"
+              rightElement={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                  onPress={() => setShowPassword((v) => !v)}
+                  hitSlop={12}
+                >
+                  {showPassword ? (
+                    <EyeOff size={18} color={c.inkMuted} />
+                  ) : (
+                    <Eye size={18} color={c.inkMuted} />
+                  )}
+                </Pressable>
+              }
             />
-
-            <Text className="text-xs font-semibold text-ink dark:text-ink-dark mb-1.5 mt-4">
-              Password
-            </Text>
-            <View className="flex-row items-center justify-between">
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Your password"
-                placeholderTextColor={c.inkFaint}
-                secureTextEntry
-                autoCapitalize="none"
-                editable={!loading}
-                onSubmitEditing={onSubmit}
-                returnKeyType="go"
-                className="flex-1 rounded-xl border border-line dark:border-line-dark bg-ground dark:bg-ground-dark px-3 py-3 text-sm text-ink dark:text-ink-dark"
-              />
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel="Forgot password?"
-                onPress={() => router.push("/(auth)/forgot-password")}
-                hitSlop={8}
-                className="ml-3 active:opacity-70"
-              >
-                <Text className="text-[13px] font-semibold text-brand-ink dark:text-brand-ink-dark">
-                  Forgot password?
-                </Text>
-              </Pressable>
-            </View>
-
-            {notice ? (
-              <View
-                className={`mt-4 rounded-xl px-3 py-2.5 ${
-                  notice.tone === "info"
-                    ? "bg-brand-tint dark:bg-brand-tint-dark"
-                    : "bg-red-50 dark:bg-red-950/40"
-                }`}
-              >
-                <Text
-                  className={`text-xs font-semibold ${
-                    notice.tone === "info"
-                      ? "text-brand-ink dark:text-brand-ink-dark"
-                      : "text-red-700 dark:text-red-300"
-                  }`}
-                >
-                  {notice.title}
-                </Text>
-                <Text
-                  className={`mt-0.5 text-xs leading-4 ${
-                    notice.tone === "info"
-                      ? "text-brand-ink dark:text-brand-ink-dark"
-                      : "text-red-700 dark:text-red-300"
-                  }`}
-                >
-                  {notice.message}
-                </Text>
-              </View>
-            ) : null}
-
-            <View className="mt-4">
-              <Button
-                label="Sign in"
-                variant="primary"
-                size="lg"
-                loading={loading}
-                leftIcon={<LogIn size={18} color="#fff" />}
-                onPress={onSubmit}
-              />
-            </View>
-
-            {/* The backend returns to `faaps://`, which only the installed app can open. */}
-            {Platform.OS !== "web" ? (
-              <>
-                <View className="my-4 flex-row items-center gap-3">
-                  <View className="h-px flex-1 bg-line dark:bg-line-dark" />
-                  <Text className="text-xs text-ink-muted dark:text-ink-muted-dark">or</Text>
-                  <View className="h-px flex-1 bg-line dark:bg-line-dark" />
-                </View>
-                <Button
-                  label="Continue with Google"
-                  variant="outline"
-                  size="lg"
-                  disabled={loading}
-                  leftIcon={<GoogleMark />}
-                  onPress={onGoogle}
-                />
-              </>
-            ) : null}
           </View>
 
-          {loading ? (
-            <View className="mt-4 items-center">
-              <ActivityIndicator color={c.brand} />
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Forgot password?"
+            onPress={() => router.push("/(auth)/forgot-password")}
+            hitSlop={8}
+            className="mt-3 self-end active:opacity-70"
+          >
+            <Text className="text-caption font-semibold text-brand-ink dark:text-brand-ink-dark">
+              Forgot password?
+            </Text>
+          </Pressable>
+
+          {notice ? (
+            <View
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              className={`mt-4 rounded-md px-3 py-3 ${
+                notice.tone === "info"
+                  ? "bg-brand-tint dark:bg-brand-tint-dark"
+                  : "bg-danger-tint dark:bg-danger-tint-dark"
+              }`}
+            >
+              <Text
+                className={`text-caption font-semibold ${
+                  notice.tone === "info"
+                    ? "text-brand-ink dark:text-brand-ink-dark"
+                    : "text-danger dark:text-danger-dark"
+                }`}
+              >
+                {notice.title}
+              </Text>
+              <Text
+                className={`mt-0.5 text-caption ${
+                  notice.tone === "info"
+                    ? "text-brand-ink dark:text-brand-ink-dark"
+                    : "text-danger dark:text-danger-dark"
+                }`}
+              >
+                {notice.message}
+              </Text>
             </View>
           ) : null}
 
-          <Text className="text-center text-xs text-ink-muted dark:text-ink-muted-dark mt-4">
-            By continuing, you agree to the FAAPS terms of use.
-          </Text>
+          <View className="mt-6">
+            <AppButton
+              label="Sign in"
+              variant="primary"
+              loading={loading}
+              icon={<LogIn size={18} color={c.onBrandFill} />}
+              onPress={onSubmit}
+            />
+          </View>
 
-          {/* Link sang màn hình đăng ký */}
-          <View className="mt-4 flex-row items-center justify-center gap-1.5">
-            <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">
+          {/* The backend returns to `faaps://`, which only the installed app can open. */}
+          {Platform.OS !== "web" ? (
+            <>
+              <View className="my-5 flex-row items-center gap-3">
+                <View className="h-px flex-1 bg-line dark:bg-line-dark" />
+                <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">or</Text>
+                <View className="h-px flex-1 bg-line dark:bg-line-dark" />
+              </View>
+              <AppButton
+                label="Continue with Google"
+                variant="outline"
+                disabled={loading}
+                icon={<GoogleMark />}
+                onPress={onGoogle}
+              />
+            </>
+          ) : null}
+
+          <View className="mt-6 flex-row items-center justify-center gap-1.5">
+            <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
               Don{"\u2019"}t have an account?
             </Text>
             <Pressable
               accessibilityRole="link"
+              accessibilityLabel="Create account"
               onPress={() => router.replace("/(auth)/register")}
               hitSlop={8}
             >
-              <Text className="text-[13px] font-semibold text-brand-ink dark:text-brand-ink-dark">
+              <Text className="text-caption font-semibold text-brand-ink dark:text-brand-ink-dark">
                 Create account
               </Text>
             </Pressable>
           </View>
+
+          <Text className="mt-4 text-center text-label text-ink-faint dark:text-ink-faint-dark">
+            By continuing, you agree to the FAAPS terms of use.
+          </Text>
         </View>
       </View>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }
 

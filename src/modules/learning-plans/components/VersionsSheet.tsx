@@ -5,7 +5,8 @@
  * the server but change nothing the student sees in the current plan.
  */
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { Sheet } from "@/components/ui";

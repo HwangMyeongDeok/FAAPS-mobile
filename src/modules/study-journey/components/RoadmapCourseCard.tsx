@@ -6,7 +6,8 @@
  * block of `CourseGuide`. Tapping the card opens the course detail sheet,
  * as the flow requires.
  */
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { AlertTriangle, Link2, Target } from "lucide-react-native";
 
 import { AppBadge } from "@/components/ui/AppBadge";

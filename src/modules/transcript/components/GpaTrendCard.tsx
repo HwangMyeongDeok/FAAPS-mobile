@@ -12,10 +12,10 @@
  * With one graded term the chart is a single point.
  */
 import { useMemo, useState } from "react";
-import { Pressable, Text, View, useColorScheme } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import Svg, { Circle, G, Line, Polyline, Rect, Text as SvgText } from "react-native-svg";
 
-import { cardShadow } from "@/lib/shadow";
 import { useThemeColors } from "@/theme/colors";
 import type { SemesterSummary } from "@/types";
 import {
@@ -39,10 +39,12 @@ const PAD_TOP = 14;
 const PAD_BOTTOM = 8;
 
 export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
-  const isDark = useColorScheme() === "dark";
   const c = useThemeColors();
-  const blue = isDark ? "#3987E5" : "#2A78D6";
-  const orange = isDark ? "#D95926" : "#F26F21";
+  // The two series are told apart by line style, not hue alone: the semester
+  // GPA is a dashed ink line, the cumulative GPA a solid brand line, and both
+  // are named in the legend.
+  const semesterLine = c.ink;
+  const orange = c.brandFill;
 
   const all = useMemo(() => trendPoints(semesters), [semesters]);
   const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("all");
@@ -55,12 +57,12 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
 
   if (all.length === 0) {
     return (
-      <Card isDark={isDark}>
+      <Card>
         <Header subtitle="Credits earned, semester GPA, and academic standing." />
-        <Text className="mt-4 text-center text-[13px] font-bold text-ink dark:text-ink-dark">
+        <Text className="mt-4 text-center text-callout font-semibold text-ink dark:text-ink-dark">
           No semester results yet
         </Text>
-        <Text className="mt-1 text-center text-[12px] leading-4 text-ink-muted dark:text-ink-muted-dark">
+        <Text className="mt-1 text-center text-caption text-ink-muted dark:text-ink-muted-dark">
           Import your transcript in Profile to see your semester breakdown.
         </Text>
       </Card>
@@ -91,10 +93,10 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
   );
 
   return (
-    <Card isDark={isDark}>
+    <Card>
       <View className="flex-row items-start justify-between">
         <Header subtitle="Credits earned, semester GPA, and academic standing." />
-        <Text className="text-[11px] font-semibold text-ink-muted dark:text-ink-muted-dark">
+        <Text className="text-label font-semibold text-ink-muted dark:text-ink-muted-dark">
           {points.length === all.length
             ? `${all.length} ${all.length === 1 ? "term" : "terms"}`
             : `${points.length} of ${all.length} terms`}
@@ -145,11 +147,16 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
                 key={r.key}
                 onPress={() => setRange(r.key)}
                 accessibilityRole="button"
+                accessibilityLabel={`Show ${r.label}`}
                 accessibilityState={{ selected: active }}
-                className="rounded-full border px-3 py-1.5 active:opacity-70"
-                style={{ borderColor: active ? orange : c.line, backgroundColor: active ? orange : "transparent" }}
+                className={`min-h-[44px] justify-center rounded-full border px-3 active:opacity-70 ${
+                  active ? "bg-brand-tint dark:bg-brand-tint-dark" : ""
+                }`}
+                style={{ borderColor: active ? c.brand : c.line }}
               >
-                <Text className="text-[11px] font-bold" style={{ color: active ? "#FFFFFF" : c.inkMuted }}>
+                <Text
+                  className={`text-label ${active ? "text-brand-ink dark:text-brand-ink-dark" : "text-ink-muted dark:text-ink-muted-dark"}`}
+                >
                   {r.label}
                 </Text>
               </Pressable>
@@ -159,10 +166,12 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
       ) : null}
 
       {/* GPA chart */}
-      <View className="mt-4 flex-row items-center justify-between">
-        <Text className="text-[12px] font-bold text-ink dark:text-ink-dark">GPA by term</Text>
+      <View className="mt-4 flex-row flex-wrap items-center justify-between gap-2">
+        <Text accessibilityRole="header" className="text-caption font-semibold text-ink dark:text-ink-dark">
+          GPA by term
+        </Text>
         <View className="flex-row items-center gap-3">
-          <Legend color={blue} label="Semester GPA" />
+          <Legend color={semesterLine} label="Semester GPA" dashed />
           <Legend color={orange} label="Cumulative" />
         </View>
       </View>
@@ -183,7 +192,7 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
                 />
               ))}
               {ticks.map((t) => (
-                <SvgText key={`l${t}`} x={2} y={yAt(t) - 3} fontSize={9} fill={c.inkFaint}>
+                <SvgText key={`l${t}`} x={2} y={yAt(t) - 4} fontSize={12} fill={c.inkFaint}>
                   {t}
                 </SvgText>
               ))}
@@ -198,7 +207,13 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
                 />
               ) : null}
               <Polyline points={line((p) => p.cumulative)} fill="none" stroke={orange} strokeWidth={2.5} />
-              <Polyline points={line((p) => p.gpa)} fill="none" stroke={blue} strokeWidth={2.5} />
+              <Polyline
+                points={line((p) => p.gpa)}
+                fill="none"
+                stroke={semesterLine}
+                strokeWidth={2.5}
+                strokeDasharray="6 4"
+              />
               {points.map((p, i) =>
                 p.cumulative != null ? (
                   <Circle key={`c${p.code}`} cx={xAt(i)} cy={yAt(p.cumulative)} r={3.5} fill={orange} />
@@ -211,7 +226,7 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
                     cx={xAt(i)}
                     cy={yAt(p.gpa)}
                     r={p.code === selected ? 6 : 4}
-                    fill={blue}
+                    fill={semesterLine}
                     stroke={c.surface}
                     strokeWidth={1.5}
                   />
@@ -240,9 +255,9 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
       </View>
 
       {focus ? (
-        <View className="mt-2 rounded-2xl bg-raised px-3.5 py-2.5 dark:bg-raised-dark">
-          <Text className="text-[12px] font-bold text-ink dark:text-ink-dark">{focus.name}</Text>
-          <Text className="mt-0.5 text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">
+        <View className="mt-2 rounded-sm bg-raised px-3.5 py-2.5 dark:bg-raised-dark">
+          <Text className="text-caption font-semibold text-ink dark:text-ink-dark">{focus.name}</Text>
+          <Text className="mt-0.5 text-label text-ink dark:text-ink-dark">
             Semester GPA {focus.gpa != null ? focus.gpa.toFixed(2) : "not graded yet"} · Cumulative{" "}
             {focus.cumulative != null ? focus.cumulative.toFixed(2) : "—"} · Credits earned {focus.earned} /{" "}
             {focus.enrolled}
@@ -252,8 +267,10 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
       ) : null}
 
       {/* Credits chart */}
-      <View className="mt-4 flex-row items-center justify-between">
-        <Text className="text-[12px] font-bold text-ink dark:text-ink-dark">Credits by term</Text>
+      <View className="mt-4 flex-row flex-wrap items-center justify-between gap-2">
+        <Text accessibilityRole="header" className="text-caption font-semibold text-ink dark:text-ink-dark">
+          Credits by term
+        </Text>
         <View className="flex-row items-center gap-3">
           <Legend color={orange} label="Earned" />
           <Legend color={c.line} label="Enrolled" />
@@ -280,13 +297,10 @@ export function GpaTrendCard({ semesters }: { semesters: SemesterSummary[] }) {
   );
 }
 
-function Card({ isDark, children }: { isDark: boolean; children: React.ReactNode }) {
+function Card({ children }: { children: React.ReactNode }) {
   return (
     <View className="px-5 pt-4">
-      <View
-        className="rounded-3xl border border-line bg-surface p-4 dark:border-line-dark dark:bg-surface-dark"
-        style={cardShadow(isDark)}
-      >
+      <View className="rounded-md border border-line bg-surface p-4 dark:border-line-dark dark:bg-surface-dark">
         {children}
       </View>
     </View>
@@ -296,21 +310,23 @@ function Card({ isDark, children }: { isDark: boolean; children: React.ReactNode
 function Header({ subtitle }: { subtitle: string }) {
   return (
     <View className="flex-1 pr-2">
-      <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">Semester Summary</Text>
-      <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">{subtitle}</Text>
+      <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
+        Semester summary
+      </Text>
+      <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">{subtitle}</Text>
     </View>
   );
 }
 
 function Tile({ label, value, meta, metaColor }: { label: string; value: string; meta: string; metaColor?: string }) {
   return (
-    <View className="min-w-[46%] flex-1 rounded-2xl bg-raised px-3 py-2.5 dark:bg-raised-dark">
-      <Text className="text-[10px] font-semibold text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
+    <View className="min-w-[46%] flex-1 rounded-sm bg-raised px-3 py-2.5 dark:bg-raised-dark">
+      <Text className="text-label text-ink dark:text-ink-dark" numberOfLines={1}>
         {label}
       </Text>
-      <Text className="mt-0.5 text-[18px] font-bold tabular-nums text-ink dark:text-ink-dark">{value}</Text>
+      <Text className="mt-0.5 text-headline tabular-nums text-ink dark:text-ink-dark">{value}</Text>
       <Text
-        className="text-[10px] text-ink-faint dark:text-ink-faint-dark"
+        className="text-label text-ink dark:text-ink-dark"
         style={metaColor ? { color: metaColor } : undefined}
         numberOfLines={1}
       >
@@ -320,11 +336,20 @@ function Tile({ label, value, meta, metaColor }: { label: string; value: string;
   );
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
+function Legend({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
   return (
     <View className="flex-row items-center gap-1">
-      <View className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
-      <Text className="text-[10px] text-ink-muted dark:text-ink-muted-dark">{label}</Text>
+      <View
+        className="rounded-full"
+        style={{
+          backgroundColor: dashed ? "transparent" : color,
+          borderColor: color,
+          borderWidth: dashed ? 1.5 : 0,
+          width: dashed ? 10 : 8,
+          height: dashed ? 3 : 8,
+        }}
+      />
+      <Text className="text-label text-ink-muted dark:text-ink-muted-dark">{label}</Text>
     </View>
   );
 }
@@ -342,23 +367,24 @@ function AxisLabels({
 }) {
   if (width === 0) return null;
   // Skip labels when they would overlap.
-  const every = Math.max(1, Math.ceil((points.length * 38) / width));
+  const every = Math.max(1, Math.ceil((points.length * 44) / width));
   return (
-    <View style={{ height: 16, width }}>
+    <View style={{ height: 18, width }}>
       {points.map((p, i) =>
         i % every === 0 || i === points.length - 1 ? (
           <Text
             key={p.code}
-            className="text-[9px] tabular-nums"
+            className="text-label tabular-nums text-ink-muted dark:text-ink-muted-dark"
             style={{
               position: "absolute",
-              left: xAt(i) - 20,
-              width: 40,
+              left: xAt(i) - 24,
+              width: 48,
               textAlign: "center",
               fontWeight: p.code === selected ? "700" : "400",
             }}
+            numberOfLines={1}
           >
-            <Text className="text-ink-muted dark:text-ink-muted-dark">{p.label}</Text>
+            {p.label}
           </Text>
         ) : null,
       )}

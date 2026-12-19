@@ -1,13 +1,13 @@
 /**
  * Home module — pure helpers shared by the dashboard sections.
+ *
+ * Every rule here mirrors the StudentPortal web page, so the numbers on the
+ * app dashboard and on the web can never disagree.
  */
-import { formatFullDay, formatRelative } from "@/lib/date";
+import { formatFullDay } from "@/lib/date";
 
-export const ORANGE = "#F37021";
-export const ORANGE_DEEP = "#B45309";
-
+/** Web `getGreeting`: the Vietnam wall-clock hour, not the device's. */
 export function getGreeting(): string {
-  // Vietnam wall-clock hour, not the device's.
   const h = new Date(Date.now() + 7 * 3600_000).getUTCHours();
   if (h < 11) return "Good morning";
   if (h < 14) return "Good afternoon";
@@ -15,9 +15,16 @@ export function getGreeting(): string {
   return "Good night";
 }
 
-export function firstName(full: string | null | undefined): string {
-  const parts = (full ?? "").trim().split(/\s+/).filter(Boolean);
-  return parts[parts.length - 1] ?? (full ?? "");
+/**
+ * Web precedence for the name in "Welcome back, …":
+ * identity profile → auth user → academic profile → "Student".
+ */
+export function greetingName(
+  identityName: string | null | undefined,
+  authName: string | null | undefined,
+  academicName: string | null | undefined,
+): string {
+  return identityName || authName || academicName || "Student";
 }
 
 export function initials(name: string | null | undefined): string {
@@ -33,32 +40,29 @@ export function today(): string {
   return formatFullDay(new Date());
 }
 
-export function gpaRank(gpa: number | null): { label: string; color: string; bg: string } {
-  const value = gpa ?? 0;
-  if (value >= 8) return { label: "Excellent", color: "#047857", bg: "rgba(255,255,255,0.22)" };
-  if (value >= 6.5) return { label: "Good", color: "#FFFFFF", bg: "rgba(255,255,255,0.22)" };
-  if (value >= 5) return { label: "Average", color: "#FFFFFF", bg: "rgba(255,255,255,0.22)" };
-  return { label: "Needs improvement", color: "#FFFFFF", bg: "rgba(0,0,0,0.22)" };
+/**
+ * Web GPA display: `gpa ? gpa.toFixed(2) : '—'`.
+ *
+ * A real 0 therefore reads as "—": the backend reports 0 for a student with
+ * nothing graded yet, and showing "0.00" would look like a failed average.
+ */
+export function gpaText(gpa: number | null | undefined): string {
+  return gpa ? gpa.toFixed(2) : "—";
 }
 
-export const NOTIFICATION_DOT: Record<string, string> = {
-  PLAN_STATUS: ORANGE,
-  MESSAGE: "#2563EB",
-  ADVISOR_REQUEST: "#2563EB",
-  REMINDER: "#10B981",
-  WARNING: "#EF4444",
-  INFO: "#9CA3AF",
-};
-
-export const NOTIFICATION_LABEL: Record<string, string> = {
-  PLAN_STATUS: "Study plan",
-  MESSAGE: "Message",
-  ADVISOR_REQUEST: "Advisor",
-  REMINDER: "Reminder",
+/** Web `STANDING_LABEL` + its title-cased fallback for unknown values. */
+const STANDING_LABEL: Record<string, string> = {
+  GOOD: "Good standing",
+  GOOD_STANDING: "Good standing",
+  PROBATION: "Academic probation",
   WARNING: "Warning",
-  INFO: "System",
+  DEAN_LIST: "Dean list",
 };
 
-export function timeAgo(iso: string | null | undefined): string {
-  return iso ? formatRelative(iso) : "";
+export function standingLabel(value: string | null | undefined): string {
+  if (!value) return "—";
+  return (
+    STANDING_LABEL[value] ??
+    value.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())
+  );
 }

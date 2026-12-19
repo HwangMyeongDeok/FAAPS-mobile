@@ -1,24 +1,18 @@
 /**
- * AuthField — one labelled text field for the auth screens.
+ * AuthField — the auth screens' labelled field.
  *
- * DESIGN:
- * - Nền #FAFAFA, text #1A1A1A / #6B7280, accent cam FPT #F37021.
- * - Field bo góc 12px, cao 48px, viền #E5E0D8 (cam khi focus, đỏ khi lỗi).
- * - Icon lucide-react-native. Không gradient.
+ * Kept as a named export so existing call sites stay readable, but it is now
+ * a thin wrapper over the one shared `Input`: same focus ring, same error
+ * state, same accessibility wiring, no second implementation to drift.
  */
-import { AlertCircle } from "lucide-react-native";
-import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
-
-import { useThemeColors } from "@/theme/colors";
-const FPT_ORANGE = "#F37021";
-const MUTED = "#6B7280";
-const DANGER = "#EF4444";
+import { Input } from "@/components/ui/input";
+import type { ReactNode } from "react";
 
 interface AuthFieldProps {
   label: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   error?: string;
+  hint?: string;
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
@@ -36,6 +30,7 @@ export function AuthField({
   label,
   icon,
   error,
+  hint,
   value,
   onChangeText,
   placeholder,
@@ -48,55 +43,23 @@ export function AuthField({
   onSubmitEditing,
   returnKeyType,
 }: AuthFieldProps) {
-  const c = useThemeColors();
-  const [focused, setFocused] = useState(false);
-
   return (
-    <View>
-      <Text className="mb-1.5 text-[13px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }}>
-        {label}
-      </Text>
-      <View
-        className="flex-row items-center px-3.5"
-        style={{
-          minHeight: 48,
-          borderRadius: 12,
-          borderWidth: 1,
-          borderColor: error ? DANGER : focused ? FPT_ORANGE : c.line,
-          backgroundColor: c.surface,
-          opacity: editable ? 1 : 0.6,
-        }}
-      >
-        <View className="mr-2.5">{icon}</View>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          onFocus={() => setFocused(true)}
-          onBlur={() => {
-            setFocused(false);
-            onBlur?.();
-          }}
-          placeholder={placeholder}
-          placeholderTextColor={MUTED}
-          secureTextEntry={secureTextEntry}
-          keyboardType={keyboardType}
-          autoCapitalize={autoCapitalize}
-          autoCorrect={autoCorrect}
-          editable={editable}
-          onSubmitEditing={onSubmitEditing}
-          returnKeyType={returnKeyType}
-          accessibilityLabel={label}
-          className="flex-1 text-[14px] text-ink dark:text-ink-dark"
-        />
-      </View>
-      {error ? (
-        <View className="mt-1 flex-row items-center gap-1.5">
-          <AlertCircle size={13} color={DANGER} />
-          <Text className="text-[12px]" style={{ color: DANGER }}>
-            {error}
-          </Text>
-        </View>
-      ) : null}
-    </View>
+    <Input
+      label={label}
+      leftElement={icon}
+      error={error}
+      hint={hint}
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      secureTextEntry={secureTextEntry}
+      keyboardType={keyboardType}
+      autoCapitalize={autoCapitalize}
+      autoCorrect={autoCorrect}
+      editable={editable}
+      onBlur={onBlur}
+      onSubmitEditing={onSubmitEditing}
+      returnKeyType={returnKeyType}
+    />
   );
 }

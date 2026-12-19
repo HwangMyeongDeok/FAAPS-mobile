@@ -9,12 +9,13 @@
  * `src/modules/study-journey/components/`.
  */
 import { useMemo, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Send, SlidersHorizontal, Sparkles } from "lucide-react-native";
 
-import { ErrorBlock, LoadingBlock } from "@/components/feedback";
+import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import { AppButton } from "@/components/ui/AppButton";
 import { CourseDetailSheet } from "@/modules/curriculum/components/CourseDetailSheet";
 import { useSaveCustomRoadmap, useRoadmapVersions, useSelectRoadmapVersion } from "@/lib/queries/study-journey";
@@ -150,6 +151,13 @@ export default function StudyJourneyScreen() {
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={versionsQuery.isRefetching}
+            onRefresh={() => void versionsQuery.refetch()}
+            tintColor={c.brand}
+          />
+        }
         contentContainerStyle={{ paddingBottom: 40 }}
       >
         {/* Versions */}
@@ -183,7 +191,7 @@ export default function StudyJourneyScreen() {
           </View>
         ) : versionsQuery.isError ? (
           <View className="px-5 pt-4">
-            <ErrorBlock
+            <ErrorState
               title="Couldn't load your roadmap"
               message="Check your connection and try again."
               onRetry={() => versionsQuery.refetch()}
@@ -241,9 +249,9 @@ export default function StudyJourneyScreen() {
             {/* Warnings the backend wrote for this plan. */}
             {(roadmap.warnings?.length ?? 0) > 0 ? (
               <View className="px-5 pt-3">
-                <View className="rounded-2xl bg-amber-50 px-4 py-3 dark:bg-amber-950/40">
+                <View className="rounded-md bg-warning-tint px-4 py-3 dark:bg-warning-tint-dark">
                   {roadmap.warnings?.map((warning) => (
-                    <Text key={warning} className="text-[11px] leading-4" style={{ color: "#B45309" }}>
+                    <Text key={warning} className="text-label leading-4 text-warning dark:text-warning-dark">
                       • {warning}
                     </Text>
                   ))}

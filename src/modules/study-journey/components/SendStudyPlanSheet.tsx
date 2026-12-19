@@ -8,7 +8,8 @@
  * warning and a way to the Advising tab.
  */
 import { useMemo, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
 import { CheckCircle2, Send, TriangleAlert } from "lucide-react-native";
 
 import { useMyAdvisor } from "@/lib/queries/profile";

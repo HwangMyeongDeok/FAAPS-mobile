@@ -9,7 +9,8 @@
  * AbortSignal of the request.
  */
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { Pencil, Route } from "lucide-react-native";
 
 import { AppButton } from "@/components/ui/AppButton";

@@ -24,7 +24,7 @@ export function Switch({ checked = false, onCheckedChange, disabled, className }
 
   // Interpolate outside of render so no ref is accessed while rendering.
   const translateX = useMemo(
-    () => anim.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }),
+    () => anim.interpolate({ inputRange: [0, 1], outputRange: [0, 24] }),
     [anim],
   );
 
@@ -33,15 +33,16 @@ export function Switch({ checked = false, onCheckedChange, disabled, className }
       onPress={() => !disabled && onCheckedChange?.(!checked)}
       accessibilityRole="switch"
       accessibilityState={{ checked, disabled }}
+      hitSlop={8}
       className={cn(
-        "h-6 w-11 shrink-0 items-center rounded-full p-1",
-        checked ? "bg-primary" : "bg-raised dark:bg-raised-dark",
+        "h-7 w-12 shrink-0 justify-center rounded-full px-1",
+        checked ? "bg-brand-fill" : "bg-raised dark:bg-raised-dark",
         disabled && "opacity-50",
         className
       )}
     >
       <Animated.View
-        className="h-4 w-4 rounded-full bg-white shadow-sm"
+        className="h-5 w-5 rounded-full bg-white shadow-sm"
         style={{ transform: [{ translateX }] }}
       />
     </Pressable>

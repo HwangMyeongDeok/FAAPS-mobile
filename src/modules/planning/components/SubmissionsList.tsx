@@ -6,7 +6,8 @@
  * advisor's review notes (the notes are what a NEEDS_REVISION or REJECTED plan
  * exists to show). Tapping a row opens its version history.
  */
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import type { CurriculumPlan } from "@/types";

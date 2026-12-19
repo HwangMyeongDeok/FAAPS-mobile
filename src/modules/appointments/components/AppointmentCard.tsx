@@ -1,10 +1,12 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { Clock, MessageSquare, X } from "lucide-react-native";
 
 import { AppCard } from "@/components/ui/AppCard";
 import { AppBadge } from "@/components/ui/AppBadge";
 import type { BookedAppointment } from "@/types";
 import { dateOf, shortDate, timeOf } from "../format";
+import { BRAND } from "@/theme/colors";
 
 
 interface AppointmentCardProps {
@@ -15,7 +17,7 @@ interface AppointmentCardProps {
   onCancel: () => void;
 }
 
-const ORANGE = "#F37021";
+const ORANGE = BRAND;
 const MUTED = "#6B7280";
 
 /** One upcoming session: date band, reason, status, cancel action. */

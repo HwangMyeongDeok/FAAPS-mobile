@@ -6,19 +6,23 @@
  * (`@NotBlank`) and `preferredLocation` when it is OFFLINE, so both are
  * enforced here before the request leaves the device.
  */
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
+import { CalendarClock, CheckCircle2, MapPin, MessageSquare, UserRound, Video } from "lucide-react-native";
 
 import type { AvailableSlot, ConsultationMode } from "@/types";
+import { AppButton } from "@/components/ui/AppButton";
 import { useThemeColors } from "@/theme/colors";
+import { hapticMedium } from "@/lib/haptics";
 import { QUICK_REASONS, longDate, dateOf, wallClockTime } from "../format";
 
 export const MAX_REASON = 500;
 
-const MODES: { id: ConsultationMode; title: string; subtitle: string; icon: string }[] = [
-  { id: "CHAT", title: "Chat", subtitle: "Text-based", icon: "chat-outline" },
-  { id: "MEET", title: "Google Meet", subtitle: "Video call", icon: "video-outline" },
-  { id: "OFFLINE", title: "In person", subtitle: "On campus", icon: "map-marker-outline" },
+/** Each mode keeps its own icon, from lucide, named once here. */
+const MODES: { id: ConsultationMode; title: string; subtitle: string; icon: typeof Video }[] = [
+  { id: "CHAT", title: "Chat", subtitle: "Text-based", icon: MessageSquare },
+  { id: "MEET", title: "Google Meet", subtitle: "Video call", icon: Video },
+  { id: "OFFLINE", title: "In person", subtitle: "On campus", icon: MapPin },
 ];
 
 interface BookingSheetContentProps {
@@ -73,49 +77,40 @@ export function BookingSheetContent({
   return (
     <View>
       <View className="flex-row items-center gap-3">
-        <View
-          className="h-12 w-12 items-center justify-center rounded-2xl"
-          style={{ backgroundColor: c.brand }}
-        >
-          <MaterialCommunityIcons name="calendar-clock" size={22} color={c.onBrand} />
+        <View className="h-12 w-12 items-center justify-center rounded-md bg-brand-tint dark:bg-brand-tint-dark">
+          <CalendarClock size={22} color={c.brandInk} />
         </View>
         <View className="flex-1">
-          <Text className="text-lg font-bold text-ink dark:text-ink-dark">
+          <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
             Confirm the booking
           </Text>
-          <Text className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark">
+          <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
             {longDate(dateOf(startSlot.startTime))} · {wallClockTime(startSlot.startTime)}–
             {wallClockTime(endSlot.endTime)} · {slotCount * 30} min
           </Text>
         </View>
       </View>
 
-      <View
-        className="mt-4 flex-row items-center gap-3 rounded-2xl p-3"
-        style={{ backgroundColor: c.brandTint }}
-      >
-        <View
-          className="h-10 w-10 items-center justify-center rounded-full"
-          style={{ backgroundColor: c.surface }}
-        >
-          <MaterialCommunityIcons name="account-tie-outline" size={20} color={c.brandInk} />
+      <View className="mt-4 flex-row items-center gap-3 rounded-md bg-brand-tint p-3 dark:bg-brand-tint-dark">
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-surface dark:bg-surface-dark">
+          <UserRound size={20} color={c.brandInk} />
         </View>
         <View className="flex-1">
-          <Text className="text-sm font-bold text-ink dark:text-ink-dark" numberOfLines={1}>
+          <Text className="text-callout font-semibold text-ink dark:text-ink-dark" numberOfLines={1}>
             {advisorName}
           </Text>
-          <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
+          <Text className="text-label text-ink-muted dark:text-ink-muted-dark">
             {slotCount} slot{slotCount === 1 ? "" : "s"} · {slotCount * 30} minutes
           </Text>
         </View>
       </View>
 
       {/* Meeting format */}
-      <Text className="mb-2 mt-4 text-sm font-bold text-ink dark:text-ink-dark">
+      <Text className="mb-2 mt-4 text-callout font-semibold text-ink dark:text-ink-dark">
         Meeting format
       </Text>
       <View className="flex-row gap-2">
-        {MODES.map(({ id, title, subtitle, icon }) => {
+        {MODES.map(({ id, title, subtitle, icon: Icon }) => {
           const active = consultationMode === id;
           return (
             <Pressable
@@ -124,27 +119,23 @@ export function BookingSheetContent({
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={`${title}: ${subtitle}`}
-              className="flex-1 items-center rounded-xl px-2 py-2.5 active:opacity-80"
+              className="min-h-[44px] flex-1 items-center rounded-sm px-2 py-2.5 active:opacity-80"
               style={{
                 backgroundColor: active ? c.brandTint : c.surface,
                 borderWidth: active ? 1.5 : 1,
                 borderColor: active ? c.brand : c.line,
               }}
             >
-              <MaterialCommunityIcons
-                name={icon as never}
-                size={18}
-                color={active ? c.brand : c.inkMuted}
-              />
+              <Icon size={18} color={active ? c.brandInk : c.inkMuted} />
               <Text
-                className="mt-1 text-[12px] font-bold"
+                className="mt-1 text-label"
                 style={{ color: active ? c.brandInk : c.ink }}
                 numberOfLines={1}
               >
                 {title}
               </Text>
               <Text
-                className="text-[10px]"
+                className="text-label"
                 style={{ color: active ? c.brandInk : c.inkMuted }}
                 numberOfLines={1}
               >
@@ -157,8 +148,8 @@ export function BookingSheetContent({
 
       {consultationMode === "OFFLINE" ? (
         <View className="mt-3">
-          <Text className="mb-1.5 text-[13px] font-semibold text-ink dark:text-ink-dark">
-            Preferred location <Text style={{ color: c.danger }}>*</Text>
+          <Text className="mb-1.5 text-caption font-semibold text-ink dark:text-ink-dark">
+            Preferred location <Text className="text-danger dark:text-danger-dark">*</Text>
           </Text>
           <TextInput
             value={preferredLocation}
@@ -166,14 +157,15 @@ export function BookingSheetContent({
             maxLength={255}
             placeholder="Building, room, or campus location"
             placeholderTextColor={c.inkFaint}
-            className="rounded-xl border px-4 py-3 text-sm text-ink dark:text-ink-dark"
+            accessibilityLabel="Preferred location"
+            className="min-h-[44px] rounded-sm border px-4 py-3 text-body text-ink dark:text-ink-dark"
             style={{
               borderColor: locationMissing ? c.danger : c.line,
               backgroundColor: c.ground,
             }}
           />
           {locationMissing ? (
-            <Text className="mt-1 text-[12px]" style={{ color: c.danger }}>
+            <Text className="mt-1 text-caption text-danger dark:text-danger-dark">
               Tell your advisor where to meet you.
             </Text>
           ) : null}
@@ -181,18 +173,20 @@ export function BookingSheetContent({
       ) : null}
 
       {/* Reason */}
-      <Text className="mb-1.5 mt-4 text-sm font-bold text-ink dark:text-ink-dark">
-        Reason for the session <Text style={{ color: c.brand }}>*</Text>
+      <Text className="mb-1.5 mt-4 text-callout font-semibold text-ink dark:text-ink-dark">
+        Reason for the session <Text className="text-brand dark:text-brand">{`*`}</Text>
       </Text>
       <View className="mb-2 flex-row flex-wrap gap-2">
         {QUICK_REASONS.map((q) => (
           <Pressable
             key={q}
             onPress={() => onQuickPick(q)}
-            className="rounded-full border px-3 py-2 active:opacity-70"
+            accessibilityRole="button"
+            accessibilityLabel={q}
+            className="min-h-[44px] justify-center rounded-full border px-3 active:opacity-70"
             style={{ borderColor: c.line, backgroundColor: c.surface }}
           >
-            <Text className="text-xs font-semibold text-ink-muted dark:text-ink-muted-dark">
+            <Text className="text-caption font-semibold text-ink-muted dark:text-ink-muted-dark">
               {q}
             </Text>
           </Pressable>
@@ -208,18 +202,19 @@ export function BookingSheetContent({
         multiline
         numberOfLines={4}
         textAlignVertical="top"
-        className="min-h-[110px] rounded-2xl border px-4 py-3 text-sm leading-5 text-ink dark:text-ink-dark"
+        accessibilityLabel="Reason for the session"
+        className="min-h-[110px] rounded-md border px-4 py-3 text-body text-ink dark:text-ink-dark"
         style={{
           borderColor: reasonMissing ? c.danger : c.line,
           backgroundColor: c.ground,
         }}
       />
       {reasonMissing ? (
-        <Text className="mt-1.5 text-xs font-semibold" style={{ color: c.danger }}>
+        <Text className="mt-1.5 text-caption font-semibold text-danger dark:text-danger-dark">
           Describe the reason so your advisor can prepare.
         </Text>
       ) : (
-        <Text className="mt-1.5 text-[11px] text-ink-faint dark:text-ink-faint-dark">
+        <Text className="mt-1.5 text-label text-ink-faint dark:text-ink-faint-dark">
           {reason.trim().length}/{MAX_REASON} characters · the more specific, the better your
           advisor can prepare
         </Text>
@@ -227,44 +222,35 @@ export function BookingSheetContent({
 
       {errorMessage ? (
         <View
-          className="mt-3 rounded-2xl px-4 py-3"
-          style={{ backgroundColor: c.dangerTint, borderWidth: 1, borderColor: c.danger }}
+          accessibilityRole="alert"
+          className="mt-3 rounded-md bg-danger-tint px-4 py-3 dark:bg-danger-tint-dark"
         >
-          <Text className="text-[12px] leading-4" style={{ color: c.danger }}>
-            {errorMessage}
-          </Text>
+          <Text className="text-caption text-danger dark:text-danger-dark">{errorMessage}</Text>
         </View>
       ) : null}
 
-      <Pressable
-        onPress={onConfirm}
-        disabled={!canConfirm}
-        accessibilityRole="button"
-        accessibilityLabel="Confirm the booking"
-        accessibilityState={{ disabled: !canConfirm, busy: pending }}
-        className="mt-4 flex-row items-center justify-center gap-2 rounded-2xl py-4 active:opacity-85"
-        style={{ backgroundColor: c.brand, opacity: canConfirm ? 1 : 0.5 }}
-      >
-        {pending ? (
-          <ActivityIndicator color={c.onBrand} />
-        ) : (
-          <>
-            <MaterialCommunityIcons name="check-circle-outline" size={19} color={c.onBrand} />
-            <Text className="text-[15px] font-bold" style={{ color: c.onBrand }}>
-              Confirm booking
-            </Text>
-          </>
-        )}
-      </Pressable>
+      <View className="mt-4">
+        <AppButton
+          label="Confirm booking"
+          loading={pending}
+          disabled={!canConfirm}
+          icon={<CheckCircle2 size={19} color={canConfirm ? c.onBrandFill : c.inkFaint} />}
+          onPress={() => {
+            if (!canConfirm) return;
+            hapticMedium();
+            onConfirm();
+          }}
+        />
+      </View>
       <Pressable
         onPress={onPickAnother}
         disabled={pending}
-        className="mt-1 items-center py-3 active:opacity-70"
-        hitSlop={10}
+        className="mt-1 min-h-[44px] items-center justify-center active:opacity-70"
         accessibilityRole="button"
         accessibilityLabel="Pick another slot"
+        accessibilityState={{ disabled: pending }}
       >
-        <Text className="text-sm font-semibold text-ink-muted dark:text-ink-muted-dark">
+        <Text className="text-callout font-semibold text-ink-muted dark:text-ink-muted-dark">
           Pick another slot
         </Text>
       </Pressable>

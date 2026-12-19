@@ -1,134 +1,250 @@
 /**
- * FE-S-1 — Home dashboard: "Where do I stand right now?"
- * Container keeps data hooks; visuals live in `src/modules/home/`.
+ * F17 — Student dashboard: "Where do I stand right now?"
+ *
+ * Ported from the web StudentPortal page. The container only keeps data
+ * hooks and wiring; every visual block lives in `src/modules/home/`.
+ *
+ * Each block owns its own loading, empty and error state, so one failing API
+ * never blanks the whole screen (web shows the profile error inline and keeps
+ * the other cards working). The profile itself is the only exception: without
+ * it there is nothing to greet the student with.
  */
-import { useMemo } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View, useColorScheme } from "react-native";
+import { useCallback, useMemo } from "react";
+import { RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import {
+  Bell,
+  BookOpen,
+  ClipboardList,
+  FileText,
+  UserCircle,
+} from "lucide-react-native";
 
-import { ErrorBlock } from "@/components/feedback";
-import { useMyAdvisor, useMyProfile, useMyProgress } from "@/lib/queries/profile";
+import { Reveal } from "@/components/Reveal";
+import { ErrorState } from "@/components/ui/states";
+import { useMyAdvisor, useMyIdentity, useMyProfile, useMyProgress } from "@/lib/queries/profile";
 import { useNotifications, useUnreadCount } from "@/lib/queries/notifications";
-import { useCourses } from "@/lib/queries/course";
 import { useMyAppointments } from "@/lib/queries/appointments";
-import { ORANGE } from "@/modules/home/format";
-import { HomeSkeleton } from "@/modules/home/components/common";
-import { DashboardHero, DashboardTopBar, KpiGrid } from "@/modules/home/components/dashboard";
+import { useAuthStore } from "@/stores/auth";
+import { useThemeColors } from "@/theme/colors";
+import { greetingName } from "@/modules/home/format";
+import { HomeSkeleton, DashboardTopBar } from "@/modules/home/components/common";
+import {
+  AdvisorChip,
+  GreetingHeader,
+  ProgressHero,
+  QuickActions,
+  QUICK_ACTION_ICONS,
+  type QuickAction,
+} from "@/modules/home/components/dashboard";
 import { UpcomingSection } from "@/modules/home/components/upcoming";
 import { QuickLinks } from "@/modules/home/components/quicklinks";
-import {
-  AdvisorSection,
-  AiEntryCard,
-  CatalogPreview,
-  RemindersSection,
-  StudyMetaFooter,
-} from "@/modules/home/components/sections";
+import { CurriculumBanner, RemindersSection, TranscriptSummary } from "@/modules/home/components/sections";
 
 export default function HomeScreen() {
-  const isDark = useColorScheme() === "dark";
-  const { data: profile, isLoading: profileLoading, isError: profileError, refetch: refetchProfile, isRefetching: profileRefreshing } = useMyProfile();
-  const { data: progress, refetch: refetchProgress } = useMyProgress();
-  const { data: advisor, isError: advisorError, refetch: refetchAdvisor } = useMyAdvisor();
-  const { data: notifications, refetch: refetchNotifs } = useNotifications();
-  const { data: unreadCount = 0, refetch: refetchUnread } = useUnreadCount();
-  const { data: coursesData, refetch: refetchCourses } = useCourses({ size: 6 });
+  const c = useThemeColors();
+  const authName = useAuthStore((s) => s.session?.fullName);
+
+  const profileQuery = useMyProfile();
+  const progressQuery = useMyProgress();
+  const advisorQuery = useMyAdvisor();
+  const identityQuery = useMyIdentity();
+  const notificationsQuery = useNotifications();
+  const unreadQuery = useUnreadCount();
   const appointmentsQuery = useMyAppointments();
-  const { data: appointments = [] } = appointmentsQuery;
-  const courses = useMemo(() => coursesData?.pages.flatMap((p) => p) ?? [], [coursesData]);
 
-  const refreshing = profileRefreshing || appointmentsQuery.isRefetching;
-  const onRefresh = () => {
-    void Promise.all([refetchProfile(), refetchProgress(), refetchAdvisor(), refetchNotifs(), refetchUnread(), refetchCourses(), appointmentsQuery.refetch()]);
-  };
+  const profile = profileQuery.data;
+  const unreadCount = unreadQuery.data ?? 0;
 
-  const stats = useMemo(() => {
-    if (!progress) return null;
-    const earned = progress.earnedCredits ?? 0;
-    const total = progress.requiredCredits ?? 0;
-    const pct = total === 0 ? 0 : Math.min(100, Math.round((earned / total) * 100));
-    return { earned, total, pct, left: Math.max(0, total - earned) };
-  }, [progress]);
+  const name = greetingName(identityQuery.data?.fullName, authName, profile?.fullName);
 
-  if (profileLoading && !profile) {
+  const refreshing =
+    profileQuery.isRefetching ||
+    progressQuery.isRefetching ||
+    advisorQuery.isRefetching ||
+    notificationsQuery.isRefetching ||
+    appointmentsQuery.isRefetching;
+
+  // Every dashboard query, in one place, so pull-to-refresh can never miss one.
+  const onRefresh = useCallback(() => {
+    void Promise.all([
+      profileQuery.refetch(),
+      progressQuery.refetch(),
+      advisorQuery.refetch(),
+      identityQuery.refetch(),
+      notificationsQuery.refetch(),
+      unreadQuery.refetch(),
+      appointmentsQuery.refetch(),
+    ]);
+  }, [
+    profileQuery,
+    progressQuery,
+    advisorQuery,
+    identityQuery,
+    notificationsQuery,
+    unreadQuery,
+    appointmentsQuery,
+  ]);
+
+  // Web quick actions: AI Chat · Roadmap · Book Slot · Ask Advisor.
+  const quickActions = useMemo<QuickAction[]>(
+    () => [
+      {
+        icon: QUICK_ACTION_ICONS.aiChat,
+        label: "AI Chat",
+        primary: true,
+        onPress: () => router.push("/(app)/(tabs)/ai"),
+      },
+      {
+        icon: QUICK_ACTION_ICONS.roadmap,
+        label: "Roadmap",
+        onPress: () => router.push("/(app)/ai-roadmap"),
+      },
+      {
+        icon: QUICK_ACTION_ICONS.bookSlot,
+        label: "Book Slot",
+        onPress: () => router.push("/(app)/(tabs)/appointments"),
+      },
+      {
+        icon: QUICK_ACTION_ICONS.askAdvisor,
+        label: "Ask Advisor",
+        onPress: () => router.push("/(app)/(tabs)/appointments?view=tickets"),
+      },
+    ],
+    [],
+  );
+
+  const quickLinks = useMemo(
+    () => [
+      { icon: BookOpen, title: "Curriculum", onPress: () => router.push("/(app)/curriculum") },
+      { icon: ClipboardList, title: "Study plan", onPress: () => router.push("/(app)/study-plan") },
+      { icon: FileText, title: "Transcript", onPress: () => router.push("/(app)/transcript") },
+      { icon: UserCircle, title: "My profile", onPress: () => router.push("/(app)/(tabs)/profile") },
+      { icon: Bell, title: "Notifications", onPress: () => router.push("/(app)/notifications") },
+    ],
+    [],
+  );
+
+  const refreshControl = (
+    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.brand} />
+  );
+
+  if (profileQuery.isLoading && !profile) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingBottom: 96 }}
+          showsVerticalScrollIndicator={false}
+        >
           <HomeSkeleton />
         </ScrollView>
       </SafeAreaView>
     );
   }
 
-  if (profileError || !profile) {
+  // No profile at all: nothing to greet or summarize, so the whole screen is
+  // the retry. It still scrolls with a RefreshControl, so pull-to-refresh works.
+  if (!profile) {
     return (
       <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-        <View className="flex-1 px-5 pt-10">
-          <ErrorBlock
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 40, paddingBottom: 96 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={refreshControl}
+        >
+          <ErrorState
             title="Could not load your record"
             message="Check your connection and pull down to try again."
-            onRetry={() => void refetchProfile()}
+            onRetry={() => void profileQuery.refetch()}
           />
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
-
-  const gpa = profile.currentGpa ?? progress?.currentGpa ?? null;
-  const earnedCredits = progress?.earnedCredits ?? profile.totalCreditsEarned ?? 0;
-  const requiredCredits = progress?.requiredCredits ?? 0;
-  const safeStats = stats ?? { earned: earnedCredits, total: requiredCredits, pct: requiredCredits ? Math.min(100, Math.round((earnedCredits / requiredCredits) * 100)) : 0, left: Math.max(0, requiredCredits - earnedCredits) };
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 48 }}
+        contentContainerStyle={{ paddingBottom: 96 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ORANGE} />}
+        refreshControl={refreshControl}
       >
         <DashboardTopBar unreadCount={unreadCount} onNotif={() => router.push("/(app)/notifications")} />
-        {!profile.curriculumVersionId ? (
-          <Pressable
-            onPress={() => router.push("/(app)/setup")}
-            accessibilityRole="button"
-            accessibilityLabel="Choose your curriculum"
-            className="mx-5 mb-3 flex-row items-center gap-3 rounded-2xl border border-line bg-brand-tint px-4 py-3.5 active:opacity-80 dark:border-line-dark dark:bg-brand-tint-dark"
-          >
-            <MaterialCommunityIcons name="book-open-variant" size={22} color={ORANGE} />
-            <View className="flex-1">
-              <Text className="text-sm font-bold text-ink dark:text-ink-dark">Choose your curriculum</Text>
-              <Text className="mt-0.5 text-xs leading-4 text-ink-muted dark:text-ink-muted-dark">
-                You can use FAAPS now, but picking your major and cohort unlocks your study plan.
-              </Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={20} color={isDark ? "#A79C93" : "#6B7280"} />
-          </Pressable>
-        ) : null}
-        <DashboardHero profile={profile} gpa={gpa} stats={safeStats} />
-        <KpiGrid profile={profile} gpa={gpa} stats={safeStats} />
-        <UpcomingSection appointments={appointments} advisor={advisor} />
-        <QuickLinks
-          links={[
-            { icon: "book-open-page-variant", title: "Curriculum", onPress: () => router.push("/(app)/curriculum") },
-            { icon: "clipboard-check-outline", title: "Learning plans", onPress: () => router.push("/(app)/learning-plans") },
-            { icon: "clipboard-text-clock-outline", title: "Study plan", onPress: () => router.push("/(app)/study-plan") },
-            { icon: "file-document-outline", title: "Transcript", onPress: () => router.push("/(app)/transcript") },
-            { icon: "calendar-clock", title: "Book a session", onPress: () => router.push("/(app)/(tabs)/appointments") },
-            { icon: "message-text-outline", title: "Advising", onPress: () => router.push("/(app)/(tabs)/appointments?view=tickets") },
-            { icon: "account-outline", title: "My profile", onPress: () => router.push("/(app)/(tabs)/profile") },
-          ]}
-        />
-        <AiEntryCard />
-        <AdvisorSection advisor={advisor} advisorError={advisorError} isDark={isDark} onRetry={() => refetchAdvisor()} />
-        <RemindersSection notifications={notifications} unreadCount={unreadCount} />
-        <CatalogPreview courses={courses} />
-        <StudyMetaFooter profile={profile} progress={progress} stats={safeStats} />
 
-        <View className="mt-4 flex-row items-center justify-center gap-1.5 px-5">
-          <MaterialCommunityIcons name="shield-check-outline" size={12} color={isDark ? "#7D746C" : "#6B7280"} />
-          <Text className="text-[11px] text-ink-faint dark:text-ink-faint-dark">
+        {/* Web renders this only when the profile has no curriculum. The F3
+            gate normally redirects that student first; kept for parity. */}
+        {!profile.curriculumVersionId ? (
+          <Reveal index={0}>
+            <CurriculumBanner />
+          </Reveal>
+        ) : null}
+
+        {/* The academic profile failing is not fatal: web keeps the other
+            cards working and offers a retry inline. */}
+        {profileQuery.isError ? (
+          <View className="px-5 pt-4">
+            <ErrorState
+              title="Unable to load your academic profile"
+              message="Your other cards still work. Check your connection and try again."
+              onRetry={() => void profileQuery.refetch()}
+            />
+          </View>
+        ) : null}
+
+        <Reveal index={0}>
+          <GreetingHeader name={name} profile={profile} />
+          <AdvisorChip
+            advisor={advisorQuery.data}
+            isError={advisorQuery.isError}
+            onRetry={() => void advisorQuery.refetch()}
+          />
+          <QuickActions actions={quickActions} />
+        </Reveal>
+
+        {/* Hero: where the student stands, the one emphasized element. */}
+        <Reveal index={1}>
+          <ProgressHero progress={progressQuery.data} isLoading={progressQuery.isLoading} />
+        </Reveal>
+
+        <Reveal index={2}>
+          <UpcomingSection
+            appointments={appointmentsQuery.data ?? []}
+            isError={appointmentsQuery.isError}
+            isRetrying={appointmentsQuery.isRefetching}
+            onRetry={() => void appointmentsQuery.refetch()}
+          />
+        </Reveal>
+
+        <Reveal index={3}>
+          <TranscriptSummary
+            progress={progressQuery.data}
+            isError={progressQuery.isError}
+            isRetrying={progressQuery.isRefetching}
+            onRetry={() => void progressQuery.refetch()}
+          />
+        </Reveal>
+
+        <Reveal index={4}>
+          <RemindersSection
+            notifications={notificationsQuery.data}
+            unreadCount={unreadCount}
+            isError={notificationsQuery.isError}
+            isRetrying={notificationsQuery.isRefetching}
+            onRetry={() => void notificationsQuery.refetch()}
+          />
+        </Reveal>
+
+        <Reveal index={5}>
+          <QuickLinks links={quickLinks} />
+        </Reveal>
+
+        <View className="mt-5 flex-row items-center justify-center gap-1.5 px-5">
+          <Text className="text-label text-ink-faint dark:text-ink-faint-dark">
             Data from the FAAPS student portal · refreshed on pull
           </Text>
         </View>

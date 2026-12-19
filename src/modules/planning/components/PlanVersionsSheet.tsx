@@ -5,15 +5,8 @@
  * loaded on demand from `GET /api/student/study-plans/{id}/versions`
  * (`GET /study-plans` only returns the current version of each term).
  */
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { useStudyPlanVersions } from "@/lib/queries/planning";

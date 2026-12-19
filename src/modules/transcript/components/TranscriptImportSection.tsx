@@ -18,21 +18,17 @@
  *     row-number badge, full-width orange confirm button.
  */
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  Text,
-  View,
-  useColorScheme,
-} from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { ActivityIndicator, Platform, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
+import { useThemeScheme } from "@/stores/theme";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import { AlertCircle, Check, CheckCircle2, Download, FileSpreadsheet, FileUp, History } from "lucide-react-native";
 
+import { useThemeColors } from "@/theme/colors";
 import { Sheet } from "@/components/ui/sheet";
-import { EmptyBlock } from "@/components/feedback";
+import { EmptyState, LoadingBlock } from "@/components/ui/states";
 import { cardShadow, floatShadow } from "@/lib/shadow";
 import {
   useConfirmImport,
@@ -45,7 +41,6 @@ import type {
   TranscriptImportHistoryEntry,
   TranscriptImportPreview,
 } from "@/lib/api/transcript-import";
-import { ORANGE } from "@/modules/transcript/format";
 
 /** Backend limit for a transcript workbook (TranscriptWorkbookParser). */
 const MAX_XLSX_BYTES = 5_000_000;
@@ -121,21 +116,22 @@ function useToast() {
 }
 
 function Toast({ toast }: { toast: { kind: "success" | "error"; message: string } }) {
+  const c = useThemeColors();
   return (
     <View pointerEvents="none" className="absolute inset-x-0 bottom-24 items-center px-6">
       <View
-        className="w-full max-w-md flex-row items-center gap-2.5 rounded-2xl px-4 py-3"
-        style={{
-          backgroundColor: toast.kind === "success" ? "#10B981" : "#241C17",
-          ...floatShadow(),
-        }}
+        accessibilityRole="alert"
+        className="w-full max-w-md flex-row items-center gap-2.5 rounded-sm bg-ink px-4 py-3 dark:bg-ink-dark"
+        style={floatShadow()}
       >
-        <MaterialCommunityIcons
-          name={toast.kind === "success" ? "check-circle-outline" : "alert-circle-outline"}
-          size={18}
-          color={toast.kind === "success" ? "#fff" : "#FFA371"}
-        />
-        <Text className="flex-1 text-xs leading-4 text-white">{toast.message}</Text>
+        {toast.kind === "success" ? (
+          <CheckCircle2 size={18} color={c.ground} />
+        ) : (
+          <AlertCircle size={18} color={c.ground} />
+        )}
+        <Text className="flex-1 text-caption text-ground dark:text-ground-dark">
+          {toast.message}
+        </Text>
       </View>
     </View>
   );
@@ -161,23 +157,21 @@ function StatusPill({ status }: { status: string }) {
 function KpiCard({
   value,
   label,
-  bg,
-  fg,
+  tone,
 }: {
   value: number;
   label: string;
-  bg: string;
-  fg: string;
+  tone: "success" | "danger";
 }) {
+  const c = useThemeColors();
+  const bg = tone === "success" ? c.successTint : c.dangerTint;
+  const fg = tone === "success" ? c.success : c.danger;
   return (
-    <View
-      className="flex-1 items-center rounded-2xl px-3 py-3.5"
-      style={{ backgroundColor: bg }}
-    >
-      <Text className="text-2xl font-bold tabular-nums" style={{ color: fg }}>
+    <View className="flex-1 items-center rounded-sm px-3 py-3.5" style={{ backgroundColor: bg }}>
+      <Text className="text-title font-bold tabular-nums" style={{ color: fg }}>
         {value}
       </Text>
-      <Text className="mt-1 text-[11px] font-bold" style={{ color: fg }}>
+      <Text className="mt-1 text-label font-semibold" style={{ color: fg }}>
         {label}
       </Text>
     </View>
@@ -187,7 +181,8 @@ function KpiCard({
 /* ── History (mount INSIDE the ScrollView) ──────────────────────────────── */
 
 export function TranscriptImportHistory() {
-  const isDark = useColorScheme() === "dark";
+  const c = useThemeColors();
+  const isDark = useThemeScheme() === "dark";
   const [detailId, setDetailId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const { toast, setToast } = useToast();
@@ -255,37 +250,30 @@ export function TranscriptImportHistory() {
 
       <View className="mt-3">
         {history.isLoading ? (
-          <View
-            className="rounded-2xl border border-line bg-surface p-5 dark:border-line-dark dark:bg-surface-dark"
-            style={cardShadow(isDark)}
-          >
-            <ActivityIndicator color={ORANGE} />
-            <Text className="mt-2 text-center text-xs text-ink-muted dark:text-ink-muted-dark">
-              Loading import history…
-            </Text>
-          </View>
+          <LoadingBlock message="Loading import history…" rows={3} />
         ) : history.isError ? (
           <View
-            className="rounded-2xl border border-line bg-surface p-5 dark:border-line-dark dark:bg-surface-dark"
+            className="rounded-md border border-line bg-surface p-5 dark:border-line-dark dark:bg-surface-dark"
             style={cardShadow(isDark)}
           >
-            <Text className="text-center text-[13px] font-bold text-ink dark:text-ink-dark">
+            <Text className="text-center text-callout font-semibold text-ink dark:text-ink-dark">
               Could not load import history
             </Text>
             <Pressable
               onPress={() => history.refetch()}
               accessibilityRole="button"
               accessibilityLabel="Reload import history"
-              className="mt-3 self-center rounded-xl border border-line px-4 py-2 dark:border-line-dark active:opacity-70"
+              className="mt-3 min-h-[44px] justify-center self-center rounded-sm border border-line px-4 dark:border-line-dark active:opacity-70"
             >
-              <Text className="text-xs font-bold text-ink-muted dark:text-ink-muted-dark">
+              <Text className="text-caption font-semibold text-ink-muted dark:text-ink-muted-dark">
                 Try again
               </Text>
             </Pressable>
           </View>
         ) : !history.data?.length ? (
-          <EmptyBlock
-            icon="file-upload-outline"
+          <EmptyState
+            muted
+            icon={<FileUp size={24} color={c.inkMuted} />}
             title="No imports yet"
             message="Choose an .xlsx transcript file above to preview it before importing."
           />
@@ -323,7 +311,7 @@ export function TranscriptImportHistory() {
                   hitSlop={8}
                   className="active:opacity-70"
                 >
-                  <Text className="text-xs font-bold" style={{ color: ORANGE }}>
+                  <Text className="text-caption font-semibold" style={{ color: c.brandInk }}>
                     View
                   </Text>
                 </Pressable>
@@ -336,9 +324,9 @@ export function TranscriptImportHistory() {
                   className="active:opacity-70"
                 >
                   {downloadingId === entry.id ? (
-                    <ActivityIndicator size="small" color={ORANGE} />
+                    <ActivityIndicator size="small" color={c.brandInk} />
                   ) : (
-                    <MaterialCommunityIcons name="download" size={20} color={ORANGE} />
+                    <Download size={20} color={c.brandInk} />
                   )}
                 </Pressable>
               </View>
@@ -355,17 +343,14 @@ export function TranscriptImportHistory() {
       <Sheet open={!!detailId} onClose={() => setDetailId(null)} maxHeightRatio={0.85}>
         <View>
           <View className="flex-row items-center gap-3">
-            <View
-              className="h-11 w-11 items-center justify-center rounded-2xl"
-              style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFF1E7" }}
-            >
-              <MaterialCommunityIcons name="history" size={22} color={ORANGE} />
+            <View className="h-11 w-11 items-center justify-center rounded-full bg-brand-tint dark:bg-brand-tint-dark">
+              <History size={22} color={c.brandInk} />
             </View>
             <View className="flex-1">
-              <Text className="text-lg font-bold text-ink dark:text-ink-dark">
+              <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
                 Import details
               </Text>
-              <Text className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark">
+              <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
                 {detail.data
                   ? `${detail.data.rowCount} rows · ${detail.data.errorCount} errors`
                   : "Loading…"}
@@ -374,19 +359,21 @@ export function TranscriptImportHistory() {
           </View>
 
           {detail.isLoading ? (
-            <View className="items-center py-8">
-              <ActivityIndicator color={ORANGE} />
+            <View className="py-8">
+              <LoadingBlock message="Loading the import details…" rows={3} />
             </View>
           ) : detail.isError || !detail.data ? (
             <View className="items-center py-8">
-              <Text className="text-sm font-bold text-ink dark:text-ink-dark">
+              <Text className="text-callout font-semibold text-ink dark:text-ink-dark">
                 Could not load details
               </Text>
               <Pressable
                 onPress={() => detail.refetch()}
-                className="mt-3 rounded-xl border border-line px-4 py-2 dark:border-line-dark active:opacity-70"
+                accessibilityRole="button"
+                accessibilityLabel="Reload the import details"
+                className="mt-3 min-h-[44px] justify-center rounded-sm border border-line px-4 dark:border-line-dark active:opacity-70"
               >
-                <Text className="text-xs font-bold text-ink-muted dark:text-ink-muted-dark">
+                <Text className="text-caption font-semibold text-ink-muted dark:text-ink-muted-dark">
                   Try again
                 </Text>
               </Pressable>
@@ -437,13 +424,15 @@ export function TranscriptImportHistory() {
                 disabled={confirmMut.isPending}
                 accessibilityRole="button"
                 accessibilityLabel="Confirm this import"
-                style={{ backgroundColor: ORANGE, opacity: confirmMut.isPending ? 0.55 : 1 }}
-                className="mt-3 flex-row items-center justify-center gap-2 rounded-xl py-3.5 active:opacity-85"
+                style={{ backgroundColor: c.brandFill, opacity: confirmMut.isPending ? 0.55 : 1 }}
+                className="mt-3 min-h-[44px] flex-row items-center justify-center gap-2 rounded-sm active:opacity-85"
               >
                 {confirmMut.isPending ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={c.onBrandFill} />
                 ) : (
-                  <Text className="text-[15px] font-bold text-white">Confirm import</Text>
+                  <Text className="text-body font-semibold" style={{ color: c.onBrandFill }}>
+                    Confirm import
+                  </Text>
                 )}
               </Pressable>
             </View>
@@ -469,7 +458,8 @@ interface TranscriptImportFabProps {
 }
 
 export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProps = {}) {
-  const isDark = useColorScheme() === "dark";
+  const c = useThemeColors();
+  const isDark = useThemeScheme() === "dark";
   const [preview, setPreview] = useState<TranscriptImportPreview | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const { toast, setToast } = useToast();
@@ -550,21 +540,18 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
     <>
       {variant === "card" ? (
         <View
-          className="mx-5 mt-4 rounded-2xl border border-line bg-surface p-5 dark:border-line-dark dark:bg-surface-dark"
+          className="mx-5 mt-4 rounded-md border border-line bg-surface p-5 dark:border-line-dark dark:bg-surface-dark"
           style={cardShadow(isDark)}
         >
           <View className="flex-row items-center gap-3">
-            <View
-              className="h-11 w-11 items-center justify-center rounded-2xl"
-              style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFF1E7" }}
-            >
-              <MaterialCommunityIcons name="file-excel-outline" size={22} color={ORANGE} />
+            <View className="h-11 w-11 items-center justify-center rounded-full bg-brand-tint dark:bg-brand-tint-dark">
+              <FileSpreadsheet size={22} color={c.brandInk} />
             </View>
             <View className="flex-1">
-              <Text className="text-[15px] font-bold text-ink dark:text-ink-dark">
+              <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
                 Import transcript
               </Text>
-              <Text className="mt-0.5 text-xs leading-4 text-ink-muted dark:text-ink-muted-dark">
+              <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
                 Upload your results from an .xlsx file. You will see a preview before anything is
                 saved.
               </Text>
@@ -575,15 +562,17 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
             disabled={previewMut.isPending}
             accessibilityRole="button"
             accessibilityLabel="Choose an xlsx transcript file"
-            style={{ backgroundColor: ORANGE, opacity: previewMut.isPending ? 0.7 : 1 }}
-            className="mt-4 flex-row items-center justify-center gap-2 rounded-xl py-3.5 active:opacity-85"
+            style={{ backgroundColor: c.brandFill, opacity: previewMut.isPending ? 0.7 : 1 }}
+            className="mt-4 min-h-[44px] flex-row items-center justify-center gap-2 rounded-sm active:opacity-85"
           >
             {previewMut.isPending ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={c.onBrandFill} />
             ) : (
               <>
-                <MaterialCommunityIcons name="upload" size={18} color="#fff" />
-                <Text className="text-[15px] font-bold text-white">Choose .xlsx file</Text>
+                <FileUp size={18} color={c.onBrandFill} />
+                <Text className="text-body font-semibold" style={{ color: c.onBrandFill }}>
+                  Choose .xlsx file
+                </Text>
               </>
             )}
           </Pressable>
@@ -594,13 +583,13 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
           disabled={previewMut.isPending}
           accessibilityRole="button"
           accessibilityLabel="Import transcript from an xlsx file"
-          style={[{ backgroundColor: ORANGE }, floatShadow()]}
+          style={[{ backgroundColor: c.brandFill }, floatShadow()]}
           className="absolute bottom-6 right-5 h-14 w-14 items-center justify-center rounded-full active:opacity-85"
         >
           {previewMut.isPending ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={c.onBrandFill} />
           ) : (
-            <MaterialCommunityIcons name="upload" size={24} color="#fff" />
+            <FileUp size={24} color={c.onBrandFill} />
           )}
         </Pressable>
       )}
@@ -609,18 +598,11 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
         {preview ? (
           <View>
             <View className="flex-row items-center gap-3">
-              <View
-                className="h-11 w-11 items-center justify-center rounded-2xl"
-                style={{ backgroundColor: isDark ? "#2E1C0E" : "#FFF1E7" }}
-              >
-                <MaterialCommunityIcons
-                  name="file-excel-outline"
-                  size={22}
-                  color={ORANGE}
-                />
+              <View className="h-11 w-11 items-center justify-center rounded-full bg-brand-tint dark:bg-brand-tint-dark">
+                <FileSpreadsheet size={22} color={c.brandInk} />
               </View>
               <View className="flex-1">
-                <Text className="text-lg font-bold text-ink dark:text-ink-dark">
+                <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
                   Data preview
                 </Text>
                 <Text
@@ -633,75 +615,47 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
             </View>
 
             <View className="mt-4 flex-row gap-3">
-              <KpiCard
-                value={validCount}
-                label="valid rows"
-                bg={isDark ? "#0B2E1F" : "#DCFCE7"}
-                fg={isDark ? "#6EE7B7" : "#047857"}
-              />
-              <KpiCard
-                value={preview.errorCount}
-                label="error rows"
-                bg={isDark ? "#3B0F0F" : "#FEE2E2"}
-                fg={isDark ? "#FCA5A5" : "#EF4444"}
-              />
+              <KpiCard value={validCount} label="valid rows" tone="success" />
+              <KpiCard value={preview.errorCount} label="error rows" tone="danger" />
             </View>
 
             {errorRows.length > 0 ? (
               <View className="mt-4">
-                <Text className="text-[13px] font-bold text-ink dark:text-ink-dark">
+                <Text accessibilityRole="header" className="text-callout font-semibold text-ink dark:text-ink-dark">
                   Error rows ({errorRows.length})
                 </Text>
-                <View
-                  className="mt-2 overflow-hidden rounded-2xl border dark:border-line-dark"
-                  style={{ borderColor: isDark ? "#302A24" : "#FECACA" }}
-                >
+                <View className="mt-2 overflow-hidden rounded-sm border border-danger-tint dark:border-danger-tint-dark">
                   {errorRows.map((row) => (
                     <View
                       key={row.rowNumber}
-                      className="flex-row items-start gap-2.5 bg-surface px-3.5 py-2.5 dark:bg-surface-dark"
-                      style={{
-                        borderBottomWidth: 1,
-                        borderBottomColor: isDark ? "#262019" : "#FEF2F2",
-                      }}
+                      className="flex-row items-start gap-2.5 border-b border-rule bg-surface px-3.5 py-2.5 last:border-b-0 dark:border-rule-dark dark:bg-surface-dark"
                     >
-                      <View
-                        className="mt-0.5 h-6 min-w-6 items-center justify-center rounded-full px-1.5"
-                        style={{ backgroundColor: "#EF4444" }}
-                      >
-                        <Text className="text-[11px] font-bold text-white tabular-nums">
+                      <View className="mt-0.5 h-6 min-w-6 items-center justify-center rounded-full bg-danger px-1.5 dark:bg-danger-dark">
+                        <Text className="text-label font-semibold text-ground dark:text-ground-dark tabular-nums">
                           {row.rowNumber}
                         </Text>
                       </View>
                       <View className="flex-1">
-                        <Text className="text-xs font-bold text-ink tabular-nums dark:text-ink-dark">
+                        <Text className="text-callout font-semibold text-ink tabular-nums dark:text-ink-dark">
                           {row.courseCode || "—"} · {row.semesterCode || "—"}
                         </Text>
-                        <Text className="mt-0.5 text-xs leading-4 text-ink-muted dark:text-ink-muted-dark">
+                        <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
                           {row.error}
                         </Text>
                       </View>
                     </View>
                   ))}
                 </View>
-                <Text className="mt-2 text-xs leading-4" style={{ color: "#EF4444" }}>
+                <Text className="mt-2 text-caption text-danger dark:text-danger-dark">
                   Fix the red rows in the file, then choose it again to preview. You can
                   only confirm once there are no error rows.
                 </Text>
               </View>
             ) : (
-              <View
-                className="mt-4 flex-row items-center gap-2.5 rounded-2xl px-4 py-3"
-                style={{ backgroundColor: isDark ? "#0B2E1F" : "#DCFCE7" }}
-              >
-                <MaterialCommunityIcons
-                  name="check-circle-outline"
-                  size={20}
-                  color={isDark ? "#6EE7B7" : "#047857"}
-                />
+              <View className="mt-4 flex-row items-center gap-2.5 rounded-sm bg-success-tint px-4 py-3 dark:bg-success-tint-dark">
+                <CheckCircle2 size={20} color={c.success} />
                 <Text
-                  className="flex-1 text-xs font-semibold leading-4"
-                  style={{ color: isDark ? "#6EE7B7" : "#047857" }}
+                  className="flex-1 text-caption font-semibold text-success dark:text-success-dark"
                 >
                   All rows are valid. Tap confirm to add {preview.rowCount} courses to your
                   transcript. A row with the same course, term and attempt as a result you
@@ -716,17 +670,19 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
               accessibilityRole="button"
               accessibilityLabel="Confirm import"
               style={{
-                backgroundColor: ORANGE,
+                backgroundColor: c.brandFill,
                 opacity: confirmMut.isPending || preview.errorCount > 0 ? 0.55 : 1,
               }}
-              className="mt-4 flex-row items-center justify-center gap-2 rounded-xl py-4 active:opacity-85"
+              className="mt-4 min-h-[44px] flex-row items-center justify-center gap-2 rounded-sm active:opacity-85"
             >
               {confirmMut.isPending ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={c.onBrandFill} />
               ) : (
                 <>
-                  <MaterialCommunityIcons name="check-bold" size={18} color="#fff" />
-                  <Text className="text-[15px] font-bold text-white">Confirm import</Text>
+                  <Check size={18} color={c.onBrandFill} />
+                  <Text className="text-body font-semibold" style={{ color: c.onBrandFill }}>
+                    Confirm import
+                  </Text>
                 </>
               )}
             </Pressable>

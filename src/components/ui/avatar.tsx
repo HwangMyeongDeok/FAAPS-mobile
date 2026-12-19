@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import { Image, Text, View } from "react-native";
+import { Image, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 interface AvatarProps {
   src?: string | null;

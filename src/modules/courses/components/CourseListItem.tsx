@@ -1,5 +1,6 @@
-import { Pressable, Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
+import { BookOpen } from "lucide-react-native";
 
 import { Badge } from "@/components/ui";
 import { categoryBadgeVariant, courseCategoryVisual } from "@/modules/curriculum";
@@ -18,25 +19,23 @@ export function CourseListItem({ course, onPress }: CourseListItemProps) {
       onPress={() => onPress(course)}
       accessibilityRole="button"
       accessibilityLabel={`${course.code} ${course.name}`}
-      className="rounded-2xl border border-line bg-surface p-4 active:opacity-80 dark:border-line-dark dark:bg-surface-dark"
+      accessibilityHint="Opens the course details"
+      className="min-h-[44px] rounded-md border border-line bg-surface p-4 active:opacity-80 dark:border-line-dark dark:bg-surface-dark"
     >
       <View className="flex-row items-start gap-3">
-        <View
-          className="h-10 w-10 items-center justify-center rounded-xl"
-          style={{ backgroundColor: `${cat.color}1A` }}
-        >
-          <MaterialCommunityIcons name={cat.iconName as never} size={20} color={cat.color} />
+        <View className="h-10 w-10 items-center justify-center rounded-sm bg-brand-tint dark:bg-brand-tint-dark">
+          <BookOpen size={20} color={cat.color} />
         </View>
         <View className="flex-1">
-          <Text className="text-sm font-semibold text-ink dark:text-ink-dark" numberOfLines={2}>
+          <Text className="text-callout font-semibold text-ink dark:text-ink-dark" numberOfLines={2}>
             {course.name}
           </Text>
           <View className="mt-1 flex-row items-center gap-2">
-            <Text className="font-mono text-xs text-ink-muted dark:text-ink-muted-dark">
+            <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
               {course.code}
             </Text>
-            <Text className="text-xs text-ink-faint dark:text-ink-faint-dark">·</Text>
-            <Text className="text-xs tabular-nums text-ink-muted dark:text-ink-muted-dark">
+            <Text className="text-caption text-ink-faint dark:text-ink-faint-dark">·</Text>
+            <Text className="text-caption tabular-nums text-ink-muted dark:text-ink-muted-dark">
               {course.credits} credits
             </Text>
           </View>

@@ -1,4 +1,75 @@
-/** @type {import('tailwindcss').Config} */
+/**
+ * Tailwind / NativeWind config.
+ *
+ * Every colour, font, radius and type size comes from `src/theme/tokens.json`
+ * — the same file `src/theme/colors.ts` reads. Do not add a literal colour
+ * here: add it to the token file so the props and the classes stay in sync.
+ *
+ * Dark mode convention in this app: each semantic token has a `-dark`
+ * sibling (e.g. `bg-ground dark:bg-ground-dark`).
+ */
+const tokens = require("./src/theme/tokens.json");
+
+const { color, font, radius, type } = tokens;
+const { light, dark } = color;
+
+/**
+ * A semantic token pair: the light value as DEFAULT and the dark value
+ * under the `-dark` key, so `bg-ground dark:bg-ground-dark` works.
+ */
+const pair = (key) => ({ DEFAULT: light[key], dark: dark[key] });
+
+/** The brand scale, plus the semantic brand roles. */
+const brand = {
+  DEFAULT: color.brand["500"],
+  ...Object.fromEntries(
+    Object.entries(color.brand).filter(([step]) => /^\d+$/.test(step)),
+  ),
+  fill: pair("brandFill"),
+  ink: pair("brandInk"),
+  tint: pair("brandTint"),
+  on: pair("onBrand"),
+  "on-fill": pair("onBrandFill"),
+  "on-tint": pair("onBrandTint"),
+};
+
+/** Font families: one family, one entry per weight file. */
+const fontFamily = {
+  sans: [font.weight.regular],
+  "sans-medium": [font.weight.medium],
+  "sans-semibold": [font.weight.semibold],
+  "sans-bold": [font.weight.bold],
+};
+
+/**
+ * Weight utilities as font families.
+ *
+ * React Native cannot pick a weight out of a custom family: `fontWeight`
+ * on `BeVietnamPro_400Regular` makes the OS synthesise a fake bold (or drops
+ * back to the system font), which looked different on iOS and Android.
+ * Tailwind's own `fontWeight` utilities are disabled below and replaced by
+ * these, so `font-bold` means "the 700 file", not "700 on a 400 file".
+ */
+const fontWeightPlugin = ({ addUtilities }) => {
+  addUtilities({
+    ".font-normal": { fontFamily: font.weight.regular },
+    ".font-medium": { fontFamily: font.weight.medium },
+    ".font-semibold": { fontFamily: font.weight.semibold },
+    ".font-bold": { fontFamily: font.weight.bold },
+    ".font-extrabold": { fontFamily: font.weight.bold },
+  });
+};
+
+/** Type scale roles as `text-<role>` utilities, each with its line height. */
+const fontSize = Object.fromEntries(
+  Object.entries(type)
+    .filter(([, value]) => typeof value === "object")
+    .map(([role, value]) => [
+      role,
+      [`${value.fontSize}px`, { lineHeight: `${value.lineHeight}px` }],
+    ]),
+);
+
 module.exports = {
   darkMode: "class",
   content: [
@@ -7,103 +78,55 @@ module.exports = {
     "./components/**/*.{js,jsx,ts,tsx}",
   ],
   presets: [require("nativewind/preset")],
+  corePlugins: {
+    // Replaced by the font-family utilities above: RN cannot pick a weight
+    // out of a custom family, so `fontWeight` must never be emitted.
+    fontWeight: false,
+  },
+  plugins: [fontWeightPlugin],
   theme: {
     extend: {
       colors: {
-        // shadcn-style tokens kept for the primitives ported from web.
-        // They are single-value hues, so any use MUST also carry a `dark:`
-        // variant of the matching semantic token (e.g. `bg-background
-        // dark:bg-ground-dark`). New code should prefer the semantic tokens
-        // below instead.
-        border: "hsl(214.3 31.8% 91.4%)",
-        input: "hsl(214.3 31.8% 91.4%)",
-        ring: "#F37021",
-        background: "hsl(0 0% 100%)",
-        foreground: "hsl(222.2 47.4% 11.2%)",
-        primary: {
-          // FPT orange #F37021. DEFAULT === primary-500 so `bg-primary` and
-          // `bg-primary-500` render the exact same shade.
-          DEFAULT: "#F37021",
-          foreground: "#FFFFFF",
-          50: "#FFF4ED",
-          100: "#FFE5D4",
-          200: "#FFC7A8",
-          300: "#FFA371",
-          400: "#FF7A39",
-          500: "#F37021",
-          600: "#D85A11",
-          700: "#B45309",
-          800: "#93370E",
-          900: "#772E0F",
-        },
-        secondary: {
-          DEFAULT: "hsl(210 40% 96.1%)",
-          foreground: "hsl(222.2 47.4% 11.2%)",
-        },
-        destructive: {
-          DEFAULT: "hsl(0 84.2% 60.2%)",
-          foreground: "hsl(0 0% 100%)",
-        },
-        muted: {
-          DEFAULT: "hsl(210 40% 96.1%)",
-          foreground: "hsl(215.4 16.3% 46.9%)",
-        },
-        accent: {
-          DEFAULT: "hsl(210 40% 96.1%)",
-          foreground: "hsl(222.2 47.4% 11.2%)",
-        },
-        popover: {
-          DEFAULT: "hsl(0 0% 100%)",
-          foreground: "hsl(222.2 47.4% 11.2%)",
-        },
-        card: {
-          DEFAULT: "hsl(0 0% 100%)",
-          foreground: "hsl(222.2 47.4% 11.2%)",
-        },
-        // FPT orange brand — kept as the *primary* scale
-        brand: {
-          50: "#FFF4ED",
-          100: "#FFE5D4",
-          200: "#FFC7A8",
-          300: "#FFA371",
-          400: "#FF7A39",
-          500: "#F37021",
-          600: "#D85A11",
-          700: "#B45309",
-          800: "#93370E",
-          900: "#772E0F",
-        },
+        // ── Brand ────────────────────────────────────────────────────────
+        // `primary` is kept as the brand fill name used by existing screens.
+        primary: { ...brand, foreground: light.onBrand },
+        brand,
 
-        // ── FAAPS semantic tokens ────────────────────────────────────────────
-        // Design system: nền #FAFAFA, card #FFFFFF, text #1A1A1A, subtext
-        // #6B7280, border #E5E7EB. Cam FPT #F37021 là accent duy nhất.
-        ground: { DEFAULT: "#FAFAFA", dark: "#121212" },
-        surface: { DEFAULT: "#FFFFFF", dark: "#1B1815" },
-        raised: { DEFAULT: "#F3F4F6", dark: "#241F1B" },
-        line: { DEFAULT: "#E5E7EB", dark: "#302A24" },
-        rule: { DEFAULT: "#E5E7EB", dark: "#262019" },
-        ink: { DEFAULT: "#1A1A1A", dark: "#F7F2EC" },
-        "ink-muted": { DEFAULT: "#6B7280", dark: "#A79C93" },
-        "ink-faint": { DEFAULT: "#6B7280", dark: "#7D746C" },
-        "brand-tint": { DEFAULT: "#FFF1E7", dark: "#2E1C0E" },
-        "brand-ink": { DEFAULT: "#B45309", dark: "#FFA371" },
+        // ── Semantic surfaces & ink ──────────────────────────────────────
+        ground: pair("ground"),
+        surface: pair("surface"),
+        raised: pair("raised"),
+        line: pair("line"),
+        rule: pair("rule"),
+        ink: pair("ink"),
+        "ink-muted": pair("inkMuted"),
+        "ink-faint": pair("inkFaint"),
+
+        // ── Semantic states ──────────────────────────────────────────────
+        success: pair("success"),
+        "success-tint": pair("successTint"),
+        warning: pair("warning"),
+        "warning-tint": pair("warningTint"),
+        danger: pair("danger"),
+        "danger-tint": pair("dangerTint"),
+        "neutral-tint": pair("neutralTint"),
+
+        // Focus ring only (not a text or fill colour).
+        ring: color.brand["500"],
       },
-      fontFamily: {
-        // Instrument Sans — the dealt typeface. Every weight is its own
-        // family because expo-font registers one family per font file.
-        sans: ["InstrumentSans_400Regular"],
-        "sans-medium": ["InstrumentSans_500Medium"],
-        "sans-semibold": ["InstrumentSans_600SemiBold"],
-        "sans-bold": ["InstrumentSans_700Bold"],
-        // Instrument Serif — the greeting only.
-        serif: ["InstrumentSerif_400Regular"],
-      },
+      fontFamily,
+      fontSize,
       borderRadius: {
-        lg: "0.5rem",
-        md: "0.375rem",
-        sm: "0.25rem",
+        sm: `${radius.sm}px`,
+        md: `${radius.md}px`,
+        lg: `${radius.lg}px`,
+        full: `${radius.full}px`,
+        // The scale is exactly four values: anything else collapses onto them.
+        DEFAULT: `${radius.md}px`,
+        xl: `${radius.md}px`,
+        "2xl": `${radius.lg}px`,
+        "3xl": `${radius.lg}px`,
       },
     },
   },
-  plugins: [],
 };

@@ -8,14 +8,8 @@
  * iOS and Android with the same code.
  */
 import { useMemo } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import type { PlanSemester } from "@/types";

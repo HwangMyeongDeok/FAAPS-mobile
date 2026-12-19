@@ -8,27 +8,17 @@
  * link the backend emails points at the web app, but the mobile app is
  * registered under the `faaps://` scheme, so an emailed `faaps://` link (or a
  * manual paste of the token) both land here.
- *
- * DESIGN:
- * - Nền #FAFAFA, text #1A1A1A / #6B7280, accent cam FPT #F37021.
- * - Card trắng bo góc 16px, input bo góc 12px, button bo góc 12px cao 48px.
  */
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { AlertCircle, ArrowLeft, Check, KeyRound } from "lucide-react-native";
+import { ArrowLeft, Check, KeyRound } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
+import { ScreenContainer } from "@/components/ScreenContainer";
+import { AppButton } from "@/components/ui/AppButton";
 import { resetPassword, validateResetToken } from "@/lib/api/auth";
 import { apiErrorMessage } from "@/lib/apiError";
 import { AuthCard } from "@/modules/auth/components/AuthCard";
@@ -37,12 +27,7 @@ import {
   resetPasswordSchema,
   type ResetPasswordInput,
 } from "@/modules/auth/schemas";
-
 import { useThemeColors } from "@/theme/colors";
-const FPT_ORANGE = "#F37021";
-const MUTED = "#6B7280";
-const DANGER = "#EF4444";
-const SUCCESS = "#10B981";
 
 export default function ResetPasswordScreen() {
   const c = useThemeColors();
@@ -117,85 +102,75 @@ export default function ResetPasswordScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1" style={{ backgroundColor: c.ground }}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1"
-      >
-        <ScrollView
-          className="flex-1"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 40 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Header */}
-          <View className="px-5 pb-2 pt-4">
-            <Pressable
-              onPress={goBack}
-              accessibilityRole="button"
-              accessibilityLabel="Back to sign in"
-              hitSlop={10}
-              className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-              style={{ backgroundColor: c.raised }}
-            >
-              <ArrowLeft size={20} color={c.ink} />
-            </Pressable>
+    <ScreenContainer>
+      <View className="pb-10">
+        <View className="pt-4">
+          <Pressable
+            onPress={goBack}
+            accessibilityRole="button"
+            accessibilityLabel="Back to sign in"
+            hitSlop={10}
+            className="h-11 w-11 items-center justify-center rounded-full bg-raised active:opacity-70 dark:bg-raised-dark"
+          >
+            <ArrowLeft size={20} color={c.ink} />
+          </Pressable>
 
-            <Text
-              accessibilityRole="header"
-              className="mt-4 text-[26px] text-ink dark:text-ink-dark"
-              style={{ fontWeight: "700" }}
-            >
-              Reset password
-            </Text>
-            <Text className="mt-1.5 text-[14px] leading-5 text-ink-muted dark:text-ink-muted-dark">
-              Choose a new password for your FPT account.
-            </Text>
-          </View>
+          <Text
+            accessibilityRole="header"
+            className="mt-4 text-title text-ink dark:text-ink-dark"
+          >
+            Reset password
+          </Text>
+          <Text className="mt-1.5 text-callout text-ink-muted dark:text-ink-muted-dark">
+            Choose a new password for your FPT account.
+          </Text>
+        </View>
 
+        <View className="mt-5">
           <AuthCard
             title="New password"
             description="Passwords need 8–72 characters, with at least one letter and one number."
           >
             {tokenState === "checking" && !done ? (
-              <View className="mb-4 flex-row items-center gap-2 px-3.5 py-3" style={{ borderRadius: 12, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line }}>
-                <ActivityIndicator size="small" color={FPT_ORANGE} />
-                <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">Verifying your reset link...</Text>
+              <View
+                accessibilityRole="progressbar"
+                accessibilityLabel="Verifying your reset link"
+                className="mb-4 flex-row items-center gap-2 rounded-md border border-line bg-surface px-3.5 py-3 dark:border-line-dark dark:bg-surface-dark"
+              >
+                <ActivityIndicator size="small" color={c.brand} />
+                <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
+                  Verifying your reset link...
+                </Text>
               </View>
             ) : null}
 
             {tokenState === "invalid" && !done ? (
-              <View>
-                <View className="mb-3 flex-row items-start gap-2 px-3.5 py-3" style={{ borderRadius: 12, backgroundColor: "#FEF2F2", borderWidth: 1, borderColor: "#FECACA" }}>
-                  <AlertCircle size={16} color={DANGER} style={{ marginTop: 1 }} />
-                  <Text className="flex-1 text-[12px] leading-4" style={{ color: DANGER }}>
-                    Reset link invalid or expired. This link is missing, has already been used, or has expired. Request a new reset link below.
+              <View className="mb-4">
+                <View
+                  accessibilityRole="alert"
+                  className="mb-3 rounded-md bg-danger-tint px-3.5 py-3 dark:bg-danger-tint-dark"
+                >
+                  <Text className="text-caption text-danger dark:text-danger-dark">
+                    Reset link invalid or expired. This link is missing, has
+                    already been used, or has expired. Request a new reset link
+                    below.
                   </Text>
                 </View>
-                <Pressable
+                <AppButton
+                  label="Request a new reset link"
                   onPress={() => router.replace("/(auth)/forgot-password")}
-                  accessibilityRole="button"
-                  accessibilityLabel="Request a new reset link"
-                  className="mb-4 h-12 items-center justify-center rounded-xl active:opacity-85"
-                  style={{ backgroundColor: FPT_ORANGE }}
-                >
-                  <Text className="text-[15px] text-white" style={{ fontWeight: "600" }}>Request a new reset link</Text>
-                </Pressable>
+                />
               </View>
             ) : null}
 
             {done ? (
               <View
-                className="mb-4 flex-row items-start gap-2 px-3.5 py-3"
-                style={{
-                  borderRadius: 12,
-                  backgroundColor: "#ECFDF5",
-                  borderWidth: 1,
-                  borderColor: "#A7F3D0",
-                }}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                className="mb-4 flex-row items-start gap-2 rounded-md bg-success-tint px-3.5 py-3 dark:bg-success-tint-dark"
               >
-                <Check size={16} color={SUCCESS} style={{ marginTop: 1 }} />
-                <Text className="flex-1 text-[12px] leading-4" style={{ color: "#047857" }}>
+                <Check size={16} color={c.success} style={{ marginTop: 1 }} />
+                <Text className="flex-1 text-caption text-success dark:text-success-dark">
                   Your password has been reset. Sign in with your new password.
                 </Text>
               </View>
@@ -206,16 +181,14 @@ export default function ResetPasswordScreen() {
               <View className="mb-4">
                 <AuthField
                   label="Reset code"
-                  icon={<KeyRound size={17} color={MUTED} />}
+                  icon={<KeyRound size={17} color={c.inkMuted} />}
                   value={token}
                   onChangeText={setToken}
                   placeholder="Paste the code from the email link"
                   autoCapitalize="characters"
                   autoCorrect={false}
+                  hint="The code is the part after token= in the reset link."
                 />
-                <Text className="mt-1.5 text-[11px] text-ink-muted dark:text-ink-muted-dark">
-                  The code is the part after `token=` in the reset link.
-                </Text>
               </View>
             ) : null}
 
@@ -225,7 +198,7 @@ export default function ResetPasswordScreen() {
               render={({ field: { onChange, onBlur, value } }) => (
                 <AuthField
                   label="New password"
-                  icon={<KeyRound size={17} color={MUTED} />}
+                  icon={<KeyRound size={17} color={c.inkMuted} />}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -243,7 +216,7 @@ export default function ResetPasswordScreen() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AuthField
                     label="Confirm password"
-                    icon={<Check size={17} color={MUTED} />}
+                    icon={<Check size={17} color={c.inkMuted} />}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -257,76 +230,45 @@ export default function ResetPasswordScreen() {
 
             {submitError ? (
               <View
-                className="mt-4 flex-row items-start gap-2 px-3.5 py-3"
-                style={{
-                  borderRadius: 12,
-                  backgroundColor: "#FEF2F2",
-                  borderWidth: 1,
-                  borderColor: "#FECACA",
-                }}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                className="mt-4 rounded-md bg-danger-tint px-3.5 py-3 dark:bg-danger-tint-dark"
               >
-                <AlertCircle size={16} color={DANGER} style={{ marginTop: 1 }} />
-                <Text className="flex-1 text-[12px] leading-4" style={{ color: DANGER }}>
+                <Text className="text-caption text-danger dark:text-danger-dark">
                   {submitError}
                 </Text>
               </View>
             ) : null}
 
-            {done ? (
-              <Pressable
-                onPress={() => router.replace("/(auth)/sign-in")}
-                accessibilityRole="button"
-                accessibilityLabel="Go to sign in"
-                className="mt-5 flex-row items-center justify-center gap-2 active:opacity-85"
-                style={{
-                  height: 48,
-                  borderRadius: 12,
-                  backgroundColor: FPT_ORANGE,
-                }}
-              >
-                <Text className="text-[15px]" style={{ color: "#FFFFFF", fontWeight: "600" }}>
-                  Go to sign in
-                </Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={onPressSubmit}
-                disabled={isSubmitting}
-                accessibilityRole="button"
-                accessibilityLabel="Save new password"
-                className="mt-5 flex-row items-center justify-center gap-2 active:opacity-85"
-                style={{
-                  height: 48,
-                  borderRadius: 12,
-                  backgroundColor: FPT_ORANGE,
-                  opacity: isSubmitting ? 0.6 : 1,
-                }}
-              >
-                {isSubmitting ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <Text className="text-[15px]" style={{ color: "#FFFFFF", fontWeight: "600" }}>
-                    Save new password
-                  </Text>
-                )}
-              </Pressable>
-            )}
+            <View className="mt-5">
+              {done ? (
+                <AppButton
+                  label="Go to sign in"
+                  onPress={() => router.replace("/(auth)/sign-in")}
+                />
+              ) : (
+                <AppButton
+                  label="Save new password"
+                  loading={isSubmitting}
+                  onPress={onPressSubmit}
+                />
+              )}
+            </View>
           </AuthCard>
+        </View>
 
-          {/* Link về sign-in */}
-          <Pressable
-            onPress={() => router.replace("/(auth)/sign-in")}
-            accessibilityRole="link"
-            accessibilityLabel="Back to sign in"
-            hitSlop={8}
-            className="mt-6 items-center"
-          >
-            <Text className="text-[13px]" style={{ color: FPT_ORANGE, fontWeight: "600" }}>
-              Back to sign in
-            </Text>
-          </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        <Pressable
+          onPress={() => router.replace("/(auth)/sign-in")}
+          accessibilityRole="link"
+          accessibilityLabel="Back to sign in"
+          hitSlop={8}
+          className="mt-6 items-center"
+        >
+          <Text className="text-caption font-semibold text-brand-ink dark:text-brand-ink-dark">
+            Back to sign in
+          </Text>
+        </Pressable>
+      </View>
+    </ScreenContainer>
   );
 }

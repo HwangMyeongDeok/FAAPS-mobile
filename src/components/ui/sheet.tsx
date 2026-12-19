@@ -85,8 +85,15 @@ export function Sheet({ open, onClose, children, className, maxHeightRatio = 0.8
           className={cn("rounded-t-2xl", className)}
         >
           {/* Drag handle — tapping it closes the sheet. */}
-          <Pressable onPress={onClose} className="pt-3 pb-1" hitSlop={12}>
-            <View className="self-center h-1 w-10 rounded-full bg-line dark:bg-line-dark" />
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close the sheet"
+            accessibilityHint="You can also swipe back or use the back button"
+            className="pb-1 pt-3"
+            hitSlop={12}
+          >
+            <View className="h-1 w-10 self-center rounded-full bg-line dark:bg-line-dark" />
           </Pressable>
           {/* Scrollable body — keeps long content (course details, etc.) from
               overflowing the sheet on small screens. */}
@@ -96,6 +103,8 @@ export function Sheet({ open, onClose, children, className, maxHeightRatio = 0.8
             contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
             showsVerticalScrollIndicator={false}
             bounces={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
           >
             {children}
           </ScrollView>

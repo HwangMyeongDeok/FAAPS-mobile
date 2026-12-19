@@ -11,7 +11,8 @@
  */
 import { CircleCheck, CircleX } from "lucide-react-native";
 import { useWatch, type Control } from "react-hook-form";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 import { useThemeColors } from "@/theme/colors";
 import { passwordContainsPersonalInfo, type RegisterInput } from "../schemas/register.schema";

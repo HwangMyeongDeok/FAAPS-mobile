@@ -1,4 +1,5 @@
-import { Pressable, Text } from "react-native";
+import { Pressable } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { Link2 } from "lucide-react-native";
 
 import type { AiRoadmapCourse } from "@/types/ai";

@@ -1,6 +1,7 @@
 import { Camera } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 import { apiErrorMessage } from "@/lib/apiError";
 import { useRemoveAvatar, useUploadAvatar } from "@/lib/queries/profile";

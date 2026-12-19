@@ -1,31 +1,19 @@
-import { Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
-import { Card, CardContent, Progress } from "@/components/ui";
+import { useThemeColors } from "@/theme/colors";
 
 interface StatProps {
-  iconName: string;
   label: string;
   value: string;
-  tone: "primary" | "success" | "warning";
 }
 
-/** One stat tile inside the overview card. */
-export function CurriculumStat({ iconName, label, value, tone }: StatProps) {
-  const color = tone === "primary" ? "#F37021" : tone === "success" ? "#10B981" : "#F59E0B";
-  const bg =
-    tone === "primary"
-      ? "bg-brand-tint dark:bg-brand-tint-dark"
-      : tone === "success"
-        ? "bg-emerald-100 dark:bg-emerald-900/30"
-        : "bg-amber-100 dark:bg-amber-900/30";
+/** One quiet stat line inside the overview card. */
+export function CurriculumStat({ label, value }: StatProps) {
   return (
     <View className="flex-1">
-      <View className={`h-9 w-9 items-center justify-center rounded-xl ${bg}`}>
-        <MaterialCommunityIcons name={iconName as never} size={18} color={color} />
-      </View>
-      <Text className="mt-2 text-base font-bold tabular-nums text-ink dark:text-ink-dark">{value}</Text>
-      <Text className="mt-0.5 text-xs text-ink-muted dark:text-ink-muted-dark" numberOfLines={2}>
+      <Text className="text-headline tabular-nums text-ink dark:text-ink-dark">{value}</Text>
+      <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark" numberOfLines={2}>
         {label}
       </Text>
     </View>
@@ -37,7 +25,7 @@ export function LegendDot({ color, label }: { color: string; label: string }) {
   return (
     <View className="flex-row items-center gap-1.5">
       <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
-      <Text className="text-xs text-ink dark:text-ink-dark">{label}</Text>
+      <Text className="text-caption text-ink dark:text-ink-dark">{label}</Text>
     </View>
   );
 }
@@ -50,7 +38,13 @@ interface OverviewProps {
   overallPercent: number;
 }
 
-/** Curriculum overview card: three stats + progress bar. */
+/**
+ * Curriculum overview card.
+ *
+ * One emphasized number — the percentage, with its bar. Courses and credits
+ * sit below as quiet stats, so the card has a single loud thing instead of
+ * three identical tinted icon squares.
+ */
 export function CurriculumOverview({
   completedCourses,
   totalCourses,
@@ -58,38 +52,56 @@ export function CurriculumOverview({
   totalCredits,
   overallPercent,
 }: OverviewProps) {
+  const c = useThemeColors();
   return (
-    <Card className="mb-4 rounded-3xl border-line bg-surface shadow-none dark:border-line-dark dark:bg-surface-dark">
-      <CardContent className="p-5">
-        <Text className="mb-3 text-base font-semibold text-ink dark:text-ink-dark">
-          Curriculum overview
+    <View
+      accessibilityRole="summary"
+      accessibilityLabel={`Curriculum progress: ${overallPercent} percent, ${completedCourses} of ${totalCourses} courses, ${earnedCredits} of ${totalCredits} credits earned`}
+      className="mb-4 rounded-md border border-line bg-surface p-5 dark:border-line-dark dark:bg-surface-dark"
+    >
+      <Text accessibilityRole="header" className="text-headline text-ink dark:text-ink-dark">
+        Curriculum overview
+      </Text>
+
+      <View className="mt-3 flex-row items-baseline gap-1">
+        <Text className="text-display tabular-nums text-ink dark:text-ink-dark">
+          {overallPercent}%
         </Text>
-        <View className="flex-row gap-3">
-          <CurriculumStat iconName="school" label="Courses completed" value={`${completedCourses}/${totalCourses}`} tone="primary" />
-          <CurriculumStat iconName="book-open-page-variant" label="Credits earned" value={`${earnedCredits}/${totalCredits}`} tone="success" />
-          <CurriculumStat iconName="trending-up" label="Progress" value={`${overallPercent}%`} tone="warning" />
-        </View>
-        <View className="mt-4">
-          <Progress
-            value={overallPercent}
-            color={overallPercent >= 80 ? "success" : overallPercent >= 40 ? "primary" : "warning"}
-          />
-        </View>
-      </CardContent>
-    </Card>
+        <Text className="text-callout text-ink-muted dark:text-ink-muted-dark">complete</Text>
+      </View>
+
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        className="mt-2 h-2 w-full overflow-hidden rounded-full bg-line dark:bg-line-dark"
+      >
+        <View
+          className="h-full rounded-full"
+          style={{
+            width: `${overallPercent}%`,
+            backgroundColor:
+              overallPercent >= 80 ? c.success : overallPercent >= 40 ? c.brandFill : c.warning,
+          }}
+        />
+      </View>
+
+      <View className="mt-4 flex-row gap-3">
+        <CurriculumStat label="Courses completed" value={`${completedCourses}/${totalCourses}`} />
+        <CurriculumStat label="Credits earned" value={`${earnedCredits}/${totalCredits}`} />
+      </View>
+    </View>
   );
 }
 
 /** Legend card explaining the status dots. */
 export function CurriculumLegend() {
+  const c = useThemeColors();
   return (
-    <Card className="mb-4 rounded-3xl border-line bg-surface shadow-none dark:border-line-dark dark:bg-surface-dark">
-      <CardContent className="flex-row flex-wrap items-center gap-2 p-4">
-        <Text className="mr-1 text-xs text-ink-muted dark:text-ink-muted-dark">Legend:</Text>
-        <LegendDot color="#10B981" label="Completed" />
-        <LegendDot color="#F59E0B" label="In progress" />
-        <LegendDot color="#6B7280" label="Available" />
-      </CardContent>
-    </Card>
+    <View className="mb-4 flex-row flex-wrap items-center gap-3 rounded-md border border-line bg-surface p-4 dark:border-line-dark dark:bg-surface-dark">
+      <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">Legend:</Text>
+      <LegendDot color={c.success} label="Completed" />
+      <LegendDot color={c.warning} label="In progress" />
+      <LegendDot color={c.inkMuted} label="Available" />
+    </View>
   );
 }

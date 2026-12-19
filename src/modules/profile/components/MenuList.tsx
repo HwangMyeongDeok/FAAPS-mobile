@@ -1,13 +1,17 @@
-import { Pressable, Text, View } from "react-native";
 import { ChevronRight, type LucideIcon } from "lucide-react-native";
+import { Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 import { AppCard } from "@/components/ui/AppCard";
-
 import { useThemeColors } from "@/theme/colors";
+
+/**
+ * @deprecated Raw hex. Read `useThemeColors()` instead; kept only until the
+ * remaining call sites are migrated in Phase 4.
+ */
 export const INK = "#1A1A1A";
+/** @deprecated Use `useThemeColors().inkMuted`. */
 export const MUTED = "#6B7280";
-export const DANGER = "#EF4444";
-export const ORANGE = "#F37021";
 
 interface MenuRowProps {
   icon: LucideIcon;
@@ -17,43 +21,76 @@ interface MenuRowProps {
   /** Red text + icon and no chevron — used by "Sign out". */
   destructive?: boolean;
   isLast?: boolean;
+  /** Replaces the chevron with a pending spinner while an action runs. */
+  busy?: boolean;
 }
 
-/** A menu row: tinted icon square, title, optional subtitle, chevron. */
-export function MenuRow({ icon: Icon, title, subtitle, onPress, destructive, isLast }: MenuRowProps) {
+/**
+ * A menu row: icon, title, optional subtitle, chevron.
+ *
+ * The icon sits in a tinted square only for the destructive row, so a normal
+ * action reads as text and a dangerous one reads as dangerous. Divider is a
+ * token border class, not an inline width.
+ */
+export function MenuRow({
+  icon: Icon,
+  title,
+  subtitle,
+  onPress,
+  destructive,
+  isLast,
+  busy,
+}: MenuRowProps) {
   const c = useThemeColors();
-  const tint = destructive ? "#FEF2F2" : "#FFF1E7";
-  const fg = destructive ? DANGER : ORANGE;
+  const fg = destructive ? c.danger : c.brandInk;
+
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={title}
-      className="flex-row items-center gap-3 px-4 py-3.5 active:opacity-70"
-      style={isLast ? undefined : { borderBottomWidth: 1, borderBottomColor: c.line }}
+      accessibilityHint={subtitle}
+      accessibilityState={{ disabled: busy, busy }}
+      className={`min-h-[44px] flex-row items-center gap-3 px-4 py-3.5 active:opacity-70 ${
+        isLast ? "" : "border-b border-rule dark:border-rule-dark"
+      }`}
     >
       <View
-        className="h-9 w-9 items-center justify-center rounded-xl"
-        style={{ backgroundColor: tint }}
+        className={`h-9 w-9 items-center justify-center rounded-sm ${
+          destructive
+            ? "bg-danger-tint dark:bg-danger-tint-dark"
+            : "bg-brand-tint dark:bg-brand-tint-dark"
+        }`}
       >
         <Icon size={17} color={fg} />
       </View>
       <View className="flex-1">
-        <Text className="text-[14px]" style={{ color: destructive ? DANGER : c.ink, fontWeight: "600" }}>
+        <Text
+          className={`text-callout font-semibold ${
+            destructive ? "text-danger dark:text-danger-dark" : "text-ink dark:text-ink-dark"
+          }`}
+        >
           {title}
         </Text>
         {subtitle ? (
-          <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
+          <Text
+            className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark"
+            numberOfLines={1}
+          >
             {subtitle}
           </Text>
         ) : null}
       </View>
-      <ChevronRight size={18} color={destructive ? "#FCA5A5" : "#9CA3AF"} />
+      {busy ? null : <ChevronRight size={18} color={destructive ? c.danger : c.inkFaint} />}
     </Pressable>
   );
 }
 
 /** Card-wrapped group of menu rows. */
 export function MenuGroup({ children }: { children: React.ReactNode }) {
-  return <AppCard padded={false} className="overflow-hidden">{children}</AppCard>;
+  return (
+    <AppCard padded={false} flat className="overflow-hidden">
+      {children}
+    </AppCard>
+  );
 }

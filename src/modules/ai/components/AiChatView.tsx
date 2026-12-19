@@ -15,20 +15,11 @@
  *   proposal (roadmap / Draft / tasks / grades) to apply or dismiss.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AppState,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  type ScrollViewInstance,
-} from "react-native";
+import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { Menu } from "lucide-react-native";
+import { Map, Menu, SquarePen, ChevronLeft } from "lucide-react-native";
 import { router, type Href } from "expo-router";
 
 import { toast } from "@/lib/toast";
@@ -46,6 +37,7 @@ import {
 import { useMyProfile, useMyProgress } from "@/lib/queries/profile";
 import type { AiChatMessage } from "@/types/ai";
 import { confirmAction } from "@/lib/confirm";
+import { ErrorState } from "@/components/ui/states";
 import { useThemeColors } from "@/theme/colors";
 import { ChatComposer, type PickedAttachment } from "./ChatComposer";
 import {
@@ -99,7 +91,7 @@ export function AiChatView({ onBack }: { onBack?: () => void }) {
   const profileQuery = useMyProfile();
   const progressQuery = useMyProgress();
 
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const listRef = useRef<FlatList<AiChatMessage>>(null);
   const sending = send.isPending;
 
   const activeTitle = useMemo(
@@ -108,7 +100,7 @@ export function AiChatView({ onBack }: { onBack?: () => void }) {
   );
 
   const scrollToEnd = useCallback((animated: boolean) => {
-    requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated }));
+    requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated }));
   }, []);
 
   useEffect(() => {
@@ -251,20 +243,55 @@ export function AiChatView({ onBack }: { onBack?: () => void }) {
       (!messagesQuery.isLoading && !messagesQuery.isError && messages.length === 0));
   const showSkeleton = messagesQuery.isLoading && conversationId !== null && !pending;
 
+  const renderMessage = useCallback(
+    ({ item: message, index }: { item: AiChatMessage; index: number }) => {
+      const question =
+        message.isFallback && index > 0 && messages[index - 1].sender === "USER"
+          ? messages[index - 1]
+          : null;
+      const canRetry = !!question && index === messages.length - 1 && !sending;
+      return (
+        <MessageBlock
+          message={message}
+          sourcesOpen={expandedSources[message.id] ?? false}
+          onToggleSources={() => toggleSources(message.id)}
+          onRate={onRate}
+          ratingDisabled={rate.isPending && rate.variables?.messageId === message.id}
+          decidingProposalId={decidingId}
+          onDecideProposal={onDecideProposal}
+          onRetry={canRetry ? () => retryQuestion(question.content) : undefined}
+          retryDisabled={sending}
+        />
+      );
+    },
+    [
+      messages,
+      sending,
+      expandedSources,
+      toggleSources,
+      onRate,
+      rate.isPending,
+      rate.variables?.messageId,
+      decidingId,
+      onDecideProposal,
+      retryQuestion,
+    ],
+  );
+
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
       {/* Header */}
       <View className="border-b border-line bg-surface px-4 pb-3 pt-2 dark:border-line-dark dark:bg-surface-dark">
-        <View className="flex-row items-center gap-2">
+        <View className="flex-row items-center gap-1">
           {onBack ? (
             <Pressable
               onPress={onBack}
               accessibilityRole="button"
               accessibilityLabel="Go back"
               hitSlop={10}
-              className="-ml-1 h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+              className="-ml-1 h-11 w-11 items-center justify-center rounded-full active:opacity-70"
             >
-              <MaterialCommunityIcons name="chevron-left" size={26} color={c.ink} />
+              <ChevronLeft size={24} color={c.ink} />
             </Pressable>
           ) : null}
 
@@ -273,21 +300,16 @@ export function AiChatView({ onBack }: { onBack?: () => void }) {
             accessibilityRole="button"
             accessibilityLabel="Open conversations"
             hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-            style={{ backgroundColor: c.brandTint }}
+            className="h-11 w-11 items-center justify-center rounded-full active:opacity-70"
           >
-            <Menu size={20} color={c.brandInk} />
+            <Menu size={20} color={c.ink} />
           </Pressable>
-
-          <View className="h-9 w-9 items-center justify-center rounded-full bg-brand-500">
-            <MaterialCommunityIcons name="school-outline" size={19} color="#FFFFFF" />
-          </View>
 
           <View className="flex-1">
             <Text accessibilityRole="header" className="text-[17px] font-bold text-ink dark:text-ink-dark" numberOfLines={1}>
               AI Academic Assistant
             </Text>
-            <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
+            <Text className="text-label text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
               {activeTitle ?? "Grounded in your curriculum · with citations"}
             </Text>
           </View>
@@ -297,10 +319,9 @@ export function AiChatView({ onBack }: { onBack?: () => void }) {
             accessibilityRole="button"
             accessibilityLabel="Start a new conversation"
             hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-            style={{ backgroundColor: c.brandTint }}
+            className="h-11 w-11 items-center justify-center rounded-full active:opacity-70"
           >
-            <MaterialCommunityIcons name="square-edit-outline" size={19} color={c.brandInk} />
+            <SquarePen size={19} color={c.ink} />
           </Pressable>
 
           <Pressable
@@ -308,89 +329,76 @@ export function AiChatView({ onBack }: { onBack?: () => void }) {
             accessibilityRole="button"
             accessibilityLabel="View the AI study roadmap"
             hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-            style={{ backgroundColor: c.brandTint }}
+            className="h-11 w-11 items-center justify-center rounded-full active:opacity-70"
           >
-            <MaterialCommunityIcons name="map-marker-path" size={20} color={c.brandInk} />
+            <Map size={20} color={c.ink} />
           </Pressable>
         </View>
       </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <ScrollView
-          ref={scrollRef}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={0}
+        className="flex-1"
+      >
+        <FlatList
+          ref={listRef}
+          data={messages}
+          keyExtractor={(message) => message.id}
+          renderItem={renderMessage}
           className="flex-1"
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 20 }}
-        >
-          {showSkeleton ? (
-            <View className="gap-4 pt-2">
-              {[0, 1, 2].map((i) => (
-                <View
-                  key={i}
-                  className="h-16 rounded-2xl bg-raised dark:bg-raised-dark"
-                  style={{ width: i % 2 === 0 ? "72%" : "48%", alignSelf: i % 2 === 0 ? "flex-start" : "flex-end" }}
-                />
-              ))}
-            </View>
-          ) : messagesQuery.isError && conversationId ? (
-            <View className="items-center py-12">
-              <Text className="text-[14px] font-bold text-ink dark:text-ink-dark">Unable to load messages</Text>
-              <Pressable
-                onPress={() => messagesQuery.refetch()}
-                accessibilityRole="button"
-                accessibilityLabel="Reload messages"
-                className="mt-3 rounded-xl border border-line px-4 py-2 active:opacity-70 dark:border-line-dark"
-              >
-                <Text className="text-[12px] font-bold text-ink-muted dark:text-ink-muted-dark">Try again</Text>
-              </Pressable>
-            </View>
-          ) : showWelcome ? (
-            <WelcomeState
-              userName={profileQuery.data?.fullName ?? null}
-              studentContext={studentContext}
-              disabled={sending}
-              onSelectPrompt={(prompt) => void dispatchMessage(prompt)}
-            />
-          ) : (
-            messages.map((message: AiChatMessage, index) => {
-              const question =
-                message.isFallback && index > 0 && messages[index - 1].sender === "USER"
-                  ? messages[index - 1]
-                  : null;
-              const canRetry = !!question && index === messages.length - 1 && !sending;
-              return (
-                <MessageBlock
-                  key={message.id}
-                  message={message}
-                  sourcesOpen={expandedSources[message.id] ?? false}
-                  onToggleSources={() => toggleSources(message.id)}
-                  onRate={onRate}
-                  ratingDisabled={rate.isPending && rate.variables?.messageId === message.id}
-                  decidingProposalId={decidingId}
-                  onDecideProposal={onDecideProposal}
-                  onRetry={canRetry ? () => retryQuestion(question.content) : undefined}
-                  retryDisabled={sending}
-                />
-              );
-            })
-          )}
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+          onContentSizeChange={() => scrollToEnd(false)}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 20, flexGrow: 1 }}
+          ListHeaderComponent={
+            showSkeleton ? (
+              <View className="gap-4 pt-2">
+                {[0, 1, 2].map((i) => (
+                  <View
+                    key={i}
+                    className="h-16 rounded-lg bg-raised dark:bg-raised-dark"
+                    style={{ width: i % 2 === 0 ? "72%" : "48%", alignSelf: i % 2 === 0 ? "flex-start" : "flex-end" }}
+                  />
+                ))}
+              </View>
+            ) : undefined
+          }
+          ListEmptyComponent={
+            showSkeleton ? undefined : messagesQuery.isError && conversationId ? (
+              <ErrorState
+                title="Unable to load messages"
+                onRetry={() => void messagesQuery.refetch()}
+                retrying={messagesQuery.isFetching}
+              />
+            ) : showWelcome ? (
+              <WelcomeState
+                userName={profileQuery.data?.fullName ?? null}
+                studentContext={studentContext}
+                disabled={sending}
+                onSelectPrompt={(prompt) => void dispatchMessage(prompt)}
+              />
+            ) : undefined
+          }
+          ListFooterComponent={
+            <View>
+              {/* The message being sent, then the answer as it is written. */}
+              {pending ? (
+                <>
+                  <PendingUserBubble content={pending.content} fileName={pending.attachment?.name} />
+                  {send.streamText ? <StreamingBubble text={send.streamText} /> : <TypingIndicator />}
+                </>
+              ) : null}
 
-          {/* The message being sent, then the answer as it is written. */}
-          {pending ? (
-            <>
-              <PendingUserBubble content={pending.content} fileName={pending.attachment?.name} />
-              {send.streamText ? <StreamingBubble text={send.streamText} /> : <TypingIndicator />}
-            </>
-          ) : null}
-
-          {messages.length > 0 ? (
-            <Text className="mt-6 text-center text-[11px] leading-4 text-ink-faint dark:text-ink-faint-dark">
-              AI can make mistakes. Check the cited sources before you register for courses.
-            </Text>
-          ) : null}
-        </ScrollView>
+              {messages.length > 0 ? (
+                <Text className="mt-6 text-center text-label leading-4 text-ink-faint dark:text-ink-faint-dark">
+                  AI can make mistakes. Check the cited sources before you register for courses.
+                </Text>
+              ) : null}
+            </View>
+          }
+        />
 
         <ChatComposer
           value={draft}

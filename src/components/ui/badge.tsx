@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import { Text, View, type ViewProps } from "react-native";
+import { View, type ViewProps } from "react-native";
+import { Text } from "@/components/ui/Text";
 
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline" | "success" | "warning";
 
@@ -8,7 +9,7 @@ interface BadgeProps extends ViewProps {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  default: "bg-[#F37021] text-white",
+  default: "bg-primary text-primary-foreground",
   secondary: "bg-raised text-ink-muted dark:bg-raised-dark dark:text-ink-muted-dark",
   destructive: "bg-red-600 text-white",
   outline: "border border-line dark:border-line-dark bg-transparent text-ink dark:text-ink-dark",

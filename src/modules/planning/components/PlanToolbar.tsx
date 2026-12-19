@@ -6,7 +6,8 @@
  * destructive/secondary ones (Export, Reset). Every action is disabled while
  * another one is running, so a double tap cannot save twice.
  */
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { ORANGE } from "../format";

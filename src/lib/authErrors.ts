@@ -70,7 +70,7 @@ export const loginErrorNotice = (error: unknown): LoginNotice => {
   if (status === 0) {
     return {
       title: "Cannot reach the server",
-      message: "Check your connection and try again.",
+      message: backendMessage ?? "Check your connection and try again.",
       tone: "error",
     };
   }
