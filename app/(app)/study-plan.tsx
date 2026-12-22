@@ -51,6 +51,8 @@ export default function StudyPlanBoardScreen() {
   const [checked, setChecked] = useState(false);
   const [backendIssues, setBackendIssues] = useState<string[]>([]);
   const [backendError, setBackendError] = useState<string | null>(null);
+  /** True when Validate ran before any term was saved: not an error, a next step. */
+  const [needsSave, setNeedsSave] = useState(false);
   const [backendLoading, setBackendLoading] = useState(false);
 
   const [exporting, setExporting] = useState(false);
@@ -104,6 +106,7 @@ export default function StudyPlanBoardScreen() {
     setChecked(true);
     setBackendIssues([]);
     setBackendError(null);
+    setNeedsSave(false);
 
     // The backend validator only knows saved plans, so it runs on each term's
     // current plan. Nothing saved yet means nothing to ask it about.
@@ -115,7 +118,7 @@ export default function StudyPlanBoardScreen() {
       .filter((id): id is string => !!id);
 
     if (planIds.length === 0) {
-      setBackendError("Save the board first: the university's check runs on saved plans.");
+      setNeedsSave(true);
       return;
     }
 
@@ -327,6 +330,7 @@ export default function StudyPlanBoardScreen() {
               backendIssues={backendIssues}
               backendLoading={backendLoading}
               backendError={backendError}
+              needsSave={needsSave}
               checked={checked}
               onDismiss={() => setChecked(false)}
             />

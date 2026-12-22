@@ -30,11 +30,10 @@ import { useMyAppointments } from "@/lib/queries/appointments";
 import { useAuthStore } from "@/stores/auth";
 import { useThemeColors } from "@/theme/colors";
 import { greetingName } from "@/modules/home/format";
-import { HomeSkeleton, DashboardTopBar } from "@/modules/home/components/common";
+import { HomeSkeleton } from "@/modules/home/components/common";
 import {
   AdvisorChip,
-  GreetingHeader,
-  ProgressHero,
+  HomeHero,
   QuickActions,
   QUICK_ACTION_ICONS,
   type QuickAction,
@@ -94,7 +93,6 @@ export default function HomeScreen() {
       {
         icon: QUICK_ACTION_ICONS.aiChat,
         label: "AI Chat",
-        primary: true,
         onPress: () => router.push("/(app)/(tabs)/ai"),
       },
       {
@@ -167,14 +165,21 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+    <View className="flex-1 bg-ground dark:bg-ground-dark">
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 96 }}
+        contentContainerStyle={{ paddingBottom: 32 }}
         showsVerticalScrollIndicator={false}
         refreshControl={refreshControl}
       >
-        <DashboardTopBar unreadCount={unreadCount} onNotif={() => router.push("/(app)/notifications")} />
+        <HomeHero
+          name={name}
+          profile={profile}
+          progress={progressQuery.data}
+          isLoading={progressQuery.isLoading}
+          unreadCount={unreadCount}
+          onNotif={() => router.push("/(app)/notifications")}
+        />
 
         {/* Web renders this only when the profile has no curriculum. The F3
             gate normally redirects that student first; kept for parity. */}
@@ -197,18 +202,12 @@ export default function HomeScreen() {
         ) : null}
 
         <Reveal index={0}>
-          <GreetingHeader name={name} profile={profile} />
           <AdvisorChip
             advisor={advisorQuery.data}
             isError={advisorQuery.isError}
             onRetry={() => void advisorQuery.refetch()}
           />
           <QuickActions actions={quickActions} />
-        </Reveal>
-
-        {/* Hero: where the student stands, the one emphasized element. */}
-        <Reveal index={1}>
-          <ProgressHero progress={progressQuery.data} isLoading={progressQuery.isLoading} />
         </Reveal>
 
         <Reveal index={2}>
@@ -249,6 +248,6 @@ export default function HomeScreen() {
           </Text>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
