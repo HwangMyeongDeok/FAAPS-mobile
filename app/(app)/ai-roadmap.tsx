@@ -341,7 +341,7 @@ export default function StudyJourneyScreen() {
         roadmap={roadmap}
         onOpenAdvising={() => {
           setSendOpen(false);
-          router.push("/(app)/(tabs)/advising");
+          router.push("/(app)/(tabs)/appointments?view=tickets");
         }}
       />
 
