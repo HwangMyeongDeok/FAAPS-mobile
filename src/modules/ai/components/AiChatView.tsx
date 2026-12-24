@@ -15,9 +15,10 @@
  *   proposal (roadmap / Draft / tasks / grades) to apply or dismiss.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { AppState, FlatList, KeyboardAvoidingView, Platform, View } from "react-native";
 import { Text } from "@/components/ui/Text";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { HeroIconButton } from "@/components/TabHero";
 import { useQueryClient } from "@tanstack/react-query";
 import { Map, Menu, SquarePen, ChevronLeft } from "lucide-react-native";
 import { router, type Href } from "expo-router";
@@ -55,6 +56,7 @@ const CURRENT_PAGE = "AI Assistant (/(app)/(tabs)/ai)";
 
 export function AiChatView({ onBack }: { onBack?: () => void }) {
   const c = useThemeColors();
+  const insets = useSafeAreaInsets();
   const qc = useQueryClient();
 
   const { data: allConversations = [] } = useAiConversations();
@@ -279,60 +281,31 @@ export function AiChatView({ onBack }: { onBack?: () => void }) {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-      {/* Header */}
-      <View className="border-b border-line bg-surface px-4 pb-3 pt-2 dark:border-line-dark dark:bg-surface-dark">
-        <View className="flex-row items-center gap-1">
-          {onBack ? (
-            <Pressable
-              onPress={onBack}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              hitSlop={10}
-              className="-ml-1 h-11 w-11 items-center justify-center rounded-full active:opacity-70"
-            >
-              <ChevronLeft size={24} color={c.ink} />
-            </Pressable>
-          ) : null}
+    <View className="flex-1 bg-ground dark:bg-ground-dark">
+      {/* Header: the compact form of the orange TabHero (a chat needs the room). */}
+      <View
+        className="rounded-b-[24px] px-3 pb-3"
+        style={{ backgroundColor: c.brandFill, paddingTop: insets.top + 8 }}
+      >
+        <View className="flex-row items-center gap-2">
+          {onBack ? <HeroIconButton icon={ChevronLeft} label="Go back" onPress={onBack} /> : null}
+          <HeroIconButton icon={Menu} label="Open conversations" onPress={() => setDrawerOpen(true)} />
 
-          <Pressable
-            onPress={() => setDrawerOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Open conversations"
-            hitSlop={8}
-            className="h-11 w-11 items-center justify-center rounded-full active:opacity-70"
-          >
-            <Menu size={20} color={c.ink} />
-          </Pressable>
-
-          <View className="flex-1">
-            <Text accessibilityRole="header" className="text-[17px] font-bold text-ink dark:text-ink-dark" numberOfLines={1}>
-              AI Academic Assistant
+          <View className="flex-1 px-1">
+            <Text accessibilityRole="header" className="text-headline font-bold" style={{ color: c.onBrandFill }} numberOfLines={1}>
+              AI Assistant
             </Text>
-            <Text className="text-label text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
+            <Text className="text-label" style={{ color: c.onBrandFill, opacity: 0.8 }} numberOfLines={1}>
               {activeTitle ?? "Grounded in your curriculum · with citations"}
             </Text>
           </View>
 
-          <Pressable
-            onPress={startNewChat}
-            accessibilityRole="button"
-            accessibilityLabel="Start a new conversation"
-            hitSlop={8}
-            className="h-11 w-11 items-center justify-center rounded-full active:opacity-70"
-          >
-            <SquarePen size={19} color={c.ink} />
-          </Pressable>
-
-          <Pressable
+          <HeroIconButton icon={SquarePen} label="Start a new conversation" onPress={startNewChat} />
+          <HeroIconButton
+            icon={Map}
+            label="View the AI study roadmap"
             onPress={() => router.push("/(app)/ai-roadmap" as Href)}
-            accessibilityRole="button"
-            accessibilityLabel="View the AI study roadmap"
-            hitSlop={8}
-            className="h-11 w-11 items-center justify-center rounded-full active:opacity-70"
-          >
-            <Map size={20} color={c.ink} />
-          </Pressable>
+          />
         </View>
       </View>
 
@@ -420,6 +393,6 @@ export function AiChatView({ onBack }: { onBack?: () => void }) {
         onSelect={selectConversation}
         onDelete={(conv) => onDeleteConversation(conv.id, conv.title)}
       />
-    </SafeAreaView>
+    </View>
   );
 }

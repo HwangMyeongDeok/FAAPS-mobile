@@ -19,6 +19,8 @@ interface ValidationBannerProps {
   backendIssues: string[];
   backendLoading: boolean;
   backendError: string | null;
+  /** Validate ran before anything was saved: show the next step, not an error. */
+  needsSave?: boolean;
   /** True when the last check ran and found nothing at all. */
   checked: boolean;
   onDismiss: () => void;
@@ -29,13 +31,14 @@ export function ValidationBanner({
   backendIssues,
   backendLoading,
   backendError,
+  needsSave = false,
   checked,
   onDismiss,
 }: ValidationBannerProps) {
   const total = localIssues.length + backendIssues.length;
   if (!checked && !backendLoading && !backendError) return null;
 
-  const clean = total === 0 && !backendError && !backendLoading;
+  const clean = total === 0 && !backendError && !backendLoading && !needsSave;
 
   return (
     <View
@@ -45,14 +48,16 @@ export function ValidationBanner({
     >
       <View className="flex-row items-center gap-2">
         <MaterialCommunityIcons
-          name={clean ? "check-circle-outline" : backendError ? "cloud-off-outline" : "alert-circle-outline"}
+          name={clean ? "check-circle-outline" : needsSave ? "content-save-outline" : backendError ? "cloud-off-outline" : "alert-circle-outline"}
           size={17}
           color={clean ? "#15803D" : backendError ? "#B91C1C" : "#B45309"}
         />
         <Text className="flex-1 text-[13px] font-bold" style={{ color: clean ? "#15803D" : "#7C2D12" }}>
           {backendLoading
             ? "Checking with the university…"
-            : backendError
+            : needsSave
+              ? "Save the plan first"
+              : backendError
               ? "Could not reach the university's check"
               : clean
                 ? "No problems found"
@@ -89,6 +94,12 @@ export function ValidationBanner({
             <Text className="text-[11px] text-[#7C2D12]">• and {backendIssues.length - 6} more…</Text>
           ) : null}
         </View>
+      ) : null}
+
+      {needsSave ? (
+        <Text className="mt-2 text-[11px] leading-[16px] text-[#7C2D12]">
+          The university{"\u2019"}s check runs on saved plans. Tap Save, then Validate again.
+        </Text>
       ) : null}
 
       {backendError ? (

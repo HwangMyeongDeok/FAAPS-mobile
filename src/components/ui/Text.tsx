@@ -57,13 +57,24 @@ function withFamily(style: AnyStyle, defaultFamily: string | null): AnyStyle {
   return [rest, { fontFamily: family }];
 }
 
+/**
+ * The weight each type role carries in tokens.json, used when no weight class
+ * is given: `text-title` alone used to render in the 400 file.
+ */
+function roleFamily(className: string | undefined): string {
+  if (!className) return WEIGHTS.regular;
+  if (/\btext-(display|title)\b/.test(className)) return WEIGHTS.bold;
+  if (/\btext-(headline|label)\b/.test(className)) return WEIGHTS.semibold;
+  return WEIGHTS.regular;
+}
+
 export function Text({ style, className, ...props }: TextProps & { className?: string }) {
   const hasWeightClass = className ? WEIGHT_CLASS.test(className) : false;
   return (
     <RNText
       {...props}
       className={className}
-      style={withFamily(style, hasWeightClass ? null : WEIGHTS.regular)}
+      style={withFamily(style, hasWeightClass ? null : roleFamily(className))}
     />
   );
 }

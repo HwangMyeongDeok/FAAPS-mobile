@@ -1,4 +1,4 @@
-import { CalendarClock, Map, MessageSquare, Bot, type LucideIcon } from "lucide-react-native";
+import { Bell, Bot, CalendarClock, Map, MessageSquare, UserRoundSearch, type LucideIcon } from "lucide-react-native";
 import { memo } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
@@ -6,10 +6,11 @@ import { Text } from "@/components/ui/Text";
 import { hapticLight } from "@/lib/haptics";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
 import { useThemeColors } from "@/theme/colors";
-import type { StudentAdvisor, StudentProfile } from "@/types";
+import type { AcademicProgress, StudentAdvisor, StudentProfile } from "@/types";
+import { HeroIconButton, HeroProgress, HeroStat, TabHero } from "@/components/TabHero";
+import { IconTile } from "@/components/ui/IconTile";
 import { gpaText, standingLabel, today } from "../format";
 
-/** Top bar: wordmark + bell. The greeting lives in the header below. */
 
 export interface QuickAction {
   icon: LucideIcon;
@@ -20,141 +21,88 @@ export interface QuickAction {
 }
 
 /**
- * Greeting: who you are, and where you are. No eyebrow, no uppercase track.
- * Short, direct, and in the app's own voice.
+ * The Home hero: greeting, the bell, and where the student stands
+ * (credits toward the degree, GPA, courses passed, standing) on the orange band.
  */
-export const GreetingHeader = memo(function GreetingHeader({
+export const HomeHero = memo(function HomeHero({
   name,
   profile,
+  progress,
+  isLoading,
+  unreadCount,
+  onNotif,
 }: {
   name: string;
   profile?: StudentProfile;
-}) {
-  return (
-    <View className="px-5 pt-5">
-      <Text accessibilityRole="header" className="text-title text-ink dark:text-ink-dark">
-        Hi, {name}
-      </Text>
-      <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
-        {today()}
-        {profile?.majorName ? ` · ${profile.majorName}` : ""}
-      </Text>
-    </View>
-  );
-});
-
-/**
- * The hero: where the student stands right now.
- *
- * One emphasized number (progress toward the degree), a bar that shows it,
- * and the remaining facts as quiet rows instead of four identical cards.
- */
-export const ProgressHero = memo(function ProgressHero({
-  progress,
-  isLoading,
-}: {
-  progress?: {
-    earnedCredits: number;
-    requiredCredits: number;
-    currentGpa: number | null;
-    completedCourses: number;
-    curriculumCourses: number;
-    semesters: { name: string; semesterGpa: number | null; standing: string | null }[];
-  } | null;
+  progress?: AcademicProgress | null;
   isLoading: boolean;
+  unreadCount: number;
+  onNotif: () => void;
 }) {
   const c = useThemeColors();
-
-  if (isLoading) {
-    return (
-      <View className="px-5 pt-5">
-        <SkeletonBlock height={132} radius={12} />
-      </View>
-    );
-  }
-
-  if (!progress) {
-    return (
-      <View className="px-5 pt-5">
-        <View className="rounded-md border border-line bg-surface px-4 py-4 dark:border-line-dark dark:bg-surface-dark">
-          <Text className="text-body font-semibold text-ink dark:text-ink-dark">No progress yet</Text>
-          <Text className="mt-1 text-caption text-ink-muted dark:text-ink-muted-dark">
-            Your credits, GPA and standing appear here once your transcript is imported.
-          </Text>
-        </View>
-      </View>
-    );
-  }
-
   const percent =
-    progress.requiredCredits > 0
+    progress && progress.requiredCredits > 0
       ? Math.min(100, Math.round((progress.earnedCredits / progress.requiredCredits) * 100))
       : 0;
 
   // A term still in progress has no grades yet, so standing comes from the
   // latest graded term (web does the same).
-  const semesters = progress.semesters ?? [];
+  const semesters = progress?.semesters ?? [];
   const latest =
     [...semesters].reverse().find((s) => s.semesterGpa != null && s.semesterGpa > 0) ??
     semesters[semesters.length - 1];
 
-  const rows = [
-    { label: "Cumulative GPA", value: `${gpaText(progress.currentGpa)} / 10` },
-    {
-      label: "Courses passed",
-      value: `${progress.completedCourses} / ${progress.curriculumCourses}`,
-    },
-    {
-      label: "Standing",
-      value: latest ? standingLabel(latest.standing) : "Not graded yet",
-    },
-  ];
-
   return (
-    <View className="px-5 pt-5">
-      <View
-        className="rounded-md border border-line bg-surface px-4 py-4 dark:border-line-dark dark:bg-surface-dark"
-        accessibilityRole="summary"
-        accessibilityLabel={`${percent} percent complete. ${progress.earnedCredits} of ${progress.requiredCredits} credits earned.`}
-      >
-        <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
-          Credits earned
+    <TabHero
+      eyebrow={today()}
+      title={`Hi, ${name}`}
+      subtitle={profile?.majorName ?? undefined}
+      right={<HeroIconButton icon={Bell} label="Notifications" onPress={onNotif} badge={unreadCount} />}
+    >
+      {isLoading ? (
+        <SkeletonBlock height={112} radius={16} />
+      ) : !progress ? (
+        <Text className="text-callout" style={{ color: c.onBrandFill }}>
+          Your credits, GPA and standing appear here once your transcript is imported.
         </Text>
-        <View className="mt-1 flex-row items-baseline gap-1.5">
-          <Text className="text-display font-bold tabular-nums text-ink dark:text-ink-dark">
-            {progress.earnedCredits}
-          </Text>
-          <Text className="text-callout text-ink-muted dark:text-ink-muted-dark">
-            / {progress.requiredCredits} · {percent}%
-          </Text>
-        </View>
-
-        <View className="mt-3 h-2 w-full overflow-hidden rounded-full bg-raised dark:bg-raised-dark">
-          <View
-            className="h-full rounded-full"
-            style={{ width: `${percent}%`, backgroundColor: c.brand }}
-          />
-        </View>
-
-        <View className="mt-3 border-t border-rule pt-1 dark:border-rule-dark">
-          {rows.map((row, i) => (
-            <View
-              key={row.label}
-              className={`flex-row items-center justify-between py-1.5 ${
-                i === rows.length - 1 ? "" : "border-b border-rule dark:border-rule-dark"
-              }`}
-            >
-              <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
-                {row.label}
+      ) : (
+        <View
+          accessible
+          accessibilityRole="summary"
+          accessibilityLabel={`${percent} percent complete. ${progress.earnedCredits} of ${progress.requiredCredits} credits earned.`}
+        >
+          <View className="flex-row items-end justify-between">
+            <View className="flex-row items-baseline gap-1.5">
+              <Text className="text-display font-bold tabular-nums" style={{ color: c.onBrandFill }}>
+                {progress.earnedCredits}
               </Text>
-              <Text className="text-caption font-semibold text-ink dark:text-ink-dark">
-                {row.value}
+              <Text className="text-callout" style={{ color: c.onBrandFill, opacity: 0.8 }}>
+                / {progress.requiredCredits} credits
               </Text>
             </View>
-          ))}
+            <Text className="text-headline font-bold tabular-nums" style={{ color: c.onBrandFill }}>
+              {percent}%
+            </Text>
+          </View>
+          <View className="mt-2">
+            <HeroProgress percent={percent} />
+          </View>
+          <View className="mt-4 flex-row gap-2">
+            <HeroStat label="GPA" value={gpaText(progress.currentGpa)} hint="out of 10" />
+            <HeroStat
+              label="Passed"
+              value={`${progress.completedCourses}/${progress.curriculumCourses}`}
+              hint="courses"
+            />
+            <HeroStat
+              label="Standing"
+              value={latest ? standingLabel(latest.standing).replace(/ standing$/i, "") : "—"}
+              hint={latest ? "standing" : "Not graded yet"}
+            />
+          </View>
         </View>
-      </View>
-    </View>
+      )}
+    </TabHero>
   );
 });
 
@@ -175,7 +123,7 @@ export const AdvisorChip = memo(function AdvisorChip({
   // A failed request must not read as "no advisor assigned".
   if (isError) {
     return (
-      <View className="mt-3 flex-row items-center gap-2 self-start rounded-md border border-line px-3 py-1.5 dark:border-line-dark">
+      <View className="mx-5 mt-4 flex-row items-center justify-between gap-2 rounded-md border border-line bg-surface px-4 py-2 dark:border-line-dark dark:bg-surface-dark">
         <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
           Couldn{"\u2019"}t load advisor
         </Text>
@@ -194,10 +142,14 @@ export const AdvisorChip = memo(function AdvisorChip({
 
   if (!advisor) {
     return (
-      <View className="mt-3 flex-row items-center gap-2 self-start rounded-md border border-dashed border-line px-3 py-2 dark:border-line-dark">
-        <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
-          No advisor assigned yet
-        </Text>
+      <View className="mx-5 mt-4 flex-row items-center gap-3 rounded-md border border-dashed border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark">
+        <IconTile icon={UserRoundSearch} tone="neutral" size={36} />
+        <View className="flex-1">
+          <Text className="text-callout font-semibold text-ink dark:text-ink-dark">No advisor yet</Text>
+          <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
+            You can still book: requests go to the advising office.
+          </Text>
+        </View>
       </View>
     );
   }
@@ -205,26 +157,23 @@ export const AdvisorChip = memo(function AdvisorChip({
   return (
     <View
       accessibilityLabel={`Advisor ${advisor.fullName}`}
-      className="mt-3 flex-row items-center gap-2.5 self-start rounded-md border border-line bg-surface px-2.5 py-1.5 dark:border-line-dark dark:bg-surface-dark"
+      className="mx-5 mt-4 flex-row items-center gap-3 rounded-md border border-line bg-surface px-4 py-3 dark:border-line-dark dark:bg-surface-dark"
     >
       <View
-        className="h-7 w-7 items-center justify-center rounded-full"
+        className="h-9 w-9 items-center justify-center rounded-full"
         style={{ backgroundColor: c.brandTint }}
       >
-        <Text className="text-label" style={{ color: c.brandInk }}>
+        <Text className="text-callout font-bold" style={{ color: c.brandInk }}>
           {advisor.fullName?.charAt(0).toUpperCase() ?? "A"}
         </Text>
         <View
-          className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface dark:border-surface-dark"
+          className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface dark:border-surface-dark"
           style={{ backgroundColor: statusDot }}
         />
       </View>
-      <View>
-        <Text className="text-label text-ink-muted dark:text-ink-muted-dark">Advisor</Text>
-        <Text
-          className="max-w-[180px] text-caption font-semibold text-ink dark:text-ink-dark"
-          numberOfLines={1}
-        >
+      <View className="flex-1">
+        <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">Your advisor</Text>
+        <Text className="text-callout font-semibold text-ink dark:text-ink-dark" numberOfLines={1}>
           {advisor.fullName}
         </Text>
       </View>
@@ -237,38 +186,25 @@ export const AdvisorChip = memo(function AdvisorChip({
  * Book Slot · Ask Advisor). One primary, the rest quiet, each ≥44pt.
  */
 export const QuickActions = memo(function QuickActions({ actions }: { actions: QuickAction[] }) {
-  const c = useThemeColors();
   return (
-    <View className="mt-4 flex-row flex-wrap gap-2 px-5">
-      {actions.map((action) => {
-        const Icon = action.icon;
-        const isPrimary = action.primary;
-        return (
-          <Pressable
-            key={action.label}
-            onPress={() => {
-              hapticLight();
-              action.onPress();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={action.accessibilityLabel ?? action.label}
-            className={`min-h-[44px] flex-row items-center gap-1.5 rounded-full px-3.5 active:opacity-80 ${
-              isPrimary
-                ? ""
-                : "border border-line bg-surface dark:border-line-dark dark:bg-surface-dark"
-            }`}
-            style={isPrimary ? { backgroundColor: c.brandFill } : undefined}
-          >
-            <Icon size={16} color={isPrimary ? c.onBrandFill : c.brandInk} />
-            <Text
-              className={`text-label ${isPrimary ? "" : "text-ink dark:text-ink-dark"}`}
-              style={isPrimary ? { color: c.onBrandFill } : undefined}
-            >
-              {action.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+    <View className="mt-4 flex-row gap-2 px-5">
+      {actions.map((action) => (
+        <Pressable
+          key={action.label}
+          onPress={() => {
+            hapticLight();
+            action.onPress();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={action.accessibilityLabel ?? action.label}
+          className="min-h-[84px] flex-1 items-center justify-center gap-2 rounded-md border border-line bg-surface px-1 py-3 active:opacity-80 dark:border-line-dark dark:bg-surface-dark"
+        >
+          <IconTile icon={action.icon} tone="brand" size={40} />
+          <Text className="text-center text-label text-ink dark:text-ink-dark" numberOfLines={2}>
+            {action.label}
+          </Text>
+        </Pressable>
+      ))}
     </View>
   );
 });

@@ -22,7 +22,6 @@ import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
-  AI_ALLOWED_EXTENSIONS,
   AI_IMAGE_EXTENSIONS,
   AI_MAX_ATTACHMENT_BYTES,
   AI_MAX_MESSAGE,
@@ -280,7 +279,7 @@ export function ChatComposer({
       </View>
 
       <Text className="mt-1.5 text-label text-ink-faint dark:text-ink-faint-dark">
-        {AI_ALLOWED_EXTENSIONS.join(" · ")} · up to {AI_MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB
+        Attach a document or image up to {AI_MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB
       </Text>
     </View>
   );

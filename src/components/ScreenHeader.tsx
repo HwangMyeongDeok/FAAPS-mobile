@@ -14,28 +14,28 @@ interface ScreenHeaderProps {
 }
 
 /**
- * The one screen header of the app: surface bar, title, optional subtitle,
- * back chevron and right-hand slot.
+ * The header of pushed (detail) screens: no bar, the title on the ground,
+ * a round back button and a right-hand slot. The main tabs use TabHero.
  */
 export function ScreenHeader({ title, subtitle, right, onBack }: ScreenHeaderProps) {
   const c = useThemeColors();
 
   return (
-    <View className="border-b border-line bg-surface px-5 pb-4 pt-4 dark:border-line-dark dark:bg-surface-dark">
-      <View className="flex-row items-center justify-between">
+    <View className="bg-ground px-5 pb-3 pt-3 dark:bg-ground-dark">
+      <View className="flex-row items-center justify-between gap-3">
         {onBack ? (
           <Pressable
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel="Go back"
             hitSlop={10}
-            className="-ml-2 mr-1 h-11 w-11 items-center justify-center rounded-full active:bg-raised dark:active:bg-raised-dark"
+            className="h-11 w-11 items-center justify-center rounded-full border border-line bg-surface active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
           >
-            <ChevronLeft size={26} color={c.ink} />
+            <ChevronLeft size={22} color={c.ink} />
           </Pressable>
         ) : null}
 
-        <View className="flex-1 pr-3">
+        <View className="flex-1">
           <Text
             accessibilityRole="header"
             className="text-title text-ink dark:text-ink-dark"
@@ -45,7 +45,7 @@ export function ScreenHeader({ title, subtitle, right, onBack }: ScreenHeaderPro
           </Text>
           {subtitle ? (
             <Text
-              className="mt-1 text-callout text-ink-muted dark:text-ink-muted-dark"
+              className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark"
               numberOfLines={2}
             >
               {subtitle}

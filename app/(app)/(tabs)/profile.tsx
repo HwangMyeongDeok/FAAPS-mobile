@@ -10,16 +10,15 @@ import {
   UserRound,
   Users,
 } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState, type ComponentRef } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/Text";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 
 import { AppBadge, type BadgeTone } from "@/components/ui/AppBadge";
 import { AppCard } from "@/components/ui/AppCard";
 import { EmptyState, ErrorState } from "@/components/ui/states";
-import { ScreenHeader } from "@/components/ScreenHeader";
+import { HERO_GLASS, TabHero } from "@/components/TabHero";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
 import { Row, Section } from "@/modules/profile";
@@ -109,6 +108,14 @@ export default function ProfileScreen() {
   const identity = identityQuery.data;
 
   const [openInfo, setOpenInfo] = useState(false);
+  // The details open inline at the end of the page, below the fold: scroll
+  // to them so the tap visibly does something.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const infoY = useRef<number | null>(null);
+  const openPersonalInfo = useCallback(() => {
+    infoY.current = null;
+    setOpenInfo(true);
+  }, []);
 
   // Tabs stay mounted, so coming back does not refetch by itself. Reload here
   // to pick up edits made on web.
@@ -123,31 +130,48 @@ export default function ProfileScreen() {
   const refreshing = profileRefetching || identityRefetching;
 
   const chrome = (
-    <>
-      <ScreenHeader
-        title={view === "import" ? "Import" : "My profile"}
-        subtitle={
-          view === "import"
-            ? "Import your transcript from an .xlsx file"
-            : "Manage your personal information"
-        }
+    <TabHero
+      title={view === "import" ? "Import" : "My profile"}
+      subtitle={view === "import" ? "Import your transcript from an .xlsx file" : undefined}
+    >
+      {view === "profile" && identity ? (
+        <View className="mb-4 flex-row items-center gap-4">
+          {/* White ring so the orange avatar stays visible on the orange band. */}
+          <View className="rounded-full bg-surface p-1 dark:bg-surface-dark">
+            <ProfileAvatar fullName={identity.fullName} avatarUrl={identity.avatarUrl} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-headline font-bold" style={{ color: c.onBrandFill }} numberOfLines={2}>
+              {identity.fullName}
+            </Text>
+            <Text className="mt-0.5 text-caption" style={{ color: c.onBrandFill, opacity: 0.8 }} numberOfLines={1}>
+              {identity.email}
+            </Text>
+            {data?.studentCode ? (
+              <View className="mt-2 self-start rounded-full px-2.5 py-1" style={{ backgroundColor: HERO_GLASS }}>
+                <Text className="text-label" style={{ color: c.onBrandFill }}>
+                  {data.studentCode}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+      <SegmentedTabs
+        onHero
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "profile", label: "Profile" },
+          { value: "import", label: "Import" },
+        ]}
       />
-      <View className="bg-surface px-5 pb-3 dark:bg-surface-dark">
-        <SegmentedTabs
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "profile", label: "Profile" },
-            { value: "import", label: "Import" },
-          ]}
-        />
-      </View>
-    </>
+    </TabHero>
   );
 
   if (view === "import") {
     return (
-      <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+      <View className="flex-1 bg-ground dark:bg-ground-dark">
         {chrome}
         <TranscriptImportFab variant="card" />
         <ScrollView
@@ -157,14 +181,14 @@ export default function ProfileScreen() {
         >
           <TranscriptImportHistory />
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
   // One skeleton, no spinner under it.
   if (profileQuery.isLoading || identityQuery.isLoading) {
     return (
-      <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+      <View className="flex-1 bg-ground dark:bg-ground-dark">
         {chrome}
         <View className="px-5 pt-6" accessibilityRole="progressbar" accessibilityLabel="Loading your profile">
           <SkeletonBlock height={140} radius={12} />
@@ -172,13 +196,13 @@ export default function ProfileScreen() {
           <SkeletonBlock height={56} radius={12} className="mt-3" />
           <SkeletonBlock height={56} radius={12} className="mt-3" />
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!data || !identity) {
     return (
-      <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+      <View className="flex-1 bg-ground dark:bg-ground-dark">
         {chrome}
         <View className="flex-1 px-5 pt-6">
           <ErrorState
@@ -187,7 +211,7 @@ export default function ProfileScreen() {
             onRetry={reload}
           />
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -200,31 +224,18 @@ export default function ProfileScreen() {
   const usesGoogle = identity.authProvider?.toUpperCase() === "GOOGLE";
 
   return (
-    <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+    <View className="flex-1 bg-ground dark:bg-ground-dark">
       {chrome}
       <ScrollView
+        ref={scrollRef}
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 60 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={c.brand} />}
       >
-        {/* Identity */}
-        <AppCard flat className="items-center px-5 py-6">
-          <ProfileAvatar fullName={identity.fullName} avatarUrl={identity.avatarUrl} />
-          <Text className="mt-3 text-headline text-ink dark:text-ink-dark">
-            {identity.fullName}
-          </Text>
-          <Text className="mt-0.5 text-caption text-ink-muted dark:text-ink-muted-dark">
-            {identity.email}
-          </Text>
-          <View className="mt-2.5 flex-row items-center gap-2">
-            {data.studentCode ? <AppBadge label={data.studentCode} tone="primary" /> : null}
-          </View>
-        </AppCard>
-
         {/* Academic snapshot */}
-        <AppCard flat className="mt-4 px-5 py-4">
+        <AppCard flat className="mt-5 px-5 py-4">
           <View className="mb-1 flex-row items-center justify-between">
             <Text accessibilityRole="header" className="text-body font-semibold text-ink dark:text-ink-dark">
               Academic
@@ -256,7 +267,7 @@ export default function ProfileScreen() {
             icon={UserRound}
             title="Personal information"
             subtitle="Name, phone number, date of birth"
-            onPress={() => setOpenInfo(true)}
+            onPress={openPersonalInfo}
           />
           <MenuRow
             icon={Users}
@@ -332,7 +343,14 @@ export default function ProfileScreen() {
 
         {/* Inline detail — keeps the list short */}
         {openInfo ? (
-          <>
+          <View
+            onLayout={(e) => {
+              // Scroll once per open; the position is only known after layout.
+              if (infoY.current != null) return;
+              infoY.current = e.nativeEvent.layout.y;
+              scrollRef.current?.scrollTo({ y: infoY.current, animated: true });
+            }}
+          >
             <Pressable
               onPress={() => setOpenInfo(false)}
               accessibilityRole="button"
@@ -396,13 +414,13 @@ export default function ProfileScreen() {
                 />
               )}
             </Section>
-          </>
+          </View>
         ) : null}
 
         <Text className="mt-6 text-center text-label text-ink-muted dark:text-ink-muted-dark">
           FAAPS © 2026 FPT University HCMC
         </Text>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

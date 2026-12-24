@@ -105,8 +105,7 @@ export function TermScores({ rows }: { rows: TranscriptRow[] }) {
                       fontSize={12}
                       fill={c.inkFaint}
                       textAnchor="middle"
-                      rotation={-90}
-                      origin={`${cx}, ${yAt(5)}`}
+                      transform={`rotate(-90 ${cx} ${yAt(5)})`}
                     >
                       {s.state === "STUDYING" ? "Studying" : "Not taken"}
                     </SvgText>

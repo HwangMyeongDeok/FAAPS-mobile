@@ -8,6 +8,7 @@ import Svg, { Path } from "react-native-svg";
 import { AppButton } from "@/components/ui/AppButton";
 import { Input } from "@/components/ui/input";
 import { ScreenContainer } from "@/components/ScreenContainer";
+import { HERO_GLASS, TabHero } from "@/components/TabHero";
 import { isRoleSupportedByMobile } from "@/modules/auth";
 import { useAuthStore } from "@/stores/auth";
 import {
@@ -112,19 +113,16 @@ export default function SignIn() {
   };
 
   return (
-    <ScreenContainer dismissKeyboardOnTap>
-      <View className="flex-1 justify-between gap-8 py-6">
-        {/* Wordmark: the product's name and scope, no template logo tile. */}
-        <View className="pt-8">
-          <Text className="text-display text-ink dark:text-ink-dark">FAAPS</Text>
-          <Text className="mt-2 text-body text-ink-muted dark:text-ink-muted-dark">
-            FPT AI Academic Planning System
-          </Text>
-          <Text className="mt-1 text-caption text-ink-faint dark:text-ink-faint-dark">
+    <ScreenContainer dismissKeyboardOnTap edges={["bottom"]} padded={false}>
+      {/* Brand band: the same orange hero as the main tabs. */}
+      <TabHero title="FAAPS" subtitle="FPT AI Academic Planning System">
+        <View className="self-start rounded-full px-3 py-1.5" style={{ backgroundColor: HERO_GLASS }}>
+          <Text className="text-label" style={{ color: c.onBrandFill }}>
             For FPT University HCMC students
           </Text>
         </View>
-
+      </TabHero>
+      <View className="flex-1 justify-between gap-8 px-5 py-6">
         <View>
           <Text className="text-headline text-ink dark:text-ink-dark">Sign in</Text>
           <Text className="mb-6 mt-1 text-callout text-ink-muted dark:text-ink-muted-dark">

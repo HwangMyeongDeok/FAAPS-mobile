@@ -51,16 +51,16 @@ export function EmptyState({
       className={
         bare
           ? "items-center px-2 py-6"
-          : "items-center rounded-md border border-line bg-surface px-6 py-8 dark:border-line-dark dark:bg-surface-dark"
+          : "items-center rounded-md border border-line bg-surface px-6 py-6 dark:border-line-dark dark:bg-surface-dark"
       }
     >
       <View
-        className="h-12 w-12 items-center justify-center rounded-full"
+        className="h-11 w-11 items-center justify-center rounded-full"
         style={{ backgroundColor: muted ? c.neutralTint : c.brandTint }}
       >
         {icon}
       </View>
-      <Text className="mt-3 text-center text-body font-semibold text-ink dark:text-ink-dark">
+      <Text className="mt-2.5 text-center text-callout font-semibold text-ink dark:text-ink-dark">
         {title}
       </Text>
       {message ? (
