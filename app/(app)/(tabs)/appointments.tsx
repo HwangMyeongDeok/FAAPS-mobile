@@ -10,10 +10,9 @@
  */
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { View } from "react-native";
 
-import { ScreenHeader } from "@/components/ScreenHeader";
+import { TabHero } from "@/components/TabHero";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { useAdvisingRequests } from "@/lib/queries/advisor";
 import { useMyAdvisor } from "@/lib/queries/profile";
@@ -49,26 +48,24 @@ export default function AdvisingTab() {
   const [bookingTicket, setBookingTicket] = useState<AdvisingRequest | null>(null);
 
   const header = (
-    <>
-      <ScreenHeader
-        title="Advising"
-        subtitle={
-          advisor?.fullName
-            ? `With ${advisor.fullName}${advisor.groupName ? ` · ${advisor.groupName}` : ""}`
-            : "Sessions and tickets with your academic advisor"
-        }
+    <TabHero
+      title="Advising"
+      subtitle={
+        advisor?.fullName
+          ? `With ${advisor.fullName}${advisor.groupName ? ` · ${advisor.groupName}` : ""}`
+          : "Sessions and tickets with your academic advisor"
+      }
+    >
+      <SegmentedTabs
+        onHero
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "appointments", label: "Appointments", count: upcomingCount },
+          { value: "tickets", label: "Tickets", count: openTickets },
+        ]}
       />
-      <View className="bg-surface px-5 pb-3 dark:bg-surface-dark">
-        <SegmentedTabs
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "appointments", label: "Appointments", count: upcomingCount },
-            { value: "tickets", label: "Tickets", count: openTickets },
-          ]}
-        />
-      </View>
-    </>
+    </TabHero>
   );
 
   if (view === "tickets") {
@@ -91,7 +88,7 @@ export default function AdvisingTab() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
+    <View className="flex-1 bg-ground dark:bg-ground-dark">
       {header}
       <AppointmentsPanel
         onUpcomingCount={setUpcomingCount}
@@ -99,6 +96,6 @@ export default function AdvisingTab() {
         ticket={bookingTicket}
         onClearTicket={() => setBookingTicket(null)}
       />
-    </SafeAreaView>
+    </View>
   );
 }

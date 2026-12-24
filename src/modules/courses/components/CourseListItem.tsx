@@ -30,19 +30,17 @@ export function CourseListItem({ course, onPress }: CourseListItemProps) {
           <Text className="text-callout font-semibold text-ink dark:text-ink-dark" numberOfLines={2}>
             {course.name}
           </Text>
-          <View className="mt-1 flex-row items-center gap-2">
-            <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
-              {course.code}
-            </Text>
-            <Text className="text-caption text-ink-faint dark:text-ink-faint-dark">·</Text>
-            <Text className="text-caption tabular-nums text-ink-muted dark:text-ink-muted-dark">
-              {course.credits} credits
-            </Text>
+          <Text className="mt-0.5 text-caption tabular-nums text-ink-muted dark:text-ink-muted-dark">
+            {course.code} · {course.credits} credits
+          </Text>
+          {/* Under the name, not beside it: a long category used to squeeze
+              the name into one or two letters per line. */}
+          <View className="mt-2 flex-row">
+            <Badge variant={categoryBadgeVariant(course.category)} className="px-2 py-0.5">
+              {cat.label}
+            </Badge>
           </View>
         </View>
-        <Badge variant={categoryBadgeVariant(course.category)} className="px-2 py-0.5">
-          {cat.label}
-        </Badge>
       </View>
     </Pressable>
   );

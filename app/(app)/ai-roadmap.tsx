@@ -12,6 +12,7 @@ import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { router } from "expo-router";
 import { Send, SlidersHorizontal, Sparkles } from "lucide-react-native";
 
@@ -120,27 +121,23 @@ export default function StudyJourneyScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
-      {/* Header */}
-      <View className="flex-row items-center justify-between px-5 pb-3 pt-2">
+      <ScreenHeader
+        title="Study Journey"
+        subtitle="Your goals and roadmap, term by term"
+        onBack={goBack}
+      />
+      <View className="flex-row gap-2 px-5 pb-3">
         <View className="flex-1">
-          <Text className="text-[20px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-            Study Journey
-          </Text>
-          <Text className="mt-0.5 text-[12px] text-ink-muted dark:text-ink-muted-dark">
-            Your goals, your roadmap, term by term
-          </Text>
-        </View>
-        <View className="flex-row items-center gap-2">
           <AppButton
             label="Goals"
             variant="outline"
-            fullWidth={false}
             onPress={openGoals}
             icon={<SlidersHorizontal size={14} color={c.ink} />}
           />
+        </View>
+        <View className="flex-1">
           <AppButton
-            label="Send"
-            fullWidth={false}
+            label="Send to advisor"
             onPress={() => setSendOpen(true)}
             disabled={!roadmap}
             icon={<Send size={14} color={c.onBrand} />}

@@ -1,5 +1,7 @@
 import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
+import { HERO_GLASS } from "@/components/TabHero";
+import { useThemeColors } from "@/theme/colors";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -13,6 +15,8 @@ interface SegmentedTabsProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /** Drawn on the orange TabHero: glass track, white active pill. */
+  onHero?: boolean;
 }
 
 /**
@@ -24,11 +28,14 @@ export function SegmentedTabs<T extends string>({
   value,
   onChange,
   className,
+  onHero = false,
 }: SegmentedTabsProps<T>) {
+  const c = useThemeColors();
   return (
     <View
       accessibilityRole="tablist"
-      className={`flex-row rounded-xl bg-raised p-1 dark:bg-raised-dark ${className ?? ""}`}
+      className={`flex-row rounded-full p-1 ${onHero ? "" : "bg-raised dark:bg-raised-dark"} ${className ?? ""}`}
+      style={onHero ? { backgroundColor: HERO_GLASS } : undefined}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -39,7 +46,7 @@ export function SegmentedTabs<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             accessibilityLabel={option.label}
-            className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-lg py-2.5 active:opacity-80 ${
+            className={`min-h-[40px] flex-1 flex-row items-center justify-center gap-1.5 rounded-full py-2 active:opacity-80 ${
               active ? "bg-surface dark:bg-surface-dark" : ""
             }`}
             style={
@@ -56,14 +63,17 @@ export function SegmentedTabs<T extends string>({
           >
             <Text
               className={`text-[13px] font-bold ${
-                active ? "text-ink dark:text-ink-dark" : "text-ink-muted dark:text-ink-muted-dark"
+                active ? "text-ink dark:text-ink-dark" : onHero ? "" : "text-ink-muted dark:text-ink-muted-dark"
               }`}
+              style={!active && onHero ? { color: c.onBrandFill } : undefined}
             >
               {option.label}
             </Text>
             {option.count ? (
-              <View className="min-w-5 items-center rounded-full bg-primary px-1.5 py-0.5">
-                <Text className="text-label text-white">{option.count}</Text>
+              <View className="min-w-5 items-center rounded-full px-1.5 py-0.5" style={{ backgroundColor: c.brandFill }}>
+                <Text className="text-label" style={{ color: c.onBrandFill }}>
+                  {option.count}
+                </Text>
               </View>
             ) : null}
           </Pressable>

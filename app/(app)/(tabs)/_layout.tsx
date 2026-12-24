@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router";
-import { Bot, CalendarClock, GraduationCap, LayoutDashboard, UserCircle } from "lucide-react-native";
+import { Bot, CalendarClock, GraduationCap, LayoutDashboard, UserCircle, type LucideIcon } from "lucide-react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { layout, useThemeColors } from "@/theme/colors";
@@ -15,8 +16,22 @@ export default function TabsLayout() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
 
-  const baseHeight = 56;
-  const bottom = Math.max(insets.bottom, 8);
+  // Icon pill (32) + label line (16) + gaps: 64 keeps the label clear of the
+  // bottom edge, which used to clip "Profile" and "Advising".
+  const baseHeight = 64;
+  const bottom = Math.max(insets.bottom, 10);
+
+  const icon = (Icon: LucideIcon) =>
+    function TabIcon({ color, focused }: { color: unknown; focused: boolean }) {
+      return (
+        <View
+          className="h-8 w-14 items-center justify-center rounded-full"
+          style={{ backgroundColor: focused ? c.brandTint : "transparent" }}
+        >
+          <Icon size={21} color={String(color)} strokeWidth={focused ? 2.4 : 2} />
+        </View>
+      );
+    };
 
   return (
     <Tabs
@@ -26,56 +41,30 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: c.inkMuted,
         tabBarStyle: {
           height: baseHeight + bottom,
-          paddingTop: 6,
+          paddingTop: 8,
           paddingBottom: bottom,
+          borderTopWidth: 1,
           borderTopColor: c.line,
           backgroundColor: c.surface,
+          elevation: 0,
         },
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11,
+          lineHeight: 14,
           fontFamily: "BeVietnamPro_600SemiBold",
-          marginTop: 2,
+          marginTop: 4,
         },
+        tabBarIconStyle: { height: 32 },
         tabBarItemStyle: {
           minHeight: layout.touchTarget,
         },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Home",
-          tabBarIcon: ({ color }) => <LayoutDashboard size={22} color={String(color)} />,
-        }}
-      />
-      <Tabs.Screen
-        name="study"
-        options={{
-          title: "Study",
-          tabBarIcon: ({ color }) => <GraduationCap size={22} color={String(color)} />,
-        }}
-      />
-      <Tabs.Screen
-        name="appointments"
-        options={{
-          title: "Advising",
-          tabBarIcon: ({ color }) => <CalendarClock size={22} color={String(color)} />,
-        }}
-      />
-      <Tabs.Screen
-        name="ai"
-        options={{
-          title: "AI",
-          tabBarIcon: ({ color }) => <Bot size={22} color={String(color)} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: "Profile",
-          tabBarIcon: ({ color }) => <UserCircle size={22} color={String(color)} />,
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: icon(LayoutDashboard) }} />
+      <Tabs.Screen name="study" options={{ title: "Study", tabBarIcon: icon(GraduationCap) }} />
+      <Tabs.Screen name="appointments" options={{ title: "Advising", tabBarIcon: icon(CalendarClock) }} />
+      <Tabs.Screen name="ai" options={{ title: "AI", tabBarIcon: icon(Bot) }} />
+      <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: icon(UserCircle) }} />
     </Tabs>
   );
 }

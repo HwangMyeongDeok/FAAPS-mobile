@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Plus } from "lucide-react-native";
+import { ClipboardList, Plus } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
@@ -113,7 +113,7 @@ export default function LearningPlansScreen() {
               </View>
             ) : (
               <EmptyState
-                icon="clipboard-text-clock-outline"
+                icon={<ClipboardList size={22} color={c.brandInk} />}
                 title="No learning plan yet"
                 message="Create a plan for a course to break it into small learning tasks."
                 actionLabel="Create a plan"

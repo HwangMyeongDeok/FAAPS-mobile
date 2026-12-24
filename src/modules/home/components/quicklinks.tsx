@@ -4,8 +4,8 @@ import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 
 import { hapticLight } from "@/lib/haptics";
-import { useThemeColors } from "@/theme/colors";
 import { SectionTitle } from "./common";
+import { IconTile } from "@/components/ui/IconTile";
 
 export interface QuickLink {
   icon: LucideIcon;
@@ -15,7 +15,6 @@ export interface QuickLink {
 
 /** A quick link: icon + label, tappable tile with a ≥44pt target. */
 export const QuickLinkTile = memo(function QuickLinkTile({ icon: Icon, title, onPress }: QuickLink) {
-  const c = useThemeColors();
   return (
     <Pressable
       onPress={() => {
@@ -26,9 +25,7 @@ export const QuickLinkTile = memo(function QuickLinkTile({ icon: Icon, title, on
       accessibilityLabel={title}
       className="min-h-[44px] flex-1 flex-row items-center gap-2.5 rounded-md border border-line bg-surface px-3 py-3 active:opacity-80 dark:border-line-dark dark:bg-surface-dark"
     >
-      <View className="h-8 w-8 items-center justify-center rounded-sm bg-brand-tint dark:bg-brand-tint-dark">
-        <Icon size={17} color={c.brand} />
-      </View>
+      <IconTile icon={Icon} size={34} />
       <Text
         className="flex-1 text-caption font-semibold text-ink dark:text-ink-dark"
         numberOfLines={2}
