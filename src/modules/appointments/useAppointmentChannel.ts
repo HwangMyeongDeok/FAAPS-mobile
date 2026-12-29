@@ -52,6 +52,9 @@ function brokerUrl(): string {
  * Disconnects on AppState background/unmount, reconnects on active (battery).
  * On reconnect, invalidates chat history to catch up missed messages.
  * Session guard mirrors web: refresh HTTP session once per failure streak.
+ *
+ * Native WebSocket sets no Origin header, so Spring's Origin-based CSRF check
+ * passes; the platform cookie jar supplies JSESSIONID automatically.
  */
 export function useAppointmentChannel(
   id: string | null,

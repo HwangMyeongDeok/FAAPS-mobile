@@ -61,6 +61,7 @@ export default function AppointmentDetailScreen() {
     }, [appointmentId, refetch]),
   );
 
+  const closed = data ? ["COMPLETED", "RESOLVED", "EXPIRED", "CANCELLED"].includes(data.status) : false;
   const { timeRange, minutes } = data
     ? formatAppointmentTime(data.startTime, data.endTime)
     : { timeRange: "", minutes: null };
@@ -131,7 +132,7 @@ export default function AppointmentDetailScreen() {
               />
             </AppCard>
 
-            {data.meetingLink || data.location ? (
+            {!closed && (data.meetingLink || data.location) ? (
               <AppCard>
                 <View className="flex-row items-center gap-2">
                   {data.meetingLink ? (
@@ -171,6 +172,7 @@ export default function AppointmentDetailScreen() {
             {(() => {
               const access = consultationAccess(data, nowMs);
               if (!access.available) return null;
+              if (closed) return null;
               const label = access.isChat
                 ? access.isClosed
                   ? "View chat transcript"

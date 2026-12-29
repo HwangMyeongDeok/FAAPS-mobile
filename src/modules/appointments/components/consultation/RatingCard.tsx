@@ -31,21 +31,40 @@ export function RatingCard({ appointmentId, disabled, disabledReason }: { appoin
   const [submittedLocal, setSubmittedLocal] = useState(false);
 
   const myRating = ratings.data?.myRating ?? (submittedLocal ? values : null);
-  if (myRating) {
-    const rows: [string, number][] = [["Overall", myRating.overall], [STUDENT_RATING_CRITERIA[0], myRating.criterion1], [STUDENT_RATING_CRITERIA[1], myRating.criterion2], [STUDENT_RATING_CRITERIA[2], myRating.criterion3]];
+  const counterpart = ratings.data?.counterpartRating;
+  if (myRating || counterpart) {
+    const rows: [string, number][] = myRating ? [["Overall", myRating.overall], [STUDENT_RATING_CRITERIA[0], myRating.criterion1], [STUDENT_RATING_CRITERIA[1], myRating.criterion2], [STUDENT_RATING_CRITERIA[2], myRating.criterion3]] : [];
     return (
       <AppCard>
         <Text className="text-[10px] font-bold uppercase tracking-widest text-ink-faint dark:text-ink-faint-dark">Feedback</Text>
-        <Text className="mt-0.5 text-[15px] font-bold text-ink dark:text-ink-dark">Thanks — already rated</Text>
-        <View className="mt-3 gap-2">
-          {rows.map(([label, v]) => (
-            <View key={label} className="flex-row items-center justify-between">
-              <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">{label}</Text>
-              <Stars value={v} disabled />
-            </View>
-          ))}
-        </View>
-        {!!myRating.comment ? <Text className="mt-3 text-[13px] leading-5 text-ink dark:text-ink-dark">{myRating.comment}</Text> : null}
+        <Text className="mt-0.5 text-[15px] font-bold text-ink dark:text-ink-dark">
+          {myRating ? "Thanks — already rated" : "Advisor feedback"}
+        </Text>
+        {myRating ? (
+          <View className="mt-3 gap-2">
+            {rows.map(([label, v]) => (
+              <View key={label} className="flex-row items-center justify-between">
+                <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">{label}</Text>
+                <Stars value={v} disabled />
+              </View>
+            ))}
+            {!!myRating.comment ? <Text className="mt-3 text-[13px] leading-5 text-ink dark:text-ink-dark">{myRating.comment}</Text> : null}
+          </View>
+        ) : null}
+        {counterpart ? (
+          <View className="mt-3 gap-2 border-t border-line pt-3 dark:border-line-dark">
+            <Text className="text-[11px] font-bold uppercase tracking-widest text-ink-faint dark:text-ink-faint-dark">
+              Advisor’s rating of you
+            </Text>
+            {([["Overall", counterpart.overall], [STUDENT_RATING_CRITERIA[0], counterpart.criterion1], [STUDENT_RATING_CRITERIA[1], counterpart.criterion2], [STUDENT_RATING_CRITERIA[2], counterpart.criterion3]] as [string, number][]).map(([label, v]) => (
+              <View key={label} className="flex-row items-center justify-between">
+                <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark">{label}</Text>
+                <Stars value={v} disabled />
+              </View>
+            ))}
+            {!!counterpart.comment ? <Text className="mt-2 text-[13px] leading-5 text-ink dark:text-ink-dark">{counterpart.comment}</Text> : null}
+          </View>
+        ) : null}
       </AppCard>
     );
   }

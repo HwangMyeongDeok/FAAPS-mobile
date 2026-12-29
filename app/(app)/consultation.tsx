@@ -65,6 +65,10 @@ export default function ConsultationScreen() {
     [messages, appointment],
   );
 
+  const closed = appointment
+    ? ["COMPLETED", "RESOLVED", "EXPIRED", "CANCELLED"].includes(appointment.status)
+    : false;
+
   const joinMeeting = () => {
     const link = appointment?.meetingLink;
     if (!link) {
@@ -144,7 +148,7 @@ export default function ConsultationScreen() {
             }}
           />
         </View>
-      ) : (
+      ) : closed ? null : (
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }} className="flex-1">
           <AppCard>
             <View className="flex-row items-center gap-2">
@@ -171,6 +175,9 @@ export default function ConsultationScreen() {
           </AppCard>
         </ScrollView>
       )}
+
+      {/* A closed meeting has no active room; rating/report stay reachable below. */}
+      {closed ? <View className="flex-1" /> : null}
 
       {/* Feedback stays reachable below the room, whatever the session state. */}
       {appointment && ratingState ? (
