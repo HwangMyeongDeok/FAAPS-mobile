@@ -1,5 +1,7 @@
 import { memo, useCallback, useMemo, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, View } from "react-native";
+import { router } from "expo-router";
+import { ChevronRight, ListPlus } from "lucide-react-native";
 import { Text } from "@/components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -11,6 +13,7 @@ import {
   CurriculumOverview,
   SemesterBlock,
   useCompletedCourseIds,
+  useStudyingCourseCodes,
   useGroupedCourses,
   type CourseCurriculumMeta,
   type CourseItemData,
@@ -57,6 +60,7 @@ export default function CurriculumScreen() {
     refetch: refetchGroups,
   } = useGroupedCourses(profile?.currentSemester);
   const completedCodes = useCompletedCourseIds();
+  const studyingCodes = useStudyingCourseCodes();
 
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [selectedCourseMeta, setSelectedCourseMeta] = useState<CourseCurriculumMeta | null>(null);
@@ -87,9 +91,10 @@ export default function CurriculumScreen() {
           mandatory: course.mandatory,
           groupName: course.groupName,
           completed: completedCodes.has(course.code),
+          studying: studyingCodes.has(course.code),
         })),
       })),
-    [groups, completedCodes],
+    [groups, completedCodes, studyingCodes],
   );
 
   const onCoursePress = useCallback((course: CourseItemData) => {
@@ -99,6 +104,7 @@ export default function CurriculumScreen() {
       mandatory: course.mandatory,
       groupName: course.groupName,
       completed: course.completed,
+      studying: course.studying,
     });
   }, []);
 
@@ -163,6 +169,20 @@ export default function CurriculumScreen() {
               totalCredits={totals.totalCredits}
               overallPercent={totals.overallPercent}
             />
+            <Pressable
+              onPress={() => router.push("/(app)/draft-term")}
+              accessibilityRole="button"
+              className="mb-4 min-h-[56px] flex-row items-center gap-3 rounded-md border border-line bg-surface px-4 py-3 active:opacity-80 dark:border-line-dark dark:bg-surface-dark"
+            >
+              <ListPlus size={20} color={c.brandInk} />
+              <View className="flex-1">
+                <Text className="text-callout font-semibold text-ink dark:text-ink-dark">Next term draft</Text>
+                <Text className="text-caption text-ink-muted dark:text-ink-muted-dark">
+                  Pick the courses you want to take next
+                </Text>
+              </View>
+              <ChevronRight size={18} color={c.inkFaint} />
+            </Pressable>
             <CurriculumLegend />
             <Text
               accessibilityRole="header"

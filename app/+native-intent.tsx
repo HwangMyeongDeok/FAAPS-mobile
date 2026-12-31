@@ -9,6 +9,10 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
     if (/^(faaps:\/\/|\/)?auth\/callback(\?|$)/.test(path)) {
       return initial ? "/" : null;
     }
+    // The reset email opens `faaps://auth/reset-password?token=…`, but the
+    // screen lives in the `(auth)` group, whose name is not part of the URL.
+    const reset = /^(?:faaps:\/\/|\/)?auth\/reset-password(\?.*)?$/.exec(path);
+    if (reset) return `/reset-password${reset[1] ?? ""}`;
   } catch {
     // Never crash on an odd link: fall through to the normal routing.
   }

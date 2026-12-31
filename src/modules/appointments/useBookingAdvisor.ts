@@ -10,9 +10,9 @@
  * then the first in the backend's order.
  */
 import { useMemo, useState } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
-import { getAvailability } from "@/lib/api/appointments";
+import { getAvailabilityByAdvisor } from "@/lib/api/appointments";
 import { appointmentKeys, useBookableAdvisors } from "@/lib/queries/appointments";
 import { filterSlotsByWindow, type TimeWindow } from "@/modules/appointments/slotFilter";
 
@@ -21,23 +21,20 @@ export function useBookingAdvisor(date: string, timeWindow?: TimeWindow) {
   const advisors = useMemo(() => advisorsQuery.data ?? [], [advisorsQuery.data]);
   const [picked, setPicked] = useState<string | null>(null);
 
-  // One slot query per advisor (the list is short), so the picker can show "N free" or "Full".
-  const slotQueries = useQueries({
-    queries: advisors.map((advisor) => ({
-      queryKey: appointmentKeys.slots(date, advisor.id),
-      queryFn: () => getAvailability(date, advisor.id),
-      enabled: !!date,
-      staleTime: 1000 * 30,
-    })),
+  // Everyone's free slots in one request, so the picker can show who is free that day.
+  const { data: slotsByAdvisor } = useQuery({
+    queryKey: appointmentKeys.slots(date, "by-advisor"),
+    queryFn: () => getAvailabilityByAdvisor(date),
+    enabled: !!date,
+    staleTime: 1000 * 30,
   });
 
   const slotCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    advisors.forEach((advisor, i) => {
-      counts[advisor.id] = filterSlotsByWindow(slotQueries[i]?.data ?? [], timeWindow).length;
-    });
-    return counts;
-  }, [advisors, slotQueries, timeWindow]);
+    if (!slotsByAdvisor) return {};
+    return Object.fromEntries(
+      advisors.map((a) => [a.id, filterSlotsByWindow(slotsByAdvisor[a.id] ?? [], timeWindow).length]),
+    );
+  }, [advisors, slotsByAdvisor, timeWindow]);
 
   /** The backend puts the assigned advisor first; keep that as the default. */
   const recommended = useMemo(

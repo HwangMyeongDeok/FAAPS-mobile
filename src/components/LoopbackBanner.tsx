@@ -27,8 +27,9 @@ export function isBackendUnreachable(): boolean {
    // 2. Nếu đang chạy trên Trình duyệt Web (--web), KHÔNG CHẶN localhost
    if (Platform.OS === "web") return false; 
 
-   // An emulator shares the host's loopback; a physical phone does not.
-   return isLoopbackBaseUrl && isDevice;
+   // An emulator shares the host's loopback; a physical phone does not,
+   // unless `adb reverse` forwards the ports over the USB cable.
+   return isLoopbackBaseUrl && isDevice && process.env.EXPO_PUBLIC_API_VIA_USB !== "1";
 }
 
 export function LoopbackBanner() {

@@ -3,10 +3,12 @@
  * Screens go through these hooks — never call the service directly —
  * so refetch & cache invalidation stay in one place.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import {
+  activateImport,
   confirmImport,
+  deleteImport,
   downloadErrorFile,
   getImportDetail,
   getImportHistory,
@@ -17,6 +19,7 @@ import {
 } from "@/lib/api/transcript-import";
 import { transcriptKeys } from "@/lib/queries/transcript";
 import { profileKeys } from "@/lib/queries/profile";
+import { curriculumKeys } from "@/modules/curriculum/hooks/useGroupedCourses";
 
 export const transcriptImportKeys = {
   all: ["transcript", "imports"] as const,
@@ -59,23 +62,40 @@ export function usePreviewImport() {
   });
 }
 
-type ConfirmVars = { importId: string };
+type ConfirmVars = { importId: string; skipErrors?: boolean };
+
+/** Everything the transcript feeds: results, progress, GPA, passed courses, the import list. */
+function refreshTranscript(qc: QueryClient) {
+  return Promise.all(
+    [transcriptKeys.all, profileKeys.all, profileKeys.progress(), curriculumKeys.all].map((queryKey) =>
+      qc.invalidateQueries({ queryKey }),
+    ),
+  );
+}
 
 /** Confirm a clean preview — then refresh transcript + progress + history. */
 export function useConfirmImport() {
   const qc = useQueryClient();
   return useMutation<TranscriptImportResult, Error, ConfirmVars>({
-    mutationFn: ({ importId }) => confirmImport(importId),
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: transcriptKeys.rows() }),
-        qc.invalidateQueries({ queryKey: transcriptKeys.progress() }),
-        qc.invalidateQueries({ queryKey: profileKeys.progress() }),
-        // GPA and academic status shown from the profile change too.
-        qc.invalidateQueries({ queryKey: profileKeys.all }),
-        qc.invalidateQueries({ queryKey: transcriptImportKeys.all }),
-      ]);
-    },
+    mutationFn: ({ importId, skipErrors }) => confirmImport(importId, skipErrors),
+    onSuccess: () => refreshTranscript(qc),
+  });
+}
+
+/** Makes an earlier file the transcript again (its rows replace every result). */
+export function useActivateImport() {
+  const qc = useQueryClient();
+  return useMutation<TranscriptImportResult, Error, string>({
+    mutationFn: activateImport,
+    onSuccess: () => refreshTranscript(qc),
+  });
+}
+
+export function useDeleteImport() {
+  const qc = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: deleteImport,
+    onSettled: () => qc.invalidateQueries({ queryKey: transcriptImportKeys.history() }),
   });
 }
 

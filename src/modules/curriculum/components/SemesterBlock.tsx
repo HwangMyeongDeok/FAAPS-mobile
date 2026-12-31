@@ -11,7 +11,7 @@ interface SemesterBlockProps {
   totalCredits: number;
   earnedCredits: number;
   /** Status of this semester for the student */
-  status: "completed" | "in_progress" | "upcoming";
+  status: "completed" | "incomplete" | "in_progress" | "upcoming";
   courses: CourseItemData[];
   onCoursePress?: (course: CourseItemData) => void;
 }
@@ -21,6 +21,7 @@ const statusBadge: Record<
   { label: string; tone: "success" | "warning" | "neutral" }
 > = {
   completed: { label: "Completed", tone: "success" },
+  incomplete: { label: "Courses left", tone: "warning" },
   in_progress: { label: "In progress", tone: "warning" },
   upcoming: { label: "Upcoming", tone: "neutral" },
 };

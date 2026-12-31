@@ -31,6 +31,7 @@ import { PlanSkeleton } from "@/modules/planning/components/PlanSkeleton";
 import { useStudyPlanBoard } from "@/modules/planning/hooks/useStudyPlanBoard";
 import { buildStudyPlanXlsx, type XlsxRow } from "@/modules/planning/utils/studyPlanXlsx";
 import { exportXlsx } from "@/modules/planning/utils/exportXlsx";
+import { hasEnded } from "@/modules/planning/utils/termSemesters";
 import { BOARD_POOL, validateBoard, type PlanItem } from "@/modules/planning/utils/validateBoard";
 import { validateStudyPlan } from "@/lib/api/planning";
 import type { CurriculumPlan } from "@/types";
@@ -43,7 +44,7 @@ export default function StudyPlanBoardScreen() {
   const board = useStudyPlanBoard();
   const persist = usePersistBoard();
 
-  const [expanded, setExpanded] = useState<Set<number>>(new Set([1]));
+  const [expanded, setExpanded] = useState<Set<number> | null>(null);
   const [selected, setSelected] = useState<PlanItem | null>(null);
   const [versionsFor, setVersionsFor] = useState<CurriculumPlan | null>(null);
   const [poolOpen, setPoolOpen] = useState(false);
@@ -92,12 +93,17 @@ export default function StudyPlanBoardScreen() {
     return [...set].sort((a, b) => a - b);
   }, [board.orderedSemesters.length, byTerm]);
 
+  /** Until the student touches a card, the first term still to come is open. */
+  const firstOpenTerm = termNumbers.find((n) => !hasEnded(board.orderedSemesters[n - 1], board.today)) ?? 1;
+  const openTerms = expanded ?? new Set([firstOpenTerm]);
+
   /* ── validation ─────────────────────────────────────────────────── */
 
   const localIssues = useMemo(() => {
     if (!board.data) return [];
-    return validateBoard(placed, board.data.passedCodes);
-  }, [placed, board.data]);
+    // The pool counts too: a prerequisite left there still has to be placed.
+    return validateBoard(board.items, board.data.passedCodes, firstOpenTerm);
+  }, [board.items, board.data, firstOpenTerm]);
 
   const issueCodes = useMemo(() => new Set(localIssues.map((i) => i.code)), [localIssues]);
 
@@ -140,20 +146,22 @@ export default function StudyPlanBoardScreen() {
   /* ── saving and submitting ──────────────────────────────────────── */
 
   /**
-   * Saves every term with courses, then optionally submits the saved plans.
-   * A term without a matching semester is skipped and reported, and a failed
-   * term never stops the next one.
+   * Saves every term still to come, then optionally submits the saved plans.
+   * Finished semesters and courses already passed are history, not a plan. A
+   * semester the school has not created yet can be sent (the backend creates
+   * it) but not saved as a draft, so that is reported. A failed term never
+   * stops the next one.
    */
   const persistBoard = useCallback(
     (submit: boolean) => {
       const terms = termNumbers
-        .map((n) => ({ semesterNumber: n, semester: board.orderedSemesters[n - 1], courseIds: (byTerm.get(n) ?? []).map((c) => c.courseId) }))
-        .filter((t) => t.courseIds.length > 0);
+        .map((n) => ({ semesterNumber: n, semester: board.orderedSemesters[n - 1], courseIds: (byTerm.get(n) ?? []).filter((c) => !board.data?.passedCodes.has(c.code.toUpperCase())).map((c) => c.courseId) }))
+        .filter((t) => t.courseIds.length > 0 && !hasEnded(t.semester, board.today));
 
-      const missing = terms.filter((t) => !t.semester).map((t) => t.semesterNumber);
-      const savable = terms.filter((t) => !!t.semester);
+      const missing = submit ? [] : terms.filter((t) => !t.semester?.id).map((t) => t.semester?.name ?? `Term ${t.semesterNumber}`);
+      const savable = submit ? terms : terms.filter((t) => !!t.semester?.id);
       if (savable.length === 0) {
-        notify("Nothing to save yet: place some courses first.");
+        notify("Nothing to save yet: place some courses in an upcoming term first.");
         return;
       }
 
@@ -175,7 +183,7 @@ export default function StudyPlanBoardScreen() {
               );
             }
             if (missing.length > 0) {
-              notify(`Term ${missing.join(", ")} has no semester scheduled and was skipped.`);
+              notify(`Saved ${ok.length} term${ok.length === 1 ? "" : "s"}. ${missing.join(", ")} not open yet: kept on this device until you send the plan.`);
             }
             setChecked(false);
           },
@@ -183,7 +191,7 @@ export default function StudyPlanBoardScreen() {
         },
       );
     },
-    [board.orderedSemesters, byTerm, termNumbers, notify, persist],
+    [board.data, board.orderedSemesters, board.today, byTerm, termNumbers, notify, persist],
   );
 
   /** Sends only when the order check is clean: a bad order wastes the advisor's time. */
@@ -350,7 +358,7 @@ export default function StudyPlanBoardScreen() {
             {termNumbers.map((n) => {
               const semester = board.orderedSemesters[n - 1] ?? null;
               const courses = byTerm.get(n) ?? [];
-              const isOpen = expanded.has(n);
+              const isOpen = openTerms.has(n);
               return (
                 <TermCard
                   key={n}
@@ -362,7 +370,7 @@ export default function StudyPlanBoardScreen() {
                   expanded={isOpen}
                   onToggle={() =>
                     setExpanded((prev) => {
-                      const next = new Set(prev);
+                      const next = new Set(prev ?? openTerms);
                       if (next.has(n)) next.delete(n);
                       else next.add(n);
                       return next;
@@ -454,12 +462,13 @@ export default function StudyPlanBoardScreen() {
       <CourseActionSheet
         course={selected}
         semesters={board.orderedSemesters}
+        today={board.today}
         currentTerm={selected?.semesterNumber ?? BOARD_POOL}
         onClose={() => setSelected(null)}
         onMove={(courseId, semesterNumber) => {
           board.place(courseId, semesterNumber);
           if (semesterNumber > 0) {
-            setExpanded((prev) => new Set(prev).add(semesterNumber));
+            setExpanded((prev) => new Set(prev ?? openTerms).add(semesterNumber));
           }
         }}
         isDark={isDark}

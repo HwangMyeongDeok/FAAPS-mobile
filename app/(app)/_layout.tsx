@@ -99,11 +99,13 @@ export default function AppLayout() {
       <Stack.Screen name="change-password" />
       <Stack.Screen name="curriculum" />
       <Stack.Screen name="courses" />
+      <Stack.Screen name="draft-term" />
       <Stack.Screen name="study-plan" />
       <Stack.Screen name="learning-plans" />
       <Stack.Screen name="course-plan" />
       <Stack.Screen name="transcript" />
       <Stack.Screen name="advising" />
+      <Stack.Screen name="appointment-detail" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="ai-chat" />
       <Stack.Screen name="ai-roadmap" />

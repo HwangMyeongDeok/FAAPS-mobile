@@ -224,7 +224,10 @@ async function send<TResponse>(path: string, opts: RequestOptions<unknown>): Pro
   }
   try {
     const result = await client.request<TResponse>(requestConfig);
-    return result.status === 204 ? undefined as TResponse : result.data;
+    if (result.status === 204) return undefined as TResponse;
+    // Spring answers a null result with 200 and an empty body, which axios
+    // hands over as "". Callers test for null, so give them null.
+    return (response === "json" && (result.data as unknown) === "" ? null : result.data) as TResponse;
   } catch (error) {
     // A cancelled request (AbortSignal) is not a failure: the caller asked for
     // it and checks for it itself. Keep the original error so its code

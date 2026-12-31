@@ -27,19 +27,25 @@ import * as Sharing from "expo-sharing";
 import { AlertCircle, Check, CheckCircle2, Download, FileSpreadsheet, FileUp, History } from "lucide-react-native";
 
 import { useThemeColors } from "@/theme/colors";
+import { AppButton } from "@/components/ui/AppButton";
 import { Sheet } from "@/components/ui/sheet";
 import { EmptyState, LoadingBlock } from "@/components/ui/states";
 import { cardShadow, floatShadow } from "@/lib/shadow";
+import { confirmAction } from "@/lib/confirm";
 import {
+  useActivateImport,
   useConfirmImport,
+  useDeleteImport,
   useDownloadErrorFile,
   useImportDetail,
   useImportHistory,
   usePreviewImport,
 } from "@/lib/queries/transcript-import";
-import type {
-  TranscriptImportHistoryEntry,
-  TranscriptImportPreview,
+import {
+  activeImportId,
+  downloadTemplate,
+  type TranscriptImportHistoryEntry,
+  type TranscriptImportPreview,
 } from "@/lib/api/transcript-import";
 
 /** Backend limit for a transcript workbook (TranscriptWorkbookParser). */
@@ -70,7 +76,7 @@ function errorMessageOf(error: unknown, fallback: string): string {
 }
 
 /**
- * Persist the error workbook and hand it to the platform share sheet
+ * Persist a workbook and hand it to the platform share sheet
  * (native) or trigger a browser download (web).
  */
 async function saveAndShare(blob: Blob, fileName: string): Promise<void> {
@@ -97,7 +103,7 @@ async function saveAndShare(blob: Blob, fileName: string): Promise<void> {
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(dest.uri, {
       mimeType: XLSX_MIME,
-      dialogTitle: "Share import error file",
+      dialogTitle: fileName,
     });
   }
 }
@@ -137,18 +143,18 @@ function Toast({ toast }: { toast: { kind: "success" | "error"; message: string 
   );
 }
 
-function StatusPill({ status }: { status: string }) {
+function StatusPill({ status, active }: { status: string; active: boolean }) {
   const confirmed = status === "CONFIRMED";
   return (
     <View
       className="rounded-full px-2.5 py-1"
-      style={{ backgroundColor: confirmed ? "#DCFCE7" : "#F1F5F9" }}
+      style={{ backgroundColor: active ? "#DCFCE7" : "#F1F5F9" }}
     >
       <Text
         className="text-[11px] font-bold"
-        style={{ color: confirmed ? "#047857" : "#475569" }}
+        style={{ color: active ? "#047857" : "#475569" }}
       >
-        {confirmed ? "Confirmed" : "Previewed"}
+        {active ? "In use" : confirmed ? "Imported" : "Previewed"}
       </Text>
     </View>
   );
@@ -191,8 +197,11 @@ export function TranscriptImportHistory() {
   const detail = useImportDetail(detailId);
   const downloadMut = useDownloadErrorFile();
   const confirmMut = useConfirmImport();
+  const activateMut = useActivateImport();
+  const deleteMut = useDeleteImport();
   const confirming = useRef(false);
 
+  const activeId = activeImportId(history.data);
   const detailEntry = history.data?.find((e) => e.id === detailId) ?? null;
   // A preview the student left without confirming (closed the sheet, left
   // the app): it can still be confirmed from here.
@@ -217,6 +226,38 @@ export function TranscriptImportHistory() {
       }
     } finally {
       confirming.current = false;
+    }
+  };
+
+  const switchVersion = async (entry: TranscriptImportHistoryEntry) => {
+    const ok = await confirmAction(
+      "Use this version?",
+      `Your transcript will hold only the results of "${entry.fileName}". Results that are not in this file are removed.`,
+      "Use this version",
+    );
+    if (!ok) return;
+    try {
+      const result = await activateMut.mutateAsync(entry.id);
+      setDetailId(null);
+      setToast({ kind: "success", message: `Your transcript now has the ${result.importedCount} results of this file.` });
+    } catch (error) {
+      setToast({ kind: "error", message: errorMessageOf(error, "Could not switch to this version.") });
+    }
+  };
+
+  const removeVersion = async (entry: TranscriptImportHistoryEntry) => {
+    const ok = await confirmAction(
+      "Delete this import?",
+      `"${entry.fileName}" leaves the list. Results already in your transcript stay.`,
+      "Delete import",
+    );
+    if (!ok) return;
+    try {
+      await deleteMut.mutateAsync(entry.id);
+      setDetailId(null);
+      setToast({ kind: "success", message: "Import deleted." });
+    } catch (error) {
+      setToast({ kind: "error", message: errorMessageOf(error, "Could not delete this import.") });
     }
   };
 
@@ -303,7 +344,7 @@ export function TranscriptImportHistory() {
                     {entry.errorCount} errors
                   </Text>
                 </View>
-                <StatusPill status={entry.status} />
+                <StatusPill status={entry.status} active={entry.id === activeId} />
                 <Pressable
                   onPress={() => setDetailId(entry.id)}
                   accessibilityRole="button"
@@ -315,7 +356,7 @@ export function TranscriptImportHistory() {
                     View
                   </Text>
                 </Pressable>
-                <Pressable
+                {entry.errorCount > 0 ? <Pressable
                   onPress={() => void downloadErrors(entry)}
                   disabled={downloadingId === entry.id}
                   accessibilityRole="button"
@@ -328,7 +369,7 @@ export function TranscriptImportHistory() {
                   ) : (
                     <Download size={20} color={c.brandInk} />
                   )}
-                </Pressable>
+                </Pressable> : null}
               </View>
             ))}
           </View>
@@ -437,6 +478,27 @@ export function TranscriptImportHistory() {
               </Pressable>
             </View>
           ) : null}
+
+          {detailEntry && detailEntry.id !== activeId ? (
+            <View className="mt-4 gap-2">
+              {detailEntry.status === "CONFIRMED" && detailEntry.rowCount > detailEntry.errorCount ? (
+                <AppButton
+                  label="Use this version"
+                  variant="accentOutline"
+                  loading={activateMut.isPending}
+                  disabled={deleteMut.isPending}
+                  onPress={() => void switchVersion(detailEntry)}
+                />
+              ) : null}
+              <AppButton
+                label="Delete this import"
+                variant="danger"
+                loading={deleteMut.isPending}
+                disabled={activateMut.isPending || confirmMut.isPending}
+                onPress={() => void removeVersion(detailEntry)}
+              />
+            </View>
+          ) : null}
         </View>
       </Sheet>
 
@@ -466,6 +528,7 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
 
   const previewMut = usePreviewImport();
   const confirmMut = useConfirmImport();
+  const validCount = preview ? preview.rowCount - preview.errorCount : 0;
   // A second tap before the button re-renders as disabled must not send a
   // second confirm.
   const confirming = useRef(false);
@@ -508,11 +571,23 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
     }
   };
 
+  const [templateBusy, setTemplateBusy] = useState(false);
+  const getTemplate = async () => {
+    setTemplateBusy(true);
+    try {
+      await saveAndShare(await downloadTemplate(), "faaps-transcript-template.xlsx");
+    } catch (error) {
+      setToast({ kind: "error", message: errorMessageOf(error, "Could not download the template.") });
+    } finally {
+      setTemplateBusy(false);
+    }
+  };
+
   const confirm = async () => {
-    if (!preview || preview.errorCount > 0 || confirming.current) return;
+    if (!preview || validCount === 0 || confirming.current) return;
     confirming.current = true;
     try {
-      const result = await confirmMut.mutateAsync({ importId: preview.importId });
+      const result = await confirmMut.mutateAsync({ importId: preview.importId, skipErrors: preview.errorCount > 0 });
       setToast({
         kind: "success",
         message: `Imported ${result.importedCount} courses.`,
@@ -534,7 +609,6 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
     }
   };
 
-  const validCount = preview ? preview.rowCount - preview.errorCount : 0;
   const errorRows = preview?.rows.filter((r) => r.error) ?? [];
 
   return (
@@ -577,6 +651,14 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
               </>
             )}
           </Pressable>
+          <View className="mt-2">
+            <AppButton
+              label="Download the template"
+              variant="ghost"
+              loading={templateBusy}
+              onPress={() => void getTemplate()}
+            />
+          </View>
         </View>
       ) : (
         <Pressable
@@ -648,8 +730,8 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
                   ))}
                 </View>
                 <Text className="mt-2 text-caption text-danger dark:text-danger-dark">
-                  Fix the red rows in the file, then choose it again to preview. You can
-                  only confirm once there are no error rows.
+                  Fix the red rows in the file and choose it again, or import only the {validCount} valid
+                  rows and leave these out.
                 </Text>
               </View>
             ) : (
@@ -667,12 +749,12 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
 
             <Pressable
               onPress={() => void confirm()}
-              disabled={confirmMut.isPending || preview.errorCount > 0}
+              disabled={confirmMut.isPending || validCount === 0}
               accessibilityRole="button"
               accessibilityLabel="Confirm import"
               style={{
                 backgroundColor: c.brandFill,
-                opacity: confirmMut.isPending || preview.errorCount > 0 ? 0.55 : 1,
+                opacity: confirmMut.isPending || validCount === 0 ? 0.55 : 1,
               }}
               className="mt-4 min-h-[44px] flex-row items-center justify-center gap-2 rounded-sm active:opacity-85"
             >
@@ -682,7 +764,7 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
                 <>
                   <Check size={18} color={c.onBrandFill} />
                   <Text className="text-body font-semibold" style={{ color: c.onBrandFill }}>
-                    Confirm import
+                    {preview.errorCount > 0 ? `Import ${validCount} valid rows` : "Confirm import"}
                   </Text>
                 </>
               )}

@@ -289,8 +289,8 @@ const PROPOSAL_COPY: Record<
     title: "Proposed Draft change",
     apply: "Update my Draft",
     icon: "playlist-plus",
-    link: "/(app)/curriculum",
-    linkLabel: "Open Curriculum Courses",
+    link: "/(app)/draft-term",
+    linkLabel: "Open my Draft",
   },
   TASKS: {
     title: "Proposed learning tasks",

@@ -67,7 +67,7 @@ export function TermCard({
           </Text>
           <Text className="mt-0.5 text-[11px] tabular-nums text-ink-muted dark:text-ink-muted-dark">
             {courses.length} courses · {credits} credits
-            {semester ? ` · ${semester.code}` : " · no semester scheduled"}
+            {semester ? ` · ${semester.code}` : ""}
           </Text>
         </View>
 

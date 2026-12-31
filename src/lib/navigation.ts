@@ -37,6 +37,7 @@ export const APP_ROUTES = [
   "/(app)/learning-plans",
   "/(app)/transcript",
   "/(app)/advising",
+  "/(app)/appointment-detail",
   "/(app)/ai-chat",
   "/(app)/ai-roadmap",
 ] as const;
@@ -212,6 +213,12 @@ export function resolveServerRoute(url: string | null | undefined): RouteResolut
     }
     return { ok: true, href: `${normalizedPath}${tail}` };
   }
+
+  // Appointment links name one session: open it, not the whole list.
+  const session = /^\/(?:student\/)?appointments?$/i.test(normalizedPath)
+    ? /[?&]appointment=([^&#]+)/.exec(tail)?.[1]
+    : undefined;
+  if (session) return { ok: true, href: `/(app)/appointment-detail?id=${session}` };
 
   // 2. A backend path → translate it into the app route that shows it.
   for (const rule of BACKEND_ROUTE_RULES) {

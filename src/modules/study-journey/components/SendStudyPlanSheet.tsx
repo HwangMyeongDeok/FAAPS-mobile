@@ -20,7 +20,7 @@ import { AppButton } from "@/components/ui/AppButton";
 import { Sheet } from "@/components/ui/sheet";
 import { useThemeColors } from "@/theme/colors";
 import type { AiRoadmap } from "@/types/ai";
-import { formatGenerated } from "../format";
+import { formatGenerated, plural } from "../format";
 
 /** The backend caps the comment at 2000 characters (`@Size`). */
 const COMMENT_MAX = 2000;
@@ -117,8 +117,8 @@ export function SendStudyPlanSheet({ open, onClose, roadmap, onOpenAdvising }: S
                 {roadmap.title || "Study roadmap"}
               </Text>
               <View className="mt-1.5 flex-row flex-wrap items-center gap-1.5">
-                <AppBadge label={`${terms.length} terms`} tone="neutral" />
-                <AppBadge label={`${courseCount} courses`} tone="neutral" />
+                <AppBadge label={plural(terms.length, "term")} tone="neutral" />
+                <AppBadge label={plural(courseCount, "course")} tone="neutral" />
                 <AppBadge label={`${credits} credits`} tone="primary" />
               </View>
               {roadmap.goalCheck?.projectedGraduationTerm ? (
@@ -206,7 +206,7 @@ export function SendStudyPlanSheet({ open, onClose, roadmap, onOpenAdvising }: S
               <View key={plan.header.id} className="mt-1 flex-row items-center gap-1.5">
                 <CheckCircle2 size={12} color={c.success} />
                 <Text className="flex-1 text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
-                  {plan.header.semesterCode || plan.header.planType} · {plan.courses.length} courses
+                  {plan.header.semesterCode || plan.header.planType} · {plural(plan.courses.length, "course")}
                 </Text>
                 <Text className="text-[10px] text-ink-faint dark:text-ink-faint-dark">
                   {formatGenerated(plan.header.submittedAt ?? plan.header.createdAt)}

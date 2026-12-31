@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   Animated,
   BackHandler,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -59,7 +60,8 @@ export function Sheet({ open, onClose, children, className, maxHeightRatio = 0.8
 
   return (
     <Modal transparent visible={open} animationType="none" onRequestClose={onClose}>
-      <View className="flex-1 justify-end">
+      {/* The keyboard would cover the fields of a sheet: padding lifts the sheet above it. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
         {/* Backdrop: a separate semi-transparent layer that swallows taps, so
             nothing behind the sheet stays interactive or visually confusing. */}
         <Pressable
@@ -73,6 +75,7 @@ export function Sheet({ open, onClose, children, className, maxHeightRatio = 0.8
           style={{
             transform: [{ translateY }],
             maxHeight: SCREEN_H * maxHeightRatio,
+            flexShrink: 1,
             // Solid surface painted inline: NativeWind's `bg-surface` does not
             // reliably apply on the web build, which let the screen behind bleed
             // through the sheet. An explicit colour guarantees opacity.
@@ -109,7 +112,7 @@ export function Sheet({ open, onClose, children, className, maxHeightRatio = 0.8
             {children}
           </ScrollView>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

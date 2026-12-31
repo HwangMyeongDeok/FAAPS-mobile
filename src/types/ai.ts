@@ -242,6 +242,15 @@ export type AiRoadmapOrientation = "JOB" | "ACADEMIC" | "RESEARCH" | "ENTREPRENE
 /** The three roadmap versions: the rule-based plan, its AI refinement and the student's own edit. */
 export type AiRoadmapVersionKind = "SYSTEM" | "AI" | "CUSTOM";
 
+/** Which graduation terms the roadmap planner can reach (`GraduationOutlookDto`). */
+export interface GraduationOutlook {
+  startTerm: string;
+  earliestTerm: string | null;
+  recommendedTerm: string | null;
+  remainingCredits: number;
+  maxCreditsPerTerm: number;
+}
+
 /** `StudentAiDtos.RoadmapVersionsDto` */
 export interface AiRoadmapVersions {
   /** The version the student follows; null before any roadmap exists. */

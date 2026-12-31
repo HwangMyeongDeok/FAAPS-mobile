@@ -67,3 +67,38 @@ export interface CoursePlanProgress {
   /** 0–100, rounded. */
   percent: number;
 }
+
+/** One mark column of a course, from its syllabus grading structure. */
+export interface GradeColumn {
+  key: string;
+  name: string;
+  category: string;
+  weight: number;
+  minScore: number | null;
+  mustBePositive: boolean;
+  finalExam: boolean;
+  score: number | null;
+  meetsCriteria: boolean;
+}
+
+/** `StudentCourseGradeService` — the student's marks for a course and what they add up to. */
+export interface CourseGradeSheet {
+  courseId: string;
+  courseCode: string;
+  courseName: string;
+  credits: number;
+  passMark: number;
+  fromSyllabus: boolean;
+  columns: GradeColumn[];
+  average: number | null;
+  complete: boolean;
+  status: "NOT_STARTED" | "IN_PROGRESS" | "PASSED" | "FAILED";
+  issues: string[];
+  neededOnFinal: number | null;
+  transcriptStatus: string | null;
+  transcriptScore: number | null;
+  updatedAt: string | null;
+  syncedToTranscript: boolean;
+  /** Academic rules the result already in the transcript breaks. */
+  transcriptIssues?: string[];
+}

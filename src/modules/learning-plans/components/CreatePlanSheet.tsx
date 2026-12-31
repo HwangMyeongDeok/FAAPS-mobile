@@ -55,7 +55,8 @@ export function CreatePlanSheet({ open, onClose, onPick }: CreatePlanSheetProps)
   return (
     <Sheet open={open} onClose={close} maxHeightRatio={0.92}>
       <Text className="mt-1 text-[18px] font-bold text-ink dark:text-ink-dark">New learning plan</Text>
-      <Text className="mt-1 text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">        Pick a course from your curriculum.
+      <Text className="mt-1 text-[12px] leading-[17px] text-ink-muted dark:text-ink-muted-dark">
+        Pick a course from your curriculum.
       </Text>
 
       <View className="mt-4">

@@ -16,9 +16,9 @@ export default function TabsLayout() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
 
-  // Icon pill (32) + label line (16) + gaps: 64 keeps the label clear of the
-  // bottom edge, which used to clip "Profile" and "Advising".
-  const baseHeight = 64;
+  // Border (1) + top padding (8) + the navigator's own item padding (5 + 5)
+  // + icon pill (32) + label (4 + 14) = 69. Any less cuts the label in half.
+  const baseHeight = 70;
   const bottom = Math.max(insets.bottom, 10);
 
   const icon = (Icon: LucideIcon) =>

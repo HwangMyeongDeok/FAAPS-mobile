@@ -4,25 +4,22 @@
  *
  * Ported from faaps-fe `CustomRoadmapEditor.tsx` + `CustomRoadmapTermSection.tsx`.
  * Web drags course chips between columns; a phone cannot, so each course card
- * opens an action sheet instead: "Move to term…", "Target score", "Remove",
- * and a "Restore" list of the courses of the base version that are not placed.
+ * opens an action sheet instead: "Move to term" and "Target score".
  *
- * Known limitation (backend): `PUT /roadmap/custom` only keeps courses that
- * exist in the base roadmap (`saveCustom` looks each id up in `base.roadmap()`),
- * so the restore list only offers the base version's courses, never arbitrary
- * curriculum courses.
+ * There is no "Remove", as on web: a course left out of
+ * `PUT /roadmap/custom` keeps its term (`StudentRoadmapArranger.arrange`).
  */
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/Text";
-import { ChevronDown, ChevronUp, Plus, RotateCcw, Trash2, X } from "lucide-react-native";
+import { ChevronDown, ChevronUp, Plus, X } from "lucide-react-native";
 
 import { AppBadge } from "@/components/ui/AppBadge";
 import { AppButton } from "@/components/ui/AppButton";
 import { Sheet } from "@/components/ui/sheet";
 import { useThemeColors } from "@/theme/colors";
 import type { AiRoadmap, AiRoadmapCourse } from "@/types/ai";
-import { scoreText } from "../format";
+import { plural, scoreText } from "../format";
 import {
   buildTermOptions,
   computeProjectedGpa,
@@ -53,7 +50,8 @@ export function CustomRoadmapEditor({
   onSave,
   onCancel,
   passedCodes,
-}: CustomRoadmapEditorProps) {  const c = useThemeColors();
+}: CustomRoadmapEditorProps) {
+  const c = useThemeColors();
   const termOptions = useMemo(() => buildTermOptions(base), [base]);
 
   // courseId → term code. Starts from the base version's own arrangement.
@@ -64,7 +62,16 @@ export function CustomRoadmapEditor({
     }
     return initial;
   });
-  const [scores, setScores] = useState<Record<string, string>>({});
+  // Starts from the targets already set: saving sends every score again.
+  const [scores, setScores] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      base.semesters.flatMap((s) =>
+        (s.courses ?? [])
+          .filter((course) => course.targetScore != null)
+          .map((course) => [course.courseId, String(Math.round(course.targetScore! * 10) / 10)]),
+      ),
+    ),
+  );
   const [openTerms, setOpenTerms] = useState<Set<string>>(
     () => new Set(base.semesters.slice(0, 1).map((s) => s.semesterCode)),
   );
@@ -72,9 +79,6 @@ export function CustomRoadmapEditor({
   /** Which course's score field is being edited. */
   const [scoring, setScoring] = useState<AiRoadmapCourse | null>(null);
   const [scoreDraft, setScoreDraft] = useState("");
-  const [restoring, setRestoring] = useState(false);
-  /** Filter of the restore list (code or name). */
-  const [restoreQuery, setRestoreQuery] = useState("");
 
   const courseById = useMemo(() => {
     const map = new Map<string, AiRoadmapCourse>();
@@ -91,22 +95,6 @@ export function CustomRoadmapEditor({
   }, [termOptions, placement, courseById]);
 
   const nonEmpty = useMemo(() => grouped.filter(([, list]) => list.length > 0), [grouped]);
-  const placedIds = useMemo(() => new Set(Object.keys(placement)), [placement]);
-  const unplaced = useMemo(
-    () => Array.from(courseById.values()).filter((course) => !placedIds.has(course.courseId)),
-    [courseById, placedIds],
-  );
-
-  /** The restore list, filtered by the search box. */
-  const restoreResults = useMemo(() => {
-    const q = restoreQuery.trim().toLowerCase();
-    if (!q) return unplaced;
-    return unplaced.filter(
-      (course) =>
-        course.courseCode.toLowerCase().includes(q) || course.courseName.toLowerCase().includes(q),
-    );
-  }, [unplaced, restoreQuery]);
-
   const totalCredits = useMemo(
     () => nonEmpty.reduce((sum, [, list]) => sum + list.reduce((s, x) => s + x.credits, 0), 0),
     [nonEmpty],
@@ -125,23 +113,6 @@ export function CustomRoadmapEditor({
     setPlacement((prev) => ({ ...prev, [course.courseId]: code }));
     setSelected(null);
     setOpenTerms((prev) => new Set(prev).add(code));
-  };
-
-  const remove = (course: AiRoadmapCourse) => {
-    setPlacement((prev) => {
-      const next = { ...prev };
-      delete next[course.courseId];
-      return next;
-    });
-    setSelected(null);
-  };
-
-  const restore = (course: AiRoadmapCourse) => {
-    const original = base.semesters.find((s) => (s.courses ?? []).some((x) => x.courseId === course.courseId));
-    if (!original) return;
-    setPlacement((prev) => ({ ...prev, [course.courseId]: original.semesterCode }));
-    setRestoring(false);
-    setOpenTerms((prev) => new Set(prev).add(original.semesterCode));
   };
 
   const commitScore = () => {
@@ -186,11 +157,11 @@ export function CustomRoadmapEditor({
           Customize your roadmap
         </Text>
         <Text className="mt-1 text-[11px] leading-4 text-ink-muted dark:text-ink-muted-dark">
-          Tap a course to move it to another term, set its target score or remove it. You edit a copy of the{" "}
+          Tap a course to move it to another term or set its target score. You edit a copy of the{" "}
           {base.title || "roadmap"}.
         </Text>
         <View className="mt-2 flex-row flex-wrap items-center gap-1.5">
-          <AppBadge label={`${nonEmpty.length} terms`} tone="neutral" />
+          <AppBadge label={plural(nonEmpty.length, "term")} tone="neutral" />
           <AppBadge label={`${totalCredits} credits`} tone="neutral" />
           {projectedGpa != null ? <AppBadge label={`Projected ${projectedGpa.toFixed(2)}`} tone="primary" /> : null}
           {issues.length > 0 ? <AppBadge label={`${issues.length} prerequisite issues`} tone="warning" /> : null}
@@ -210,14 +181,14 @@ export function CustomRoadmapEditor({
               onPress={() => toggleTerm(code)}
               accessibilityRole="button"
               accessibilityState={{ expanded: open }}
-              accessibilityLabel={`${termLabel(code)}, ${list.length} courses`}
+              accessibilityLabel={`${termLabel(code)}, ${plural(list.length, "course")}`}
               className="flex-row items-center gap-2 px-3.5 py-2.5 active:opacity-80"
             >
               <Text className="text-[13px] tabular-nums text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
                 {code}
               </Text>
               <Text className="flex-1 text-[10px] tabular-nums text-ink-muted dark:text-ink-muted-dark">
-                {list.length} courses · {credits} cr{termTarget != null ? ` · aim ${termTarget.toFixed(2)}` : ""}
+                {plural(list.length, "course")} · {credits} cr{termTarget != null ? ` · aim ${termTarget.toFixed(2)}` : ""}
               </Text>
               {open ? <ChevronUp size={16} color={c.inkMuted} /> : <ChevronDown size={16} color={c.inkMuted} />}
             </Pressable>
@@ -268,20 +239,6 @@ export function CustomRoadmapEditor({
         );
       })}
 
-      <Pressable
-        onPress={() => setRestoring(true)}
-        disabled={unplaced.length === 0}
-        accessibilityRole="button"
-        accessibilityLabel="Restore a removed course"
-        className="flex-row items-center justify-center gap-1.5 rounded-2xl border border-dashed py-2.5 active:opacity-70"
-        style={{ borderColor: c.line, opacity: unplaced.length === 0 ? 0.5 : 1 }}
-      >
-        <RotateCcw size={13} color={c.inkMuted} />
-        <Text className="text-[12px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
-          {unplaced.length > 0 ? `Restore a course (${unplaced.length})` : "Nothing removed"}
-        </Text>
-      </Pressable>
-
       {invalidScores > 0 ? (
         <Text className="text-[11px]" style={{ color: "#B91C1C", fontWeight: "600" }}>
           {invalidScores} target scores are invalid (0–10). Fix them before saving.
@@ -329,16 +286,6 @@ export function CustomRoadmapEditor({
                 <Plus size={13} color={c.ink} />
                 <Text className="text-[12px] text-ink dark:text-ink-dark" style={{ fontWeight: "600" }}>
                   Target score
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => remove(selected)}
-                accessibilityRole="button"
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-red-200 py-2.5 active:opacity-70 dark:border-red-900"
-              >
-                <Trash2 size={13} color="#B91C1C" />
-                <Text className="text-[12px]" style={{ color: "#B91C1C", fontWeight: "600" }}>
-                  Remove
                 </Text>
               </Pressable>
             </View>
@@ -400,49 +347,6 @@ export function CustomRoadmapEditor({
             <AppButton label="Apply" onPress={commitScore} disabled={parseScoreInput(scoreDraft).invalid} />
           </View>
         ) : null}
-      </Sheet>
-
-      {/* Restore list. */}
-      <Sheet open={restoring} onClose={() => setRestoring(false)}>
-        <View className="gap-2 pb-2">
-          <Text className="text-[15px] text-ink dark:text-ink-dark" style={{ fontWeight: "700" }}>
-            Restore a course
-          </Text>
-          <Text className="text-[11px] text-ink-muted dark:text-ink-muted-dark">
-            Only courses of the version you started from can be restored.
-          </Text>
-          <TextInput
-            value={restoreQuery}
-            onChangeText={setRestoreQuery}
-            placeholder="Search by code or name"
-            placeholderTextColor={c.inkFaint}
-            accessibilityLabel="Search courses to restore"
-            className="rounded-xl border border-line bg-surface px-3 py-2 text-[13px] text-ink dark:border-line-dark dark:bg-surface-dark dark:text-ink-dark"
-          />
-          {restoreResults.length === 0 ? (
-            <Text className="py-4 text-center text-[12px] text-ink-muted dark:text-ink-muted-dark">
-              {unplaced.length === 0 ? "Every course is placed." : "No course matches that search."}
-            </Text>
-          ) : (
-            restoreResults.map((course) => (
-              <Pressable
-                key={course.courseId}
-                onPress={() => restore(course)}
-                accessibilityRole="button"
-                accessibilityLabel={`Restore ${course.courseCode}`}
-                className="flex-row items-center gap-2 rounded-xl border border-line px-3 py-2.5 active:opacity-70 dark:border-line-dark"
-              >
-                <Text className="text-[11px] tabular-nums" style={{ color: c.brandInk, fontWeight: "700" }}>
-                  {course.courseCode}
-                </Text>
-                <Text className="flex-1 text-[12px] text-ink dark:text-ink-dark" numberOfLines={1}>
-                  {course.courseName}
-                </Text>
-                <Text className="text-[10px] text-ink-muted dark:text-ink-muted-dark">{course.credits} cr</Text>
-              </Pressable>
-            ))
-          )}
-        </View>
       </Sheet>
     </View>
   );

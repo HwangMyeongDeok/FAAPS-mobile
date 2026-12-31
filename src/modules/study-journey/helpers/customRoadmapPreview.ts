@@ -56,7 +56,8 @@ export function buildTermOptions(base: AiRoadmap): string[] {
 
 /** A score field: a number in 0..10, rounded to one decimal, or "invalid". */
 export function parseScoreInput(raw: string | undefined): { value: number | null; invalid: boolean } {
-  const trimmed = (raw ?? "").trim();
+  // The Vietnamese decimal pad types a comma.
+  const trimmed = (raw ?? "").trim().replace(",", ".");
   if (trimmed === "") return { value: null, invalid: false };
   const num = Number(trimmed);
   if (Number.isNaN(num) || num < 0 || num > 10) return { value: null, invalid: true };

@@ -9,6 +9,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, useWindowDimensions, V
 import { Text } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
+import { formatDate } from "@/lib/date";
 import { useStudyPlanVersions } from "@/lib/queries/planning";
 import type { CurriculumPlan } from "@/types";
 import { ORANGE, statusLabel, statusTone } from "../format";
@@ -96,8 +97,8 @@ export function PlanVersionsSheet({ plan, onClose, isDark }: PlanVersionsSheetPr
                       </View>
                     </View>
                     <Text className="mt-1 text-[11px] tabular-nums text-ink-muted dark:text-ink-muted-dark">
-                      {v.courses.length} courses · {v.header.totalCredits} credits ·{" "}
-                      {v.header.createdAt?.slice(0, 10) ?? ""}
+                      {v.courses.length} {v.courses.length === 1 ? "course" : "courses"} · {v.header.totalCredits} credits ·{" "}
+                      {formatDate(v.header.createdAt)}
                     </Text>
                     {v.header.reviewNotes ? (
                       <Text className="mt-1 text-[11px] leading-[16px] text-ink dark:text-ink-dark">

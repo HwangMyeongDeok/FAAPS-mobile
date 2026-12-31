@@ -24,13 +24,16 @@ import { AppButton } from "@/components/ui/AppButton";
 import { AppCard } from "@/components/ui/AppCard";
 import { Sheet } from "@/components/ui/sheet";
 import { apiErrorMessage, apiErrorStatus } from "@/lib/apiError";
+import { confirmAction } from "@/lib/confirm";
+import { toast } from "@/lib/toast";
 import { hapticLight, hapticSuccess, hapticWarning } from "@/lib/haptics";
-import { formatLongDay, fromDateKey, todayKey } from "@/lib/date";
+import { formatLongDay, todayKey } from "@/lib/date";
 import { useMyAdvisor } from "@/lib/queries/profile";
 import {
   useAvailability,
   useBookAppointment,
   useCancelAppointment,
+  useDeleteAppointmentHistory,
   useMyAppointments,
 } from "@/lib/queries/appointments";
 import { useQueryClient } from "@tanstack/react-query";
@@ -53,7 +56,7 @@ import { SlotsSection } from "./SlotsSection";
 import { AppointmentToast, BookingSuccessBanner, SessionsPanel } from "./SessionsSection";
 import { BookingSheetContent, MAX_REASON } from "./BookingSheet";
 import { CancelSheetContent } from "./CancelSheet";
-import { RescheduleSheetContent } from "./RescheduleSheet";
+import { RescheduleSheet } from "./RescheduleSheet";
 
 interface AppointmentsPanelProps {
   /** Reports how many sessions are still upcoming (shown on the tab switch). */
@@ -85,8 +88,8 @@ export function AppointmentsPanel({
   const [selectedDate, setSelectedDate] = useState(todayISO);
   const [monthCursor, setMonthCursor] = useState(() => {
     // Vietnam "today", so the calendar opens on the same day the slots use.
-    const d = fromDateKey(todayISO);
-    return new Date(d.getFullYear(), d.getMonth(), 1);
+    const [year, month] = todayISO.split("-").map(Number);
+    return new Date(year, month - 1, 1);
   });
 
   const [selectedTimes, setSelectedTimes] = useState<string[]>([]);
@@ -99,7 +102,7 @@ export function AppointmentsPanel({
   const [advisorSheetOpen, setAdvisorSheetOpen] = useState(false);
   const [bookError, setBookError] = useState<string | null>(null);
   const [justBookedId, setJustBooked] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [warning, setToast] = useState<string | null>(null);
 
   const [cancelTarget, setCancelTarget] = useState<BookedAppointment | null>(null);
   const [cancelReason, setCancelReason] = useState("");
@@ -184,10 +187,10 @@ export function AppointmentsPanel({
   const book = useBookAppointment();
 
   useEffect(() => {
-    if (!toast) return;
+    if (!warning) return;
     const t = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [warning]);
 
   const pickDate = (iso: string) => {
     setSelectedDate(iso);
@@ -230,7 +233,10 @@ export function AppointmentsPanel({
       setReasonTouched(true);
       return;
     }
-    if (consultationMode === "OFFLINE" && !preferredLocation.trim()) return;
+    if (consultationMode === "OFFLINE" && !preferredLocation.trim()) {
+      setReasonTouched(true); // also reveals the missing-location message
+      return;
+    }
 
     book.mutate(
       {
@@ -258,7 +264,7 @@ export function AppointmentsPanel({
           setReasonTouched(false);
           setSelectedTimes([]);
           setJustBooked(appt.id);
-          setToast("Session booked. Check your appointments below.");
+          toast.success("Session booked. Check your appointments below.");
           hapticSuccess();
           void slotsQuery.refetch();
           void refetchAppts();
@@ -297,6 +303,23 @@ export function AppointmentsPanel({
           setToast(apiErrorMessage(error, "Could not cancel the appointment.")),
       },
     );
+  };
+
+  /* ── Another time, and a tidy history ───────────────────────────────── */
+  const removeHistory = useDeleteAppointmentHistory();
+  const deleteHistory = async (items: BookedAppointment[]) => {
+    const one = items.length === 1;
+    const ok = await confirmAction(
+      one ? "Delete this appointment?" : `Delete ${items.length} past appointments?`,
+      "It is removed from your history only. Your advisor keeps their own record.",
+      "Delete",
+    );
+    if (!ok) return;
+    removeHistory.mutate(items.map((a) => a.id), {
+      onSuccess: ({ deletedCount }) =>
+        toast.success(`${deletedCount} appointment${deletedCount === 1 ? "" : "s"} removed from your history.`),
+      onError: (error) => setToast(apiErrorMessage(error, "Could not delete from your history.")),
+    });
   };
 
   /* ── 409 / "no advisor": offer the advising ticket route ───────────── */
@@ -450,9 +473,15 @@ export function AppointmentsPanel({
             setCancelReason("");
             setCancelCustom("");
           }}
-          onReschedule={(a) => setRescheduleTarget(a)}
+          onReschedule={setRescheduleTarget}
+          onDeleteHistory={(items) => void deleteHistory(items)}
+          deleting={removeHistory.isPending}
           onOpenConsultation={(a) =>
-            router.push({ pathname: "/(app)/consultation", params: { id: a.id } })
+            router.push({
+              // The chat has its own room; a Meet session is joined from its details.
+              pathname: a.consultationMode === "CHAT" ? "/(app)/consultation" : "/(app)/appointment-detail",
+              params: { id: a.id },
+            })
           }
         />
       </ScrollView>
@@ -518,27 +547,15 @@ export function AppointmentsPanel({
         ) : null}
       </Sheet>
 
-      {/* Reschedule sheet */}
-      <Sheet
-        open={!!rescheduleTarget}
-        onClose={() => setRescheduleTarget(null)}
-        maxHeightRatio={0.9}
-      >
-        {rescheduleTarget ? (
-          <RescheduleSheetContent
-            item={rescheduleTarget}
-            onClose={() => setRescheduleTarget(null)}
-            onDone={(message) => {
-              setRescheduleTarget(null);
-              setToast(message);
-              void slotsQuery.refetch();
-              void refetchAppts();
-            }}
-          />
-        ) : null}
-      </Sheet>
+      {rescheduleTarget ? (
+        <RescheduleSheet
+          key={rescheduleTarget.id}
+          item={rescheduleTarget}
+          onClose={() => setRescheduleTarget(null)}
+        />
+      ) : null}
 
-      {toast ? <AppointmentToast message={toast} /> : null}
+      {warning ? <AppointmentToast message={warning} /> : null}
     </View>
   );
 }

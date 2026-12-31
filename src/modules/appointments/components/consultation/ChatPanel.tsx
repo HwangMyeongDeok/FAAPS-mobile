@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { Text, TextInput } from "@/components/ui/Text";
 import { Sparkle, SendHorizontal, X, RotateCcw, CheckCheck } from "lucide-react-native";
 import { useThemeColors } from "@/theme/colors";
 import { Avatar } from "@/components/ui/avatar";
@@ -10,6 +11,7 @@ import { useSendChatMessage, useChatStatus } from "@/lib/queries/appointment-cha
 import { useAppointmentChannel } from "../../useAppointmentChannel";
 import type { AppointmentChatMessage } from "@/types/appointment-chat";
 import { toast } from "@/lib/toast";
+import { MarkdownMessage } from "@/modules/ai/markdown";
 
 const GROUP_WINDOW_MS = 3 * 60_000;
 
@@ -189,7 +191,11 @@ export function ChatPanel({
             {!isSelf && first ? (
               <Text className="text-xs font-bold mb-0.5" style={{ color: isAi ? c.brand : c.brandInk }}>{label}</Text>
             ) : null}
-            <Text className="text-[13.5px] leading-5 text-ink dark:text-ink-dark">{withAiHighlight(item.content, c)}</Text>
+            {isAi ? (
+              <MarkdownMessage content={item.content} />
+            ) : (
+              <Text className="text-[13.5px] leading-5 text-ink dark:text-ink-dark">{withAiHighlight(item.content, c)}</Text>
+            )}
             <View className="flex-row items-center gap-1 justify-end mt-0.5">
               <Text className="text-[10px] tabular-nums text-ink-faint dark:text-ink-faint-dark">{formatTime(item.createdAt)}</Text>
               {isSelf ? <CheckCheck size={12} color={c.brand} /> : null}
@@ -244,7 +250,7 @@ export function ChatPanel({
                   <View className="h-8 w-8 items-center justify-center rounded-full" style={{ backgroundColor: c.brand }}><Sparkle size={16} color={c.onBrand} /></View>
                   <View className="rounded-2xl rounded-bl px-3 py-2 border bg-surface" style={{ borderColor: c.brand, borderLeftWidth: 3, maxWidth: "78%" }}>
                     <Text className="text-xs font-bold mb-0.5" style={{ color: c.brand }}>AI · shared reply</Text>
-                    <Text className="text-[13.5px] leading-5 text-ink dark:text-ink-dark">{streamingAi.content}</Text>
+                    <MarkdownMessage content={streamingAi.content} />
                   </View>
                 </View>
               ) : aiTyping ? (

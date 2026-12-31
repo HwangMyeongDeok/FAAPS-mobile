@@ -16,10 +16,8 @@ import { Pencil, Route } from "lucide-react-native";
 import { AppButton } from "@/components/ui/AppButton";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { useThemeColors } from "@/theme/colors";
-import type { AiRoadmap, AiRoadmapVersionKind, AiRoadmapVersions } from "@/types/ai";
-import { activeRoadmap } from "@/lib/queries/study-journey";
-
-export type JourneyTabKind = "SYSTEM" | "AI";
+import type { AiRoadmapVersionKind, AiRoadmapVersions } from "@/types/ai";
+import { shownVersion, type JourneyTabKind } from "../helpers/roadmapVersions";
 
 export const JOURNEY_TABS: { kind: JourneyTabKind; label: string; empty: string }[] = [
   {
@@ -33,34 +31,6 @@ export const JOURNEY_TABS: { kind: JourneyTabKind; label: string; empty: string 
     empty: "Open Goals and select “Improve with AI”. The AI reorders the system plan for your goals.",
   },
 ];
-
-/** The roadmap of one version kind, or null. */
-export function roadmapOf(versions: AiRoadmapVersions | undefined, kind: AiRoadmapVersionKind): AiRoadmap | null {
-  if (!versions) return null;
-  return kind === "SYSTEM" ? versions.system : kind === "AI" ? versions.ai : versions.custom;
-}
-
-/** The tab a custom plan belongs to. */
-export function customTab(versions: AiRoadmapVersions | undefined): JourneyTabKind {
-  return versions?.customBasedOn === "AI" ? "AI" : "SYSTEM";
-}
-
-/**
- * What a tab shows: the student's own edit of that version when it is newer
- * than the version itself (a fresh generate replaces an older edit), else the
- * version.
- */
-export function shownVersion(
-  versions: AiRoadmapVersions | undefined,
-  tab: JourneyTabKind,
-): AiRoadmapVersionKind | null {
-  const base = roadmapOf(versions, tab);
-  const custom = versions?.custom ?? null;
-  if (custom && customTab(versions) === tab && (!base || new Date(custom.generatedAt) >= new Date(base.generatedAt))) {
-    return "CUSTOM";
-  }
-  return base ? tab : null;
-}
 
 /** `m s` elapsed since a start time, ticking once a second. */
 export function useElapsed(startedAt: number | null): number {
@@ -224,13 +194,4 @@ export function EmptyRoadmap({ tab, onOpenGoals }: EmptyRoadmapProps) {
       <AppButton label="Open goals" variant="outline" onPress={onOpenGoals} className="mt-4" fullWidth={false} />
     </View>
   );
-}
-
-/** The version a tab shows right now (used by the screen for the overview and submission). */
-export function currentRoadmap(
-  versions: AiRoadmapVersions | undefined,
-  tab: JourneyTabKind,
-): AiRoadmap | null {
-  const kind = shownVersion(versions, tab);
-  return kind ? roadmapOf(versions, kind) : activeRoadmap(versions);
 }

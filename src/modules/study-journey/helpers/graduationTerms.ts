@@ -6,10 +6,10 @@
  * (term arithmetic, graduation window, GPA feasibility) so web and mobile
  * suggest exactly the same terms for the same student. Only the inputs are
  * adapted: mobile gets a transcript row list and the curriculum courses it
- * already caches, and has no curriculum-equivalents endpoint.
+ * already caches.
  */
 import type { CurriculumCourse, TranscriptRow } from "@/types";
-import type { AiRoadmapOrientation } from "@/types/ai";
+import type { AiRoadmapOrientation, GraduationOutlook } from "@/types/ai";
 
 const SEASONS = ["SP", "SU", "FA"] as const;
 const SEASON_NAMES: Record<string, string> = { SP: "Spring", SU: "Summer", FA: "Fall" };
@@ -44,17 +44,27 @@ export function classifyStatus(row?: TranscriptRow | null): CourseStatusKind {
 /**
  * `{ course code → best transcript row }`, the newest attempt winning.
  *
- * Web also folds English aliases (PEN101 = LUK1 = TRS101) and curriculum
- * equivalents; mobile has no equivalents endpoint, so only the exact code
- * is keyed (the English aliases are folded by the backend's own rows).
+ * Like web, a row also counts for the English level it is an alias of
+ * (PEN101 = LUK1 = TRS101) and, when given, for its curriculum equivalents.
  */
-export function buildTranscriptMap(rows: TranscriptRow[] | undefined): Map<string, TranscriptRow> {
+export function buildTranscriptMap(
+  rows: TranscriptRow[] | undefined,
+  equivalents: Record<string, string[]> = {},
+): Map<string, TranscriptRow> {
   const map = new Map<string, TranscriptRow>();
   for (const row of rows ?? []) {
-    const key = row.courseCode.trim().toUpperCase();
-    const prev = map.get(key);
-    if (!prev || rank(row) > rank(prev) || (rank(row) === rank(prev) && row.attemptNumber > prev.attemptNumber)) {
-      map.set(key, row);
+    const code = row.courseCode.trim().toUpperCase();
+    const level = /^(?:PEN|TRS|LUK)([1-6])\d*$/.exec(code)?.[1];
+    const keys = new Set([
+      code,
+      ...(level ? [`PEN${level}01`, `LUK${level}`, `TRS${level}01`] : []),
+      ...(equivalents[code] ?? []).map((e) => e.toUpperCase()),
+    ]);
+    for (const key of keys) {
+      const prev = map.get(key);
+      if (!prev || rank(row) > rank(prev) || (rank(row) === rank(prev) && row.attemptNumber > prev.attemptNumber)) {
+        map.set(key, row);
+      }
     }
   }
   return map;
@@ -104,7 +114,10 @@ export function computeEffectiveCurrentSem(
     if (c.semesterNumber < 1) continue;
     const entry = bySem.get(c.semesterNumber) ?? { total: 0, passed: 0 };
     entry.total += 1;
-    if (classifyStatus(transcriptByCode.get(c.code.trim().toUpperCase())) === "PASSED") entry.passed += 1;
+    // A requirement met by a substitute course counts, as it does on the server.
+    if (c.satisfiedViaCode || classifyStatus(transcriptByCode.get(c.code.trim().toUpperCase())) === "PASSED") {
+      entry.passed += 1;
+    }
     bySem.set(c.semesterNumber, entry);
   }
   let highestCompleted = 0;
@@ -127,23 +140,20 @@ export function firstProgramTerm(transcriptByCode: Map<string, TranscriptRow>): 
   return best?.code ?? null;
 }
 
-/** The next calendar term after the latest one in the transcript (`SP2027` style). */
-export function computeNextCalendarSemCode(transcriptByCode: Map<string, TranscriptRow>): string {
-  let maxRank = 0;
-  let latestCode = "";
-  for (const row of transcriptByCode.values()) {
-    const code = row.semesterCode?.trim().toUpperCase() ?? "";
-    const r = semRank(code) ?? 0;
-    if (r > maxRank) {
-      maxRank = r;
-      latestCode = code;
-    }
+/**
+ * The term the Draft plans: the one after the latest transcript term (FA2026 → SP2027), but never one that is
+ * already over when the transcript is behind. The current term counts only in its first three weeks. Same rule as
+ * the roadmap planner on the backend (`StudentRoadmapService.startTerm`).
+ */
+export function nextCalendarTerm(rows: Iterable<TranscriptRow>, today = new Date()): string {
+  let latest = 0;
+  for (const row of rows) {
+    latest = Math.max(latest, semRank(row.semesterCode?.trim() ?? "") ?? 0);
   }
-  const m = /^(SP|SU|FA)(\d{4})$/.exec(latestCode);
-  if (!m) return "Next Term";
-  const idx = SEASONS.indexOf(m[1] as (typeof SEASONS)[number]);
-  const year = Number(m[2]);
-  return idx === 2 ? `SP${year + 1}` : `${SEASONS[idx + 1]}${year}`;
+  const current = today.getFullYear() * 3 + Math.floor(today.getMonth() / 4);
+  const open = today.getMonth() % 4 === 0 && today.getDate() <= 21 ? current : current + 1;
+  const rank = Math.max(latest === 0 ? 0 : latest + 1, open);
+  return `${SEASONS[rank % 3]}${Math.floor(rank / 3)}`;
 }
 
 export interface GraduationWindowInput {
@@ -154,12 +164,15 @@ export interface GraduationWindowInput {
   /** Registration limit per term. */
   maxCreditsPerTerm: number;
   maxCurriculumSem?: number;
+  /** What the planner can really reach (prerequisites, OJT, credit limit); unset while it loads. */
+  outlook?: GraduationOutlook | null;
 }
 
 /**
  * Every term the student can graduate in: from the earliest one (studying at
  * the credit limit every term) to the last one the school allows. The
- * recommended term follows the curriculum pace.
+ * recommended term follows the curriculum pace, or the comfortable plan of the
+ * roadmap planner when that one is later.
  */
 export function buildGraduationTermOptions({
   transcriptByCode,
@@ -167,15 +180,27 @@ export function buildGraduationTermOptions({
   plannableCredits,
   maxCreditsPerTerm,
   maxCurriculumSem = PLANNED_TERMS,
+  outlook,
 }: GraduationWindowInput): GraduationTermOption[] {
-  const nextRaw = computeNextCalendarSemCode(transcriptByCode);
-  const startCode = /^(SP|SU|FA)\d{4}$/.test(nextRaw) ? nextRaw : `SP${new Date().getFullYear() + 1}`;
+  const startCode = nextCalendarTerm(transcriptByCode.values());
   const startRank = semRank(startCode) ?? 0;
-  const earliest = Math.max(1, Math.ceil(Math.max(0, plannableCredits) / Math.max(1, maxCreditsPerTerm)));
+  /** Number of terms from the start term to `code`, both included; 0 when unknown. */
+  const termsTo = (code?: string | null) => {
+    const rank = code ? semRank(code) : null;
+    return rank == null ? 0 : rank - startRank + 1;
+  };
+  const earliest = Math.max(
+    1,
+    Math.ceil(Math.max(0, plannableCredits) / Math.max(1, maxCreditsPerTerm)),
+    termsTo(outlook?.earliestTerm),
+  );
   const first = firstProgramTerm(transcriptByCode);
   const deadlineRank = first ? (semRank(first) ?? startRank) + MAX_STUDY_TERMS - 1 : startRank + MAX_STUDY_TERMS - 1;
   const latest = Math.max(earliest, deadlineRank - startRank + 1);
-  const paced = Math.max(earliest, Math.min(latest, maxCurriculumSem - effectiveCurrentSem + 1));
+  const paced = Math.max(
+    earliest,
+    Math.min(latest, Math.max(maxCurriculumSem - effectiveCurrentSem + 1, termsTo(outlook?.recommendedTerm))),
+  );
   const options: GraduationTermOption[] = [];
   for (let termsFromNow = earliest; termsFromNow <= latest; termsFromNow++) {
     const code = advanceSemCode(startCode, termsFromNow - 1);

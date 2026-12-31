@@ -50,11 +50,14 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@types/jest": "^29.5.14",
     "@types/react": "~19.3.0",
     "autoprefixer": "^10.6.1",
     "babel-preset-expo": "^58.0.17",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "jest": "^29.7.0",
+    "jest-expo": "~58.0.11",
     "postcss": "^8.5.30",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
@@ -62,14 +65,30 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "expo start --port 5173",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web",
+    "web": "expo start --web --port 5173",
     "lint": "expo lint",
     "check:routes": "node scripts/check-routes.cjs",
     "check:polling": "node scripts/verify-notification-polling.cjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "check:contract": "node scripts/check-api-contract.cjs",
+    "check": "npm run typecheck && npm run lint && npm run check:routes && npm run check:contract && npm test"
   },
-  "private": true
+  "private": true,
+  "jest": {
+    "preset": "jest-expo",
+    "testMatch": [
+      "<rootDir>/tests/**/*.test.ts",
+      "<rootDir>/tests/**/*.test.tsx"
+    ],
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/src/$1"
+    },
+    "setupFiles": [
+      "<rootDir>/tests/setup.js"
+    ]
+  }
 }

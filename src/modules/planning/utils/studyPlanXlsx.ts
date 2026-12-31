@@ -57,7 +57,7 @@ function sheetXml(rows: XlsxRow[], widths: number[] = STUDY_PLAN_WIDTHS, header 
     `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
     `<dimension ref="A1:${lastCol}${rows.length}"/>` +
     `<sheetViews><sheetView workbookViewId="0"><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews>` +
-    `<sheetFormat defaultRowHeight="18"/>` +
+    `<sheetFormatPr defaultRowHeight="18"/>` +
     `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}"/>`).join('')}</cols>` +
     `<sheetData>${body}</sheetData></worksheet>`
   );

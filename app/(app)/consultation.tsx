@@ -10,11 +10,12 @@
  * read-only with the rating form unlocked.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Clock, Video } from "lucide-react-native";
+import { Clock } from "lucide-react-native";
 
+import { Text } from "@/components/ui/Text";
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import { AppCard } from "@/components/ui/AppCard";
@@ -25,10 +26,9 @@ import { getChatWindowState, getRatingWindowState } from "@/modules/appointments
 import { consultationAccess } from "@/modules/appointments/sessionAccess";
 import { consultationFormat } from "@/modules/appointments/status";
 import { useThemeColors } from "@/theme/colors";
-import { toast } from "@/lib/toast";
 import { ChatPanel } from "@/modules/appointments/components/consultation/ChatPanel";
-import { RatingCard } from "@/modules/appointments/components/consultation/RatingCard";
-import { ReportCard } from "@/modules/appointments/components/consultation/ReportCard";
+import { MeetingCard } from "@/modules/appointments/components/consultation/MeetingCard";
+import { SessionFeedback } from "@/modules/appointments/components/consultation/SessionFeedback";
 
 export default function ConsultationScreen() {
   const c = useThemeColors();
@@ -64,19 +64,6 @@ export default function ConsultationScreen() {
     () => (appointment ? studentAttendance(messages, appointment.startTime) : { joined: false, lateMinutes: 0 }),
     [messages, appointment],
   );
-
-  const closed = appointment
-    ? ["COMPLETED", "RESOLVED", "EXPIRED", "CANCELLED"].includes(appointment.status)
-    : false;
-
-  const joinMeeting = () => {
-    const link = appointment?.meetingLink;
-    if (!link) {
-      toast.error("No meeting link yet. Ask your advisor to add one.");
-      return;
-    }
-    void Linking.openURL(link).catch(() => toast.error("Could not open the meeting link."));
-  };
 
   return (
     <SafeAreaView className="flex-1 bg-ground dark:bg-ground-dark" edges={["top"]}>
@@ -148,55 +135,18 @@ export default function ConsultationScreen() {
             }}
           />
         </View>
-      ) : closed ? null : (
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }} className="flex-1">
-          <AppCard>
-            <View className="flex-row items-center gap-2">
-              <Video size={16} color={c.brand} />
-              <Text className="text-[10px] font-bold uppercase tracking-widest text-ink-faint dark:text-ink-faint-dark">
-                Online meeting
-              </Text>
-            </View>
-            <Text className="mt-1.5 text-[13px] text-ink dark:text-ink-dark" selectable numberOfLines={3}>
-              {appointment.meetingLink ?? "Your advisor has not added a meeting link yet."}
-            </Text>
-            <Pressable
-              onPress={joinMeeting}
-              disabled={!appointment.meetingLink}
-              accessibilityRole="link"
-              accessibilityLabel="Join the meeting"
-              className="mt-3 items-center rounded-xl py-3"
-              style={{ backgroundColor: appointment.meetingLink ? c.brand : c.line }}
-            >
-              <Text className="text-[13px] font-bold" style={{ color: appointment.meetingLink ? c.onBrand : c.inkMuted }}>
-                {appointment.meetingLink ? "Join meeting" : "No meeting link yet"}
-              </Text>
-            </Pressable>
-          </AppCard>
+      ) : (
+        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, gap: 12 }} className="flex-1">
+          <MeetingCard appointment={appointment} nowMs={nowMs} />
+          <SessionFeedback appointment={appointment} nowMs={nowMs} />
         </ScrollView>
       )}
 
-      {/* A closed meeting has no active room; rating/report stay reachable below. */}
-      {closed ? <View className="flex-1" /> : null}
-
-      {/* Feedback stays reachable below the room, whatever the session state. */}
-      {appointment && ratingState ? (
+      {/* Under the chat only once it takes no more messages, so it never crowds a live session. */}
+      {appointment && access?.isChat && ratingState?.unlocked && !chatState?.enabled ? (
         <View className="border-t border-line px-4 py-3 dark:border-line-dark" style={{ maxHeight: 320 }}>
-          <ScrollView>
-            <View className="gap-3">
-              {access?.isClosed ? <ReportCard appointmentId={appointment.id} enabled /> : null}
-              <RatingCard
-                appointmentId={appointment.id}
-                disabled={!ratingState.unlocked || ratingState.expired}
-                disabledReason={
-                  ratingState.expired
-                    ? "The rating window (7 days after the session) has closed."
-                    : appointment.status === "PENDING"
-                      ? "Available after your advisor confirms and the session starts."
-                      : "Available once the session starts."
-                }
-              />
-            </View>
+          <ScrollView contentContainerStyle={{ gap: 12 }}>
+            <SessionFeedback appointment={appointment} nowMs={nowMs} />
           </ScrollView>
         </View>
       ) : null}

@@ -16,7 +16,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
 import { useThemeColors } from "@/theme/colors";
 import type { BookedAppointment } from "@/types";
-import { splitAppointments } from "../status";
+import { normalizeStatus, splitAppointments } from "../status";
 import { AppointmentCard } from "./AppointmentCard";
 
 interface SessionsPanelProps {
@@ -30,6 +30,9 @@ interface SessionsPanelProps {
   onCancel: (a: BookedAppointment) => void;
   onReschedule: (a: BookedAppointment) => void;
   onOpenConsultation: (a: BookedAppointment) => void;
+  /** Removes past sessions from the student's list (the advisor keeps them). */
+  onDeleteHistory: (items: BookedAppointment[]) => void;
+  deleting: boolean;
 }
 
 type Tab = "upcoming" | "history";
@@ -44,6 +47,8 @@ export function SessionsPanel({
   onCancel,
   onReschedule,
   onOpenConsultation,
+  onDeleteHistory,
+  deleting,
 }: SessionsPanelProps) {
   const c = useThemeColors();
   const [tab, setTab] = useState<Tab>("upcoming");
@@ -61,6 +66,9 @@ export function SessionsPanel({
     [appointments, nowMs],
   );
   const visible = tab === "upcoming" ? upcoming : history;
+  // A confirmed session whose end has passed is listed here but still waits for the advisor.
+  const isDeletable = (a: BookedAppointment) => !["PENDING", "ACCEPTED"].includes(normalizeStatus(a.status));
+  const deletable = history.filter(isDeletable);
 
   return (
     <View className="px-5 pt-6">
@@ -140,9 +148,25 @@ export function SessionsPanel({
         </AppCard>
       ) : (
         <View className="mt-3 gap-3">
+          {tab === "history" && deletable.length > 0 ? (
+            <Pressable
+              onPress={() => onDeleteHistory(deletable)}
+              disabled={deleting}
+              accessibilityRole="button"
+              accessibilityLabel="Delete all past appointments"
+              hitSlop={12}
+              className="self-end active:opacity-70"
+              style={{ opacity: deleting ? 0.5 : 1 }}
+            >
+              <Text className="text-[12px] font-semibold" style={{ color: c.danger }}>
+                Delete all
+              </Text>
+            </Pressable>
+          ) : null}
           {visible.map((a) => (
             <AppointmentCard
               key={a.id}
+              onDelete={tab === "history" && isDeletable(a) && !deleting ? () => onDeleteHistory([a]) : undefined}
               appointment={a}
               isUpcomingTab={tab === "upcoming"}
               highlight={a.id === justBookedId}

@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   bookAppointment,
   cancelAppointment,
+  deleteAppointmentHistory,
   getAvailability,
   getBookableAdvisors,
   getMyAppointment,
@@ -42,6 +43,8 @@ export function useMyAppointmentDetail(id: string | null) {
     queryFn: () => getMyAppointment(id as string),
     enabled: !!id,
     staleTime: 15_000,
+    // The advisor confirms, adds the link or closes the session elsewhere.
+    refetchInterval: 15_000,
   });
 }
 
@@ -91,32 +94,31 @@ export function useBookAppointment() {
   });
 }
 
+/** Moves a PENDING appointment to another free slot. */
+export function useRescheduleAppointment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, startTime, endTime }: { id: string; startTime: string; endTime: string }) =>
+      rescheduleAppointment(id, startTime, endTime),
+    // Also after a refusal: the slot was taken or the advisor has just confirmed.
+    onSettled: () => qc.invalidateQueries({ queryKey: appointmentKeys.all }),
+  });
+}
+
+export function useDeleteAppointmentHistory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: deleteAppointmentHistory,
+    onSettled: () => qc.invalidateQueries({ queryKey: appointmentKeys.mine() }),
+  });
+}
+
 export function useCancelAppointment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
       cancelAppointment(id, reason),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: appointmentKeys.all });
-    },
-  });
-}
-
-/** Moves a PENDING appointment to another free slot. */
-export function useRescheduleAppointment() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      id,
-      startTime,
-      endTime,
-    }: {
-      id: string;
-      startTime: string;
-      endTime?: string;
-    }) => rescheduleAppointment(id, startTime, endTime),
-    onSuccess: () => {
-      // The old slot is free again and the new one is gone.
       qc.invalidateQueries({ queryKey: appointmentKeys.all });
     },
   });

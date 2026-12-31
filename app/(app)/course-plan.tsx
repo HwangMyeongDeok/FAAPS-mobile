@@ -23,6 +23,7 @@ import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/ui/states";
 import { Progress } from "@/components/ui/progress";
 import { AppButton } from "@/components/ui/AppButton";
+import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { apiErrorMessage } from "@/lib/apiError";
 import { confirmAction } from "@/lib/confirm";
 import {
@@ -41,6 +42,7 @@ import {
   taskToDraft,
   type TaskDraft,
 } from "@/modules/learning-plans/format";
+import { CourseGradesPanel } from "@/modules/learning-plans/components/CourseGradesPanel";
 import { PlanTaskRow } from "@/modules/learning-plans/components/PlanTaskRow";
 import { TaskFormSheet } from "@/modules/learning-plans/components/TaskFormSheet";
 import { VersionsSheet } from "@/modules/learning-plans/components/VersionsSheet";
@@ -54,7 +56,8 @@ function taskInput(t: CoursePlanTask): CoursePlanTaskInput {
 }
 
 export default function CoursePlanScreen() {
-  const params = useLocalSearchParams<{ courseId?: string; course?: string }>();
+  const params = useLocalSearchParams<{ courseId?: string; course?: string; view?: string }>();
+  const [view, setView] = useState<"tasks" | "marks">(params.view === "marks" ? "marks" : "tasks");
   const c = useThemeColors();
 
   const plans = useCourseLearningPlans({ poll: true });
@@ -251,6 +254,8 @@ export default function CoursePlanScreen() {
       ) : (
         <ScrollView
           contentContainerStyle={{ padding: 20, paddingBottom: 48 }}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           refreshControl={
             <RefreshControl
               refreshing={plans.isRefetching && !plans.isLoading}
@@ -259,7 +264,20 @@ export default function CoursePlanScreen() {
             />
           }
         >
-          {plan ? (
+          {courseId ? (
+            <SegmentedTabs
+              className="mb-4"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "tasks", label: "Tasks" },
+                { value: "marks", label: "Marks" },
+              ]}
+            />
+          ) : null}
+          {view === "marks" && courseId ? (
+            <CourseGradesPanel courseId={courseId} />
+          ) : plan ? (
             <>
               {plan.header.learningGoal ? (
                 <View className="mb-4 rounded-md bg-brand-tint px-3.5 py-3 dark:bg-brand-tint-dark">

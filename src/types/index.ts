@@ -137,6 +137,8 @@ export interface SemesterSummary {
   name: string;
   creditsEnrolled: number;
   creditsEarned: number;
+  /** Credits of the term's courses that have no result yet. */
+  creditsInProgress: number;
   semesterGpa: number | null;
   cumulativeGpa: number | null;
   standing: string | null;
@@ -185,6 +187,8 @@ export interface CurriculumCourse {
   semesterNumber: number;
   mandatory: boolean;
   groupName: string | null;
+  /** Set when the student passed a declared substitute instead of this course. */
+  satisfiedViaCode?: string | null;
 }
 
 // ------------------------------------------------------------

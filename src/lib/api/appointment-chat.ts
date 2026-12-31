@@ -17,42 +17,40 @@ import type {
   AppointmentReport,
 } from "@/types/appointment-chat";
 
-const base = (id: string) => `/api/student/appointments/${id}`;
-
 export async function getChatMessages(id: string): Promise<AppointmentChatMessage[]> {
-  const data = await http.get<AppointmentChatMessage[]>(`${base(id)}/messages`);
+  const data = await http.get<AppointmentChatMessage[]>(`/api/student/appointments/${id}/messages`);
   return data ?? [];
 }
 
 export function sendChatMessage(id: string, content: string): Promise<AppointmentChatMessage> {
-  return http.post<AppointmentChatMessage>(`${base(id)}/messages`, { content });
+  return http.post<AppointmentChatMessage>(`/api/student/appointments/${id}/messages`, { content });
 }
 
 export function getChatStatus(id: string): Promise<AppointmentChatLiveStatus> {
-  return http.get<AppointmentChatLiveStatus>(`${base(id)}/messages/status`);
+  return http.get<AppointmentChatLiveStatus>(`/api/student/appointments/${id}/messages/status`);
 }
 
 export async function sendTypingStatus(id: string, typing: boolean): Promise<void> {
   try {
-    await http.post<void>(`${base(id)}/messages/typing`, { typing });
+    await http.post<void>(`/api/student/appointments/${id}/messages/typing`, { typing });
   } catch {
     /* typing is best-effort presence; never surface it as an error */
   }
 }
 
 export function getStudentReport(id: string): Promise<AppointmentReport> {
-  return http.get<AppointmentReport>(`${base(id)}/report`);
+  return http.get<AppointmentReport>(`/api/student/appointments/${id}/report`);
 }
 
 export function getRatings(id: string): Promise<AppointmentRatings> {
-  return http.get<AppointmentRatings>(`${base(id)}/ratings`);
+  return http.get<AppointmentRatings>(`/api/student/appointments/${id}/ratings`);
 }
 
 export function submitRating(
   id: string,
   body: AppointmentRatingInput,
 ): Promise<{ submitted: boolean }> {
-  return http.post<{ submitted: boolean }>(`${base(id)}/rating`, body);
+  return http.post<{ submitted: boolean }>(`/api/student/appointments/${id}/rating`, body);
 }
 
 /** Renew the HTTP session cookie before a STOMP reconnect (web `guardStompSession` equivalent). */

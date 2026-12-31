@@ -34,6 +34,11 @@ export async function getAvailability(
   return slots ?? [];
 }
 
+/** `GET /api/appointments/available-slots/by-advisor?date=` — advisor id → free slots; advisors with none are left out. */
+export async function getAvailabilityByAdvisor(date: string): Promise<Record<string, AvailableSlot[]>> {
+  return http.get<Record<string, AvailableSlot[]>>(`/api/appointments/available-slots/by-advisor?date=${date}`);
+}
+
 /**
  * `GET /api/student/appointments/advisors`
  *
@@ -110,4 +115,9 @@ export async function rescheduleAppointment(
     startTime,
     ...(endTime ? { endTime } : {}),
   });
+}
+
+/** `POST /api/student/appointments/history/delete` — hides past sessions from the student's own list. */
+export async function deleteAppointmentHistory(ids: string[]): Promise<{ deletedCount: number }> {
+  return http.post<{ deletedCount: number }>("/api/student/appointments/history/delete", { ids });
 }

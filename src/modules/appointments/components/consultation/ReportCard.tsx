@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "@/components/ui/Text";
 import { useThemeColors } from "@/theme/colors";
 import { AppCard } from "@/components/ui/AppCard";
 import { useStudentReport } from "@/lib/queries/appointment-chat";

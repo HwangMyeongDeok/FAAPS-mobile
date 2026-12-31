@@ -10,11 +10,9 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import {
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
-  Text,
   View,
 } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -25,10 +23,10 @@ import {
   MapPin,
   MessageSquare,
   User,
-  Video,
 } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Text } from "@/components/ui/Text";
 import { ScreenHeader, goBack } from "@/components/ScreenHeader";
 import { AppCard } from "@/components/ui/AppCard";
 import { ErrorState } from "@/components/ui/states";
@@ -40,6 +38,9 @@ import { dateOf } from "@/modules/appointments/format";
 import { BookingStatusBadge } from "@/modules/appointments/components/StatusBadge";
 import { consultationFormat, formatAppointmentTime } from "@/modules/appointments/status";
 import { consultationAccess } from "@/modules/appointments/sessionAccess";
+import { studentMayReschedule } from "@/modules/appointments/changeWindow";
+import { MeetingCard } from "@/modules/appointments/components/consultation/MeetingCard";
+import { SessionFeedback } from "@/modules/appointments/components/consultation/SessionFeedback";
 
 export default function AppointmentDetailScreen() {
   const c = useThemeColors();
@@ -61,7 +62,8 @@ export default function AppointmentDetailScreen() {
     }, [appointmentId, refetch]),
   );
 
-  const closed = data ? ["COMPLETED", "RESOLVED", "EXPIRED", "CANCELLED"].includes(data.status) : false;
+  const access = data ? consultationAccess(data, nowMs) : null;
+  const closed = !!access?.isClosed;
   const { timeRange, minutes } = data
     ? formatAppointmentTime(data.startTime, data.endTime)
     : { timeRange: "", minutes: null };
@@ -132,74 +134,37 @@ export default function AppointmentDetailScreen() {
               />
             </AppCard>
 
-            {!closed && (data.meetingLink || data.location) ? (
+            {access?.isMeet && !closed ? <MeetingCard appointment={data} nowMs={nowMs} /> : null}
+            {data.consultationMode === "OFFLINE" && !closed ? (
               <AppCard>
                 <View className="flex-row items-center gap-2">
-                  {data.meetingLink ? (
-                    <Video size={16} color={c.brand} />
-                  ) : (
-                    <MapPin size={16} color={c.brand} />
-                  )}
-                  <Text className="text-[10px] font-bold uppercase tracking-widest text-ink-faint dark:text-ink-faint-dark">
-                    {data.meetingLink ? "Online meeting link" : "Meeting location"}
-                  </Text>
+                  <MapPin size={16} color={c.brand} />
+                  <Text className="text-[13px] font-bold text-ink dark:text-ink-dark">Meeting place</Text>
                 </View>
-                <Text
-                  className="mt-1.5 text-[13px] text-ink dark:text-ink-dark"
-                  selectable
-                  numberOfLines={3}
-                >
-                  {data.meetingLink ?? data.location}
+                <Text className="mt-1.5 text-[13px] text-ink dark:text-ink-dark" selectable>
+                  {data.location || "Your advisor will confirm the place."}
                 </Text>
-                {data.meetingLink ? (
-                  <Pressable
-                    onPress={() => {
-                      if (data.meetingLink) void Linking.openURL(data.meetingLink);
-                    }}
-                    accessibilityRole="link"
-                    accessibilityLabel="Join the meeting"
-                    className="mt-3 items-center rounded-xl py-2.5 active:opacity-80"
-                    style={{ backgroundColor: c.brand }}
-                  >
-                    <Text className="text-[13px] font-bold" style={{ color: c.onBrand }}>
-                      Join meeting
-                    </Text>
-                  </Pressable>
-                ) : null}
               </AppCard>
             ) : null}
 
-            {(() => {
-              const access = consultationAccess(data, nowMs);
-              if (!access.available) return null;
-              if (closed) return null;
-              const label = access.isChat
-                ? access.isClosed
-                  ? "View chat transcript"
-                  : "Enter consultation chat"
-                : access.hasMeeting
-                  ? "Join the meeting"
-                  : "Open consultation room";
-              return (
-                <Pressable
-                  onPress={() =>
-                    router.push({ pathname: "/(app)/consultation", params: { id: data.id } })
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  className="flex-row items-center justify-between rounded-2xl px-4 py-4 active:opacity-85"
-                  style={{ backgroundColor: c.brand }}
-                >
-                  <View className="flex-row items-center gap-2.5">
-                    <MessageSquare size={16} color={c.onBrand} />
-                    <Text className="text-[13px] font-bold" style={{ color: c.onBrand }}>
-                      {label}
-                    </Text>
-                  </View>
-                  <ChevronRight size={16} color={c.onBrand} />
-                </Pressable>
-              );
-            })()}
+            {access?.isChat && access.available ? (
+              <Pressable
+                onPress={() =>
+                  router.push({ pathname: "/(app)/consultation", params: { id: data.id } })
+                }
+                accessibilityRole="button"
+                className="flex-row items-center justify-between rounded-2xl px-4 py-4 active:opacity-85"
+                style={{ backgroundColor: c.brand }}
+              >
+                <View className="flex-row items-center gap-2.5">
+                  <MessageSquare size={16} color={c.onBrand} />
+                  <Text className="text-[13px] font-bold" style={{ color: c.onBrand }}>
+                    {closed ? "View chat transcript" : "Enter consultation chat"}
+                  </Text>
+                </View>
+                <ChevronRight size={16} color={c.onBrand} />
+              </Pressable>
+            ) : null}
 
             <NoteBlock label="Reason" content={data.reason} description="What you asked to discuss." />
             {data.decisionNote ? (
@@ -218,7 +183,9 @@ export default function AppointmentDetailScreen() {
               />
             ) : null}
 
-            {data.status === "PENDING" || data.status === "ACCEPTED" ? (
+            <SessionFeedback appointment={data} nowMs={nowMs} />
+
+            {studentMayReschedule(data.status, data.startTime, nowMs) ? (
               <Pressable
                 onPress={() => router.replace("/(app)/(tabs)/appointments")}
                 accessibilityRole="button"

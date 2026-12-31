@@ -18,6 +18,7 @@ import { usePlanSemesters } from "@/lib/queries/planning";
 import { useTranscript } from "@/lib/queries/transcript";
 import {
   useAcademicBlockConfig,
+  useGraduationOutlook,
   useGenerateAiRoadmap,
   useGenerateSystemRoadmap,
   useSaveStudyJourneyGoal,
@@ -46,6 +47,7 @@ export function useStudyJourney() {
   const coursesQuery = useCurriculumCourses();
   const transcriptQuery = useTranscript();
   const blockConfig = useAcademicBlockConfig();
+  const outlookQuery = useGraduationOutlook();
   const savedGoalQuery = useStudyJourneyGoal();
   const semestersQuery = usePlanSemesters();
 
@@ -73,7 +75,7 @@ export function useStudyJourney() {
     for (const c of rawCourses) {
       const row = transcriptMap.get(c.code.trim().toUpperCase());
       const status = (row?.status ?? "").toUpperCase();
-      if (status === "PASSED" || status === "EXEMPTED") passed += c.credits;
+      if (c.satisfiedViaCode || status === "PASSED" || status === "EXEMPTED") passed += c.credits;
       else if (status === "IN_PROGRESS" || status === "STUDYING") studying += c.credits;
     }
     return { passedCredits: passed, studyingCredits: studying };
@@ -89,8 +91,9 @@ export function useStudyJourney() {
         effectiveCurrentSem,
         plannableCredits: remainingCredits - studyingCredits,
         maxCreditsPerTerm,
+        outlook: outlookQuery.data,
       }),
-    [transcriptMap, effectiveCurrentSem, remainingCredits, studyingCredits, maxCreditsPerTerm],
+    [transcriptMap, effectiveCurrentSem, remainingCredits, studyingCredits, maxCreditsPerTerm, outlookQuery.data],
   );
   const recommendedTerm = useMemo(
     () => termOptions.find((t) => t.recommended) ?? termOptions[0] ?? null,
@@ -117,12 +120,11 @@ export function useStudyJourney() {
   const targetJobRole = roleDraft ?? saved?.targetJobRole ?? "";
   const targetGpa = gpaDraft ?? saved?.targetGpa ?? 8.0;
 
-  const activeTermCode = termDraft ?? saved?.expectedGraduationTerm ?? recommendedTerm?.code ?? "";
-
-  const selectedTerm = useMemo(
-    () => termOptions.find((t) => t.code === activeTermCode) ?? recommendedTerm,
-    [termOptions, activeTermCode, recommendedTerm],
-  );
+  // A term saved earlier that can no longer be reached gives way to the recommended one.
+  const wantedTermCode = termDraft ?? saved?.expectedGraduationTerm ?? "";
+  const activeTermCode = termOptions.some((t) => t.code === wantedTermCode)
+    ? wantedTermCode
+    : (recommendedTerm?.code ?? wantedTermCode);
 
   const gpaInRange = targetGpa >= MIN_TARGET_GPA && targetGpa <= MAX_TARGET_GPA;
   const feasibility = useMemo(
@@ -154,18 +156,16 @@ export function useStudyJourney() {
     );
   }, [saved, activeTermCode, orientation, targetJobRole, targetGpa]);
 
-  /** The roadmap request body web builds from the same form. */
-  const roadmapBody = (payload: StudyJourneyGoal) => {
-    const termsLeft = Math.max(1, selectedTerm?.termsFromNow ?? 1);
-    const maxCredits = Math.max(12, Math.min(24, Math.ceil(remainingCredits / termsLeft) || 18));
-    return {
-      goal: payload.targetJobRole ?? undefined,
-      orientation: payload.careerOrientation,
-      expectedGraduationSemesterId: payload.expectedGraduationSemesterId ?? undefined,
-      targetGpa: payload.targetGpa ?? undefined,
-      maxCreditsPerSemester: maxCredits,
-    };
-  };
+  /**
+   * The roadmap request body web builds from the same form. No credit cap: the
+   * planner spreads the credits itself and may fill a term up to the school limit.
+   */
+  const roadmapBody = (payload: StudyJourneyGoal) => ({
+    goal: payload.targetJobRole ?? undefined,
+    orientation: payload.careerOrientation,
+    expectedGraduationSemesterId: payload.expectedGraduationSemesterId ?? undefined,
+    targetGpa: payload.targetGpa ?? undefined,
+  });
 
   const save = () => {
     if (!gpaInRange) {
@@ -218,7 +218,6 @@ export function useStudyJourney() {
 
     // form
     activeTermCode,
-    selectedTerm,
     orientation,
     targetJobRole,
     roleOptions,

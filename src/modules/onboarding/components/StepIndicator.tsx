@@ -6,6 +6,7 @@
  * (numbers + short labels) because it sits above a keyboard-safe form.
  */
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 
@@ -23,6 +24,14 @@ export function StepIndicator({ current, done }: StepIndicatorProps) {
   const index = WIZARD_STEPS.findIndex((step) => step.key === current);
   const percent = ((index + 1) / WIZARD_STEPS.length) * 100;
 
+  // Five pills are wider than a phone: keep the current one in view.
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [offsets, setOffsets] = useState<Partial<Record<StepKey, number>>>({});
+  const currentX = offsets[current];
+  useEffect(() => {
+    if (currentX !== undefined) scroller.current?.scrollTo({ x: Math.max(0, currentX - 60), animated: true });
+  }, [currentX]);
+
   return (
     <View className="border-b border-line bg-surface px-5 pb-3.5 dark:border-line-dark dark:bg-surface-dark">
       {/* Progress bar: the step count is also written out by the header. */}
@@ -39,6 +48,7 @@ export function StepIndicator({ current, done }: StepIndicatorProps) {
       </View>
 
       <ScrollView
+        ref={scroller}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 6, paddingRight: 4 }}
@@ -53,6 +63,10 @@ export function StepIndicator({ current, done }: StepIndicatorProps) {
           return (
             <View
               key={step.key}
+              onLayout={(e) => {
+                const { x } = e.nativeEvent.layout;
+                setOffsets((prev) => (prev[step.key] === x ? prev : { ...prev, [step.key]: x }));
+              }}
               accessibilityRole="tab"
               accessibilityState={{ selected: isCurrent }}
               accessibilityLabel={`Step ${index + 1}: ${step.title}${isDone ? ", done" : ""}`}

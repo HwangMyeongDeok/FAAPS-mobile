@@ -40,7 +40,7 @@ export function RoadmapTermCard({ semester, open, onToggle, warnings, onCoursePr
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityLabel={`${semester.title} · ${semester.semesterCode}`}
+        accessibilityLabel={[semester.title, semester.semesterCode].filter(Boolean).join(" · ")}
         accessibilityState={{ expanded: open }}
         className="px-4 py-3 active:opacity-80"
       >

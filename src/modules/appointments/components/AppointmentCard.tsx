@@ -8,7 +8,7 @@
  */
 import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
-import { CalendarClock, ChevronRight, Lock, MessageSquare, User, X } from "lucide-react-native";
+import { CalendarClock, ChevronRight, Lock, MessageSquare, Trash2, User, X } from "lucide-react-native";
 
 import { AppCard } from "@/components/ui/AppCard";
 import { useThemeColors } from "@/theme/colors";
@@ -37,6 +37,8 @@ interface AppointmentCardProps {
   onReschedule: () => void;
   /** Opens the live consultation room (chat / meeting) when the session allows it. */
   onOpenConsultation: () => void;
+  /** Present on past sessions the student may remove from their own list. */
+  onDelete?: () => void;
 }
 
 export function AppointmentCard({
@@ -48,6 +50,7 @@ export function AppointmentCard({
   onCancel,
   onReschedule,
   onOpenConsultation,
+  onDelete,
 }: AppointmentCardProps) {
   const c = useThemeColors();
   const v = shortDate(dateOf(appointment.startTime));
@@ -57,8 +60,8 @@ export function AppointmentCard({
   );
   const lock = studentChangeLock(appointment.startTime, nowMs);
   const canCancel = studentMayCancel(appointment.status);
-  const isOpen = canCancel || appointment.status === "ACCEPTED";
-  const showActions = isOpen && isUpcomingTab;
+  // Once confirmed, only the advisor can move or cancel the session.
+  const showActions = canCancel && isUpcomingTab;
   const consultLabel = consultationActionLabel(appointment, nowMs);
 
   const startDay = parseServerDate(appointment.startTime);
@@ -103,27 +106,20 @@ export function AppointmentCard({
           </View>
 
           <View className="flex-1">
-            <View className="flex-row items-baseline gap-1.5">
-              <Text
-                className="text-[15px] tabular-nums text-ink dark:text-ink-dark"
-                style={{ fontWeight: "700" }}
-                numberOfLines={1}
-              >
-                {timeRange}
-              </Text>
-              {minutes ? (
-                <Text className="text-[11px] text-ink-faint dark:text-ink-faint-dark">
-                  {minutes}m
-                </Text>
-              ) : null}
-            </View>
+            <Text
+              className="text-[15px] tabular-nums text-ink dark:text-ink-dark"
+              style={{ fontWeight: "700" }}
+            >
+              {timeRange}
+            </Text>
             <View className="mt-1 flex-row items-center gap-1">
               <User size={12} color={c.inkMuted} />
               <Text
-                className="text-[11px] text-ink-muted dark:text-ink-muted-dark"
+                className="flex-1 text-[11px] text-ink-muted dark:text-ink-muted-dark"
                 numberOfLines={1}
               >
                 {appointment.advisorName}
+                {minutes ? ` · ${minutes}m` : ""}
               </Text>
             </View>
           </View>
@@ -171,6 +167,18 @@ export function AppointmentCard({
         </View>
       ) : null}
 
+      {onDelete ? (
+        <Pressable
+          onPress={onDelete}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete the appointment of ${v.day} ${v.mon} from your history`}
+          className="min-h-[44px] flex-row items-center justify-center gap-1.5 border-t border-line active:opacity-60 dark:border-line-dark"
+        >
+          <Trash2 size={14} color={c.inkMuted} />
+          <Text className="text-[12px] font-semibold text-ink-muted dark:text-ink-muted-dark">Delete</Text>
+        </Pressable>
+      ) : null}
+
       {showActions ? (
         <View className="flex-row gap-2.5 px-4 pb-3">
           {lock !== "none" ? (
@@ -192,26 +200,18 @@ export function AppointmentCard({
                   Reschedule
                 </Text>
               </Pressable>
-              {canCancel ? (
-                <Pressable
-                  onPress={onCancel}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancel this appointment"
-                  className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border py-2.5 active:opacity-70"
-                  style={{ borderColor: c.dangerTint, backgroundColor: c.surface }}
-                >
-                  <X size={14} color={c.danger} />
-                  <Text className="text-[12px]" style={{ color: c.danger, fontWeight: "700" }}>
-                    Cancel
-                  </Text>
-                </Pressable>
-              ) : (
-                <View className="flex-1 items-center justify-center rounded-xl border border-line py-2.5 dark:border-line-dark">
-                  <Text className="text-[11px] font-semibold text-ink-muted dark:text-ink-muted-dark">
-                    Contact advisor
-                  </Text>
-                </View>
-              )}
+              <Pressable
+                onPress={onCancel}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel this appointment"
+                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border py-2.5 active:opacity-70"
+                style={{ borderColor: c.dangerTint, backgroundColor: c.surface }}
+              >
+                <X size={14} color={c.danger} />
+                <Text className="text-[12px]" style={{ color: c.danger, fontWeight: "700" }}>
+                  Cancel
+                </Text>
+              </Pressable>
             </>
           )}
         </View>

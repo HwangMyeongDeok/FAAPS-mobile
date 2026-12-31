@@ -1,5 +1,5 @@
 import { parseServerDate } from "@/lib/date";
-import { consultationFormat } from "./status";
+import { meetJoinState, meetingUrl } from "./session";
 
 /**
  * When the student may open the consultation room.
@@ -50,22 +50,16 @@ export function consultationAccess(appointment: {
     return { available: false, reason: "The consultation format is not set yet.", isClosed, isChat, isMeet, hasMeeting: false };
   }
 
+  const hasMeeting = isMeet && !!meetingUrl(appointment.meetingLink);
+  // Google Meet has its own, wider window than the chat; see `meetJoinState`.
+  if (isMeet) return { available: true, reason: meetJoinState(appointment, nowMs).note, isClosed, isChat, isMeet, hasMeeting };
+
   const startMs = parseServerDate(appointment.startTime)?.getTime() ?? Number.NaN;
   const tooEarly = !Number.isNaN(startMs) && nowMs < startMs - 5 * 60_000;
-  // The room itself opens around the slot; the chat window then governs input.
-  if (tooEarly && !isClosed) {
-    return {
-      available: true,
-      reason: `${consultationFormat(mode)} opens 5 minutes before the start.`,
-      isClosed, isChat, isMeet,
-      hasMeeting: isMeet && !!appointment.meetingLink,
-    };
-  }
   return {
     available: true,
-    reason: null,
-    isClosed, isChat, isMeet,
-    hasMeeting: isMeet && !!appointment.meetingLink,
+    reason: tooEarly && !isClosed ? "Chat opens 5 minutes before the start." : null,
+    isClosed, isChat, isMeet, hasMeeting,
   };
 }
 
@@ -73,12 +67,13 @@ export function consultationAccess(appointment: {
 export function consultationActionLabel(appointment: {
   status: string;
   consultationMode?: string | null;
+  meetingLink?: string | null;
   startTime: string;
   endTime: string;
 }, nowMs: number): string | null {
   const access = consultationAccess(appointment, nowMs);
   if (!access.available) return null;
+  if (access.isMeet) return access.hasMeeting && !access.reason ? "Join meeting" : null;
   if (access.isClosed) return "View chat";
-  if (access.isChat) return nowMs >= (parseServerDate(appointment.startTime)?.getTime() ?? 0) ? "Open chat" : "Chat room";
-  return "Join meeting";
+  return nowMs >= (parseServerDate(appointment.startTime)?.getTime() ?? 0) ? "Open chat" : "Chat room";
 }

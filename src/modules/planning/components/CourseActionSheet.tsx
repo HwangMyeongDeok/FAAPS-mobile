@@ -14,11 +14,14 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import type { PlanSemester } from "@/types";
 import { ORANGE } from "../format";
+import { hasEnded } from "../utils/termSemesters";
 import { BOARD_POOL, type PlanItem } from "../utils/validateBoard";
 
 interface CourseActionSheetProps {
   course: PlanItem | null;
   semesters: PlanSemester[];
+  /** Vietnam calendar day: finished semesters are not offered. */
+  today: string;
   /** The term the course sits in right now (0 = pool). */
   currentTerm: number;
   onClose: () => void;
@@ -29,6 +32,7 @@ interface CourseActionSheetProps {
 export function CourseActionSheet({
   course,
   semesters,
+  today,
   currentTerm,
   onClose,
   onMove,
@@ -36,15 +40,16 @@ export function CourseActionSheet({
 }: CourseActionSheetProps) {
   const { height } = useWindowDimensions();
 
-  /** Only terms that exist as a semester can receive a course. */
+  /** A course can only move to a term that has not finished yet. */
   const targets = useMemo(
     () =>
       semesters.map((semester, index) => ({
         semesterNumber: index + 1,
         label: `Term ${index + 1} · ${semester.name}`,
         code: semester.code,
-      })),
-    [semesters],
+        ended: hasEnded(semester, today),
+      })).filter((t) => !t.ended),
+    [semesters, today],
   );
 
   return (

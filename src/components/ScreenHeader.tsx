@@ -39,7 +39,7 @@ export function ScreenHeader({ title, subtitle, right, onBack }: ScreenHeaderPro
           <Text
             accessibilityRole="header"
             className="text-title text-ink dark:text-ink-dark"
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {title}
           </Text>

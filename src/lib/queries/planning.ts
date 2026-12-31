@@ -10,6 +10,7 @@ import {
   getStudyPlanVersions,
   getStudyPlans,
   saveStudyPlan,
+  submitRoadmapPlan,
   submitStudyPlan,
   validateStudyPlan,
 } from "@/lib/api/planning";
@@ -111,6 +112,22 @@ export function usePersistBoard() {
       const results: PersistedTerm[] = [];
       for (const term of input.terms) {
         try {
+          if (!term.semester.id) {
+            // The school has not created this semester: only sending by term
+            // code can, and it saves and submits in one request.
+            const sent = await submitRoadmapPlan({
+              terms: [{ semesterCode: term.semester.code, courseIds: term.courseIds }],
+            });
+            results.push({
+              semesterNumber: term.semesterNumber,
+              semesterId: sent.header.semesterId,
+              planId: sent.header.id,
+              issues: sent.issues ?? [],
+              submitted: true,
+              error: null,
+            });
+            continue;
+          }
           const saved = await saveStudyPlan({
             semesterId: term.semester.id,
             planType: "REGULAR",

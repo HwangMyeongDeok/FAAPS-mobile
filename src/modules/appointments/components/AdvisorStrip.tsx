@@ -8,15 +8,20 @@
  * The backend sorts the list itself (assigned advisor first, then by name)
  * and exposes no "same major group" flag, so no recommendation badge is shown.
  */
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { Text } from "@/components/ui/Text";
+import { Text, TextInput } from "@/components/ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { Sheet } from "@/components/ui/sheet";
 import { cardShadow } from "@/lib/shadow";
 import { useThemeColors } from "@/theme/colors";
 import type { AdvisorOption, StudentAdvisor } from "@/types";
+import { rankAdvisors } from "../advisorList";
 import { initials } from "../format";
+
+/** The school has hundreds of advisors: search finds the ones past these. */
+const SHOWN = 30;
 
 interface AdvisorStripProps {
   /** The advisor currently picked for the booking. */
@@ -52,6 +57,15 @@ export function AdvisorStrip({
   onRetry,
 }: AdvisorStripProps) {
   const c = useThemeColors();
+  const [query, setQuery] = useState("");
+  const ranked = useMemo(
+    () => (open ? rankAdvisors(advisors, slotCounts, query) : []),
+    [open, advisors, slotCounts, query],
+  );
+  const close = () => {
+    setQuery("");
+    onOpenChange(false);
+  };
   const name = selected?.fullName ?? assignedAdvisor?.fullName ?? "Your advisor";
   const email = selected?.email ?? assignedAdvisor?.email ?? null;
 
@@ -155,18 +169,29 @@ export function AdvisorStrip({
         </View>
       ) : null}
 
-      <Sheet open={open} onClose={() => onOpenChange(false)} maxHeightRatio={0.75}>
+      <Sheet open={open} onClose={close} maxHeightRatio={0.75}>
         <Text className="text-[17px] font-bold text-ink dark:text-ink-dark">Choose an advisor</Text>
         <Text className="mt-1 text-[13px] leading-5 text-ink-muted dark:text-ink-muted-dark">
-          Your assigned advisor is listed first.
+          Your advisor comes first, then the ones free on the day you picked.
         </Text>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search by name or email"
+          placeholderTextColor={c.inkFaint}
+          accessibilityLabel="Search advisors"
+          autoCorrect={false}
+          autoCapitalize="none"
+          className="mt-3 h-11 rounded-md border px-3.5 text-body"
+          style={{ borderColor: c.line, color: c.ink, backgroundColor: c.ground }}
+        />
         <View className="mt-3 gap-2 pb-2">
           {advisors.length === 0 ? (
             <Text className="py-6 text-center text-[13px] text-ink-muted dark:text-ink-muted-dark">
               No advisors are available for booking right now.
             </Text>
           ) : (
-            advisors.map((advisor) => {
+            ranked.slice(0, SHOWN).map((advisor) => {
               const active = selected?.id === advisor.id;
               const free = slotCounts[advisor.id];
               return (
@@ -174,7 +199,7 @@ export function AdvisorStrip({
                   key={advisor.id}
                   onPress={() => {
                     onPick(advisor.id);
-                    onOpenChange(false);
+                    close();
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
@@ -231,7 +256,7 @@ export function AdvisorStrip({
                         className="text-[10px] font-bold tabular-nums"
                         style={{ color: free > 0 ? c.success : c.inkMuted }}
                       >
-                        {free > 0 ? `${free} free` : "Full"}
+                        {free > 0 ? `${free} free` : "Not free"}
                       </Text>
                     </View>
                   ) : null}
@@ -239,6 +264,16 @@ export function AdvisorStrip({
               );
             })
           )}
+          {advisors.length > 0 && ranked.length === 0 ? (
+            <Text className="py-6 text-center text-[13px] text-ink-muted dark:text-ink-muted-dark">
+              No advisor matches this search.
+            </Text>
+          ) : null}
+          {ranked.length > SHOWN ? (
+            <Text className="py-2 text-center text-[13px] text-ink-muted dark:text-ink-muted-dark">
+              {ranked.length - SHOWN} more. Search by name to find them.
+            </Text>
+          ) : null}
         </View>
       </Sheet>
     </View>

@@ -26,6 +26,9 @@ import {
   type DraftPlacements,
   type StoredDraft,
 } from "../draftStore";
+import { toDateKey } from "@/lib/date";
+import { useMyProfile } from "@/lib/queries/profile";
+import { termSemesters } from "../utils/termSemesters";
 import { BOARD_POOL, BOARD_SEMESTERS, type PlanItem } from "../utils/validateBoard";
 
 /** A status that counts as "already passed" (same set as web). */
@@ -42,11 +45,6 @@ export interface BoardData {
   passedCodes: Set<string>;
 }
 
-/** The semesters in chronological order: the board's term N is `orderedSemesters[N-1]`. */
-export function orderedSemestersOf(semesters: PlanSemester[]): PlanSemester[] {
-  return [...semesters].sort((a, b) => (a.startDate ?? "").localeCompare(b.startDate ?? ""));
-}
-
 export function useStudyPlanBoard() {
   const coursesQuery = useCurriculumCourses();
   const curriculumQuery = useQuery({
@@ -57,6 +55,7 @@ export function useStudyPlanBoard() {
   const semestersQuery = usePlanSemesters();
   const transcriptQuery = useTranscript();
   const plansQuery = useStudyPlans();
+  const profileQuery = useMyProfile();
 
   const rawCourses = useMemo(() => coursesQuery.data ?? [], [coursesQuery.data]);
 
@@ -96,12 +95,13 @@ export function useStudyPlanBoard() {
 
   const passedCodes = useMemo(() => {
     const set = new Set<string>();
+    for (const c of rawCourses) if (c.satisfiedViaCode) set.add(c.code.toUpperCase());
     for (const row of transcriptQuery.data ?? []) {
       const status = (row.status ?? "").toUpperCase();
       if (PASSED.has(status) || (row.creditsEarned ?? 0) > 0) set.add(row.courseCode.toUpperCase());
     }
     return set;
-  }, [transcriptQuery.data]);
+  }, [transcriptQuery.data, rawCourses]);
 
   const semesters = useMemo(() => semestersQuery.data ?? [], [semestersQuery.data]);
 
@@ -181,17 +181,35 @@ export function useStudyPlanBoard() {
     return map;
   }, [plansQuery.data]);
 
+  /** The calendar semester of each term: term N is `orderedSemesters[N-1]`. */
+  const currentTerm = profileQuery.data?.currentSemester;
+  const today = toDateKey(new Date());
+  const orderedSemesters = useMemo(
+    () =>
+      termSemesters({
+        semesters,
+        transcript: transcriptQuery.data ?? [],
+        curriculumTerm: new Map(rawCourses.map((c) => [c.code.toUpperCase(), c.semesterNumber])),
+        currentTerm,
+        today,
+        count: Math.max(BOARD_SEMESTERS, ...placedItems.map((c) => c.semesterNumber)),
+      }),
+    [semesters, transcriptQuery.data, rawCourses, currentTerm, today, placedItems],
+  );
+
   return {
     data,
+    today,
     items: placedItems,
     placements,
     draft,
     semesters,
-    orderedSemesters: useMemo(() => orderedSemestersOf(semesters), [semesters]),
+    orderedSemesters,
     planBySemester,
     plans: plansQuery.data ?? [],
     isLoading:
-      coursesQuery.isLoading || semestersQuery.isLoading || curriculumQuery.isLoading || placements === null,
+      coursesQuery.isLoading || semestersQuery.isLoading || curriculumQuery.isLoading ||
+      profileQuery.isLoading || transcriptQuery.isLoading || placements === null,
     isError: coursesQuery.isError || semestersQuery.isError || curriculumQuery.isError,
     isRefetching: coursesQuery.isRefetching || semestersQuery.isRefetching || plansQuery.isRefetching,
     refetch: () => {

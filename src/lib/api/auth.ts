@@ -6,6 +6,7 @@
  * jar; there is no token to attach to requests.
  */
 import { ApiError, clearCsrfToken, http, isOfflineError, refreshSession } from "@/lib/http";
+import { Platform } from "react-native";
 import type {
   AuthCredentials,
   AuthSession,
@@ -150,6 +151,8 @@ export { refreshSession, isOfflineError };
 export async function forgotPassword(email: string): Promise<ForgotPasswordResult> {
   return http.post<ForgotPasswordResult>("/api/auth/forgot-password", {
     email: email.trim(),
+    // Without this the email links to the web portal instead of opening the app.
+    ...(Platform.OS === "web" ? {} : { client: "mobile" }),
   });
 }
 

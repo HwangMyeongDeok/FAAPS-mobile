@@ -3,7 +3,7 @@
  *
  * `GET /appointments/available-slots` returns 30-minute windows for one day.
  * The student can narrow them to morning / afternoon / evening (the same
- * 8-hour shifts as web) and pick up to `MAX_CONTIGUOUS_SLOTS` adjacent slots
+ * split as web: 12:00 and 17:00) and pick up to `MAX_CONTIGUOUS_SLOTS` adjacent slots
  * for one longer session.
  */
 import { Pressable, ScrollView, View } from "react-native";
@@ -19,6 +19,7 @@ import { wallClockTime } from "../format";
 import {
   EMPTY_TIME_WINDOW,
   MAX_CONTIGUOUS_SLOTS,
+  SHIFT_HOURS,
   SHIFT_ORDER,
   classifySlotPeriod,
   filterSlotsByWindow,
@@ -213,27 +214,18 @@ export function SlotsSection({
 
 const SHIFTS: SlotPeriod[] = SHIFT_ORDER;
 
-/** True when the window covers the whole 8-hour shift. */
+/** True when the window covers the whole shift. */
 function windowHasShift(window: TimeWindow, shift: SlotPeriod): boolean {
   if (!window.from && !window.to) return false;
   const from = window.from || "00:00";
   const to = window.to || "24:00";
-  return from <= shiftFrom(shift) && to >= shiftTo(shift);
+  return from <= SHIFT_HOURS[shift].from && to >= SHIFT_HOURS[shift].to;
 }
 
 /** One window spanning the selected shifts (they are always contiguous). */
 function windowOfShifts(shifts: SlotPeriod[]): TimeWindow {
   if (shifts.length === 0) return EMPTY_TIME_WINDOW;
   const ordered = SHIFTS.filter((s) => shifts.includes(s));
-  return { from: shiftFrom(ordered[0]), to: shiftTo(ordered[ordered.length - 1]) };
+  return { from: SHIFT_HOURS[ordered[0]].from, to: SHIFT_HOURS[ordered[ordered.length - 1]].to };
 }
 
-/** Start of the 8-hour shift, as "HH:mm". */
-function shiftFrom(shift: SlotPeriod): string {
-  return shift === "morning" ? "00:00" : shift === "afternoon" ? "08:00" : "16:00";
-}
-
-/** End of the 8-hour shift, as "HH:mm". */
-function shiftTo(shift: SlotPeriod): string {
-  return shift === "morning" ? "08:00" : shift === "afternoon" ? "16:00" : "24:00";
-}

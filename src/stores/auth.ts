@@ -8,6 +8,7 @@
 // `/api/auth/me` round-trip resolves.
 // ============================================================
 
+import { Platform } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -92,16 +93,13 @@ export const useAuthStore = create<AuthState>()(
         const result = await bootstrapSessionDetailed();
         if (result.kind === "authenticated") {
           if (!isUsableStudentSession(result.session)) {
-            await signOutRequest().catch(() => undefined);
+            // In a browser this is the cookie of an advisor or admin signed in
+            // to the web app on the same host: leave that session alone. Nobody
+            // typed a password here either, so there is no notice to show.
+            const webAppSession = Platform.OS === "web" && !isRoleSupportedByMobile(result.session.role);
+            if (!webAppSession) await signOutRequest().catch(() => undefined);
             await clearSession();
-            // A non-student role is indistinguishable from a bad password.
-            const rejected = !isRoleSupportedByMobile(result.session.role);
-            set({
-              session: null,
-              status: "unauthenticated",
-              sessionExpired: false,
-              credentialsRejected: rejected,
-            });
+            set({ session: null, status: "unauthenticated", sessionExpired: false, credentialsRejected: false });
             return;
           }
           await writeSession(result.session);

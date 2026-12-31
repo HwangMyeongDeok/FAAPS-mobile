@@ -25,6 +25,7 @@ import type {
   AiRoadmapRequest,
   AiRoadmapVersionKind,
   AiRoadmapVersions,
+  GraduationOutlook,
   AiSendMessageResult,
   SaveAiCustomRoadmapRequest,
   StudyJourneyGoal,
@@ -365,6 +366,11 @@ function roadmapBody(request: AiRoadmapRequest): AiRoadmapRequest {
     orientation: request.orientation,
     targetGpa: request.targetGpa,
   };
+}
+
+/** `GET /api/student/ai/roadmap/graduation-outlook` — the graduation terms the planner can reach. */
+export async function getGraduationOutlook(): Promise<GraduationOutlook> {
+  return http.get<GraduationOutlook>("/api/student/ai/roadmap/graduation-outlook");
 }
 
 /** `GET /api/student/ai/roadmap/versions` — the SYSTEM, AI and CUSTOM versions and the active one. */
