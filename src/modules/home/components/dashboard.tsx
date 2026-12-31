@@ -9,7 +9,7 @@ import { useThemeColors } from "@/theme/colors";
 import type { AcademicProgress, StudentAdvisor, StudentProfile } from "@/types";
 import { HeroIconButton, HeroProgress, HeroStat, TabHero } from "@/components/TabHero";
 import { IconTile } from "@/components/ui/IconTile";
-import { gpaText, standingLabel, today } from "../format";
+import { gpaText, initials, standingLabel, today } from "../format";
 
 
 export interface QuickAction {
@@ -164,7 +164,7 @@ export const AdvisorChip = memo(function AdvisorChip({
         style={{ backgroundColor: c.brandTint }}
       >
         <Text className="text-callout font-bold" style={{ color: c.brandInk }}>
-          {advisor.fullName?.charAt(0).toUpperCase() ?? "A"}
+          {initials(advisor.fullName) || "A"}
         </Text>
         <View
           className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface dark:border-surface-dark"

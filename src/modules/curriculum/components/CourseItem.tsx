@@ -19,13 +19,15 @@ export interface CourseItemData {
   /** The elective group, when the course belongs to one. */
   groupName: string | null;
   completed: boolean;
+  /** Being studied this term. */
+  studying?: boolean;
 }
 
 interface CourseItemProps {
   course: CourseItemData;
   /** When provided the row becomes tappable and opens the course detail sheet. */
   onPress?: (course: CourseItemData) => void;
-  /** Default: derived from `completed` */
+  /** Default: derived from `completed` and `studying` */
   status?: CourseStatus;
 }
 
@@ -48,6 +50,7 @@ const statusVisuals: Record<CourseStatus, StatusVisual> = {
 
 function deriveStatus(c: CourseItemData): CourseStatus {
   if (c.completed) return "completed";
+  if (c.studying) return "in_progress";
   return "available";
 }
 

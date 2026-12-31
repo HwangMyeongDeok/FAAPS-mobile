@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
-import { Clock, MessageSquare, X } from "lucide-react-native";
+import { router } from "expo-router";
+import { CalendarClock, ChevronRight, MessageSquare, X } from "lucide-react-native";
 
 import { AppCard } from "@/components/ui/AppCard";
 import { AppBadge } from "@/components/ui/AppBadge";
 import type { BookedAppointment } from "@/types";
-import { dateOf, shortDate, timeOf } from "../format";
+import { canChange } from "../session";
+import { CONSULTATION_MODE_LABEL, dateOf, shortDate, timeOf } from "../format";
 import { BRAND } from "@/theme/colors";
 
 
@@ -15,6 +18,7 @@ interface AppointmentCardProps {
   isDark: boolean;
   highlight: boolean;
   onCancel: () => void;
+  onReschedule: () => void;
 }
 
 const ORANGE = BRAND;
@@ -26,8 +30,12 @@ export function AppointmentCard({
   advisorName,
   highlight,
   onCancel,
+  onReschedule,
 }: AppointmentCardProps) {
   const v = shortDate(dateOf(appointment.startTime));
+  // Read when the card opens; the server checks again when the change is sent.
+  const [now] = useState(() => Date.now());
+  const changeable = canChange(appointment, now);
   return (
     <AppCard
       padded={false}
@@ -51,7 +59,8 @@ export function AppointmentCard({
             {timeOf(appointment.startTime)} – {timeOf(appointment.endTime)}
           </Text>
           <Text className="mt-0.5 text-[11px] text-ink-muted dark:text-ink-muted-dark" numberOfLines={1}>
-            {advisorName}
+            {appointment.advisorName || advisorName}
+            {appointment.consultationMode ? ` · ${CONSULTATION_MODE_LABEL[appointment.consultationMode]}` : ""}
           </Text>
         </View>
         <AppBadge
@@ -67,21 +76,35 @@ export function AppointmentCard({
           </Text>
         </View>
         <View className="mt-3 flex-row gap-2.5">
-          <View
-            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5 bg-raised dark:bg-raised-dark"
+          <Pressable
+            onPress={() => router.push({ pathname: "/(app)/appointment", params: { id: appointment.id } })}
+            accessibilityRole="button"
+            accessibilityLabel="Open this appointment"
+            className="min-h-[44px] flex-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-raised py-2.5 active:opacity-70 dark:bg-raised-dark"
           >
-            <Clock size={15} color={MUTED} />
-            <Text className="text-[12px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "600" }}>
-              {appointment.status === "PENDING" ? "Pending" : "Confirmed"}
+            <Text className="text-[12px] font-semibold text-ink dark:text-ink-dark">
+              {appointment.consultationMode === "CHAT" ? "Open chat" : "View details"}
             </Text>
-          </View>
-          {/* AppointmentChangeWindow: a student can only cancel while PENDING. */}
-          {appointment.status === "PENDING" ? (
+            <ChevronRight size={15} color={MUTED} />
+          </Pressable>
+        </View>
+        {/* AppointmentChangeWindow: a student can only change a PENDING session, 30 minutes ahead. */}
+        {changeable ? (
+          <View className="mt-2.5 flex-row gap-2.5">
+            <Pressable
+              onPress={onReschedule}
+              accessibilityRole="button"
+              accessibilityLabel="Change the time of this appointment"
+              className="min-h-[44px] flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-line bg-surface py-2.5 active:opacity-70 dark:border-line-dark dark:bg-surface-dark"
+            >
+              <CalendarClock size={14} color={MUTED} />
+              <Text className="text-[12px] font-semibold text-ink dark:text-ink-dark">Change time</Text>
+            </Pressable>
             <Pressable
               onPress={onCancel}
               accessibilityRole="button"
               accessibilityLabel="Cancel this appointment"
-              className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border bg-surface py-2.5 active:opacity-70 dark:bg-surface-dark"
+              className="min-h-[44px] flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border bg-surface py-2.5 active:opacity-70 dark:bg-surface-dark"
               style={{ borderColor: "#FECACA" }}
             >
               <X size={14} color="#EF4444" />
@@ -89,14 +112,12 @@ export function AppointmentCard({
                 Cancel
               </Text>
             </Pressable>
-          ) : (
-            <View className="flex-1 items-center justify-center rounded-xl border border-line py-2.5 dark:border-line-dark">
-              <Text className="text-[11px] font-semibold text-ink-muted dark:text-ink-muted-dark">
-                Contact advisor
-              </Text>
-            </View>
-          )}
-        </View>
+          </View>
+        ) : appointment.status === "PENDING" ? (
+          <Text className="mt-2 text-[11px] text-ink-muted dark:text-ink-muted-dark">
+            It starts in less than 30 minutes, so the time can no longer be changed here.
+          </Text>
+        ) : null}
       </View>
     </AppCard>
   );

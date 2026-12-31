@@ -84,7 +84,7 @@ export default function ForceChangePasswordScreen() {
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
         >
           <ScreenHeader
-            title="Change your default password"
+            title="Choose a new password"
             subtitle="Set a personal password before using FAAPS for the first time."
           />
           <View className="gap-4 px-5 pt-4">
@@ -106,7 +106,7 @@ export default function ForceChangePasswordScreen() {
                   autoComplete="new-password"
                   editable={!pending}
                   error={errors.newPassword?.message}
-                  hint="At least 8 characters, with letters and numbers."
+                  hint="8–72 characters with uppercase, lowercase, a number and a special character."
                 />
               )}
             />

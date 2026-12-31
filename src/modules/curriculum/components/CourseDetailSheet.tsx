@@ -2,6 +2,9 @@ import { View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { ArrowUp, CheckCircle2, GraduationCap } from "lucide-react-native";
 
+import { router } from "expo-router";
+
+import { AppButton } from "@/components/ui/AppButton";
 import { Badge, Separator, Sheet } from "@/components/ui";
 import { ErrorState } from "@/components/ui/states";
 import { SkeletonBlock } from "@/components/ui/SkeletonBlock";
@@ -25,6 +28,8 @@ export interface CourseCurriculumMeta {
   groupName: string | null;
   /** Whether the student has already completed the course. */
   completed: boolean;
+  /** Whether the student is taking it this term. */
+  studying?: boolean;
 }
 
 interface CourseDetailSheetProps {
@@ -77,7 +82,14 @@ export function CourseDetailSheet({
           />
         </View>
       ) : detail ? (
-        <CourseDetailContent detail={detail} curriculumMeta={curriculumMeta} />
+        <CourseDetailContent
+          detail={detail}
+          curriculumMeta={curriculumMeta}
+          onOpenPlan={() => {
+            onClose();
+            router.push({ pathname: "/(app)/course-plan", params: { courseId: detail.course.id } });
+          }}
+        />
       ) : (
         <View className="items-center py-8">
           <Text className="text-callout text-ink-muted dark:text-ink-muted-dark">
@@ -94,9 +106,11 @@ export function CourseDetailSheet({
 function CourseDetailContent({
   detail,
   curriculumMeta,
+  onOpenPlan,
 }: {
   detail: NonNullable<ReturnType<typeof useCourseDetail>["data"]>;
   curriculumMeta?: CourseCurriculumMeta;
+  onOpenPlan: () => void;
 }) {
   const { course, prerequisites } = detail;
   const cat = courseCategoryVisual(course.category);
@@ -135,7 +149,7 @@ function CourseDetailContent({
             />
             <InfoRow
               label="Status"
-              value={curriculumMeta.completed ? "Completed" : "Not completed"}
+              value={curriculumMeta.completed ? "Completed" : curriculumMeta.studying ? "In progress" : "Not completed"}
               tone={curriculumMeta.completed ? "success" : "muted"}
             />
             <InfoRow
@@ -145,6 +159,7 @@ function CourseDetailContent({
             {curriculumMeta.groupName ? (
               <InfoRow label="Elective group" value={curriculumMeta.groupName} />
             ) : null}
+            <AppButton label="Tasks and marks" variant="accentOutline" onPress={onOpenPlan} />
           </View>
         </>
       ) : null}

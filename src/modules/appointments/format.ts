@@ -55,6 +55,12 @@ export const CANCEL_REASONS = [
   "Personal reason",
 ];
 
+export const CONSULTATION_MODE_LABEL: Record<string, string> = {
+  CHAT: "Chat",
+  MEET: "Google Meet",
+  OFFLINE: "In person",
+};
+
 /** "2026-10-25" key in Vietnam time. */
 export function toISODate(d: Date): string {
   return toDateKey(d);

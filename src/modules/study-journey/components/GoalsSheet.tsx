@@ -8,7 +8,7 @@
  * strip for the terms and +/− steps plus presets for the GPA, because a phone
  * has no select and a slider is awkward to hit precisely.
  */
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/Text";
 import {
   Briefcase,
@@ -121,7 +121,10 @@ export function GoalsSheet(props: GoalsSheetProps) {
 
   return (
     <Modal visible={open} animationType="slide" transparent onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/50">
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" }}
+      >
         <View
           className="max-h-[92%] rounded-t-3xl border-t border-line bg-surface dark:border-line-dark dark:bg-surface-dark"
           style={{ height: "92%" }}
@@ -416,7 +419,7 @@ export function GoalsSheet(props: GoalsSheetProps) {
             </View>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

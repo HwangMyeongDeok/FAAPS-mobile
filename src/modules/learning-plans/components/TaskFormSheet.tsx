@@ -75,6 +75,7 @@ function TaskForm({ open, mode, courseLabel, initial, saving, serverError, onClo
         </Text>
       </View>
       <TextInput
+        accessibilityLabel={label}
         className={input}
         style={{ borderColor: errors[key] ? c.danger : c.line }}
         placeholder={placeholder}

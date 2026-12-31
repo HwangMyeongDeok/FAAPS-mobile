@@ -140,6 +140,7 @@ export interface TrendPoint {
   cumulative: number | null;
   earned: number;
   enrolled: number;
+  inProgress: number;
   standing: string | null;
 }
 
@@ -150,6 +151,7 @@ export function trendPoints(
     name: string;
     creditsEnrolled: number;
     creditsEarned: number;
+    creditsInProgress: number;
     semesterGpa: number | null;
     cumulativeGpa: number | null;
     standing: string | null;
@@ -164,6 +166,7 @@ export function trendPoints(
       cumulative: s.cumulativeGpa != null && s.cumulativeGpa > 0 ? s.cumulativeGpa : null,
       earned: s.creditsEarned,
       enrolled: s.creditsEnrolled,
+      inProgress: s.creditsInProgress,
       standing: s.standing,
     }))
     .filter((p) => p.gpa != null || p.cumulative != null || p.enrolled > 0);
@@ -175,11 +178,13 @@ export function trendInsights(points: TrendPoint[]) {
   const latest = graded[graded.length - 1] ?? null;
   const previous = graded[graded.length - 2] ?? null;
   const best = graded.reduce<TrendPoint | null>((b, p) => (b == null || (p.gpa ?? 0) > (b.gpa ?? 0) ? p : b), null);
-  const withCredits = points.filter((p) => p.enrolled > 0);
+  // Credits still being studied are not lost, and a term that is not finished would pull the average down.
+  const withCredits = graded.filter((p) => p.enrolled > 0 && p.inProgress === 0);
   const avgEarned =
     withCredits.length === 0 ? 0 : withCredits.reduce((s, p) => s + p.earned, 0) / withCredits.length;
-  const notEarned = withCredits.reduce((s, p) => s + Math.max(0, p.enrolled - p.earned), 0);
-  const termsNotEarned = withCredits.filter((p) => p.enrolled > p.earned).length;
+  const missed = graded.map((p) => p.enrolled - p.earned - p.inProgress).filter((credits) => credits > 0);
+  const notEarned = missed.reduce((s, credits) => s + credits, 0);
+  const termsNotEarned = missed.length;
   return {
     latest,
     delta: latest && previous ? Math.round(((latest.gpa ?? 0) - (previous.gpa ?? 0)) * 100) / 100 : null,

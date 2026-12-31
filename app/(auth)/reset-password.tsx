@@ -129,7 +129,7 @@ export default function ResetPasswordScreen() {
         <View className="mt-5">
           <AuthCard
             title="New password"
-            description="Passwords need 8–72 characters, with at least one letter and one number."
+            description="Use 8–72 characters with an uppercase letter, a lowercase letter, a number and a special character."
           >
             {tokenState === "checking" && !done ? (
               <View
@@ -185,7 +185,7 @@ export default function ResetPasswordScreen() {
                   value={token}
                   onChangeText={setToken}
                   placeholder="Paste the code from the email link"
-                  autoCapitalize="characters"
+                  autoCapitalize="none"
                   autoCorrect={false}
                   hint="The code is the part after token= in the reset link."
                 />

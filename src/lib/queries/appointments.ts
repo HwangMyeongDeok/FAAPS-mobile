@@ -10,9 +10,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   bookAppointment,
   cancelAppointment,
+  deleteAppointmentHistory,
   getAvailability,
   getBookableAdvisors,
   getMyAppointments,
+  rescheduleAppointment,
 } from "@/lib/api/appointments";
 import type { BookAppointmentInput } from "@/types";
 
@@ -22,13 +24,18 @@ export const appointmentKeys = {
   advisors: () => ["appointments", "bookable-advisors"] as const,
   slots: (date: string, advisorId?: string) =>
     ["appointments", "slots", date, advisorId ?? "assigned"] as const,
+  messages: (id: string) => ["appointment-session", id, "messages"] as const,
+  report: (id: string) => ["appointment-session", id, "report"] as const,
+  rating: (id: string) => ["appointment-session", id, "rating"] as const,
 };
 
-export function useMyAppointments() {
+/** `pollMs` keeps the list fresh while one session is on screen. */
+export function useMyAppointments(pollMs?: number) {
   return useQuery({
     queryKey: appointmentKeys.mine(),
     queryFn: getMyAppointments,
     staleTime: 30_000,
+    refetchInterval: pollMs ?? false,
   });
 }
 
@@ -75,6 +82,24 @@ export function useBookAppointment() {
       // The chosen slot is no longer free, and the session shows up in the list.
       qc.invalidateQueries({ queryKey: appointmentKeys.all });
     },
+  });
+}
+
+export function useRescheduleAppointment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, startTime, endTime }: { id: string; startTime: string; endTime: string }) =>
+      rescheduleAppointment(id, startTime, endTime),
+    // Also after a refusal: the slot was taken or the advisor has just confirmed.
+    onSettled: () => qc.invalidateQueries({ queryKey: appointmentKeys.all }),
+  });
+}
+
+export function useDeleteAppointmentHistory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: deleteAppointmentHistory,
+    onSettled: () => qc.invalidateQueries({ queryKey: appointmentKeys.mine() }),
   });
 }
 

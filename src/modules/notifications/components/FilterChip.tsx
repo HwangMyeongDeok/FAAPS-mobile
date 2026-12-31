@@ -20,7 +20,7 @@ export function FilterChip({ label, count, active, onPress }: FilterChipProps) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${label} notifications, ${count}`}
+      accessibilityLabel={`${label}, ${count}`}
       accessibilityState={{ selected: active }}
       className="min-h-[44px] flex-row items-center gap-1.5 rounded-full px-3.5 active:opacity-70"
       style={

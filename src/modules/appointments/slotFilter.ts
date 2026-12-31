@@ -1,5 +1,5 @@
 /**
- * Time-window filtering and 3-shift classification for appointment slots.
+ * Time-window filtering and morning / afternoon / evening classification for appointment slots.
  *
  * Ported from faaps-fe `src/modules/appointment/utils/slotFilter.ts` with one
  * deliberate change: the time-of-day helpers read the "HH:mm" straight from
@@ -99,11 +99,17 @@ export function filterSlotsByWindow(slots: AvailableSlot[], window?: TimeWindow)
   return [...filtered].sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
-/** Three equal 8-hour shifts covering the full 24-hour day. */
+/** Hours each part of the day covers, the same split the advisor calendar uses. */
+export const SHIFT_HOURS: Record<SlotPeriod, { from: string; to: string }> = {
+  morning: { from: "00:00", to: "12:00" },
+  afternoon: { from: "12:00", to: "17:00" },
+  evening: { from: "17:00", to: "24:00" },
+};
+
 export function classifySlotPeriod(startIso: string): SlotPeriod {
   const h = Math.floor(minutesOf(startIso) / 60);
-  if (h < 8) return "morning";
-  if (h < 16) return "afternoon";
+  if (h < 12) return "morning";
+  if (h < 17) return "afternoon";
   return "evening";
 }
 

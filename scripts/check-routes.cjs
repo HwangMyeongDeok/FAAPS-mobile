@@ -109,7 +109,7 @@ function collectHrefs() {
 let failed = 0;
 for (const [href, sources] of collectHrefs()) {
   const names = resolve(href);
-  if (names) {
+  if (names && !names.includes("+not-found")) {
     console.log(`OK    ${href}  ->  ${names.join(" > ")}`);
   } else {
     failed += 1;

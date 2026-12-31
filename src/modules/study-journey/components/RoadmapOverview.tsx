@@ -11,7 +11,7 @@ import { Text } from "@/components/ui/Text";
 
 import { useThemeColors } from "@/theme/colors";
 import type { AiRoadmap } from "@/types/ai";
-import { formatGenerated } from "../format";
+import { formatGenerated, plural } from "../format";
 import type { JourneyProgress } from "../helpers/customRoadmapPreview";
 
 interface Cell {
@@ -42,7 +42,7 @@ export function RoadmapOverview({ roadmap, source, progress }: RoadmapOverviewPr
   const cells: Cell[] = [
     {
       label: source ?? "Plan",
-      value: `${roadmap.totalSemesters} terms · ${roadmap.totalCredits} cr`,
+      value: `${plural(roadmap.totalSemesters, "term")} · ${roadmap.totalCredits} cr`,
       meta: formatGenerated(roadmap.generatedAt),
     },
     {

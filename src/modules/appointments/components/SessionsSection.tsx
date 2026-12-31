@@ -1,6 +1,7 @@
 import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
-import { AlertCircle, CalendarPlus, Check, X } from "lucide-react-native";
+import { router } from "expo-router";
+import { AlertCircle, CalendarPlus, Check, Trash2, X } from "lucide-react-native";
 
 import { AppCard } from "@/components/ui/AppCard";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -20,6 +21,10 @@ interface SessionsSectionProps {
   justBookedId: string | null;
   isDark: boolean;
   onCancel: (a: BookedAppointment) => void;
+  onReschedule: (a: BookedAppointment) => void;
+  /** Removes past sessions from the student's list (the advisor keeps them). */
+  onDeleteHistory: (items: BookedAppointment[]) => void;
+  deleting: boolean;
   onRetry?: () => void;
 }
 
@@ -35,8 +40,12 @@ export function SessionsPanel({
   justBookedId,
   isDark,
   onCancel,
+  onReschedule,
+  onDeleteHistory,
+  deleting,
   onRetry,
 }: SessionsSectionProps) {
+  const c = useThemeColors();
   return (
     <View className="px-5 pt-6">
       <View className="flex-row items-end justify-between">
@@ -81,6 +90,7 @@ export function SessionsPanel({
               isDark={isDark}
               highlight={a.id === justBookedId}
               onCancel={() => onCancel(a)}
+              onReschedule={() => onReschedule(a)}
             />
           ))}
         </View>
@@ -88,14 +98,35 @@ export function SessionsPanel({
 
       {history.length > 0 ? (
         <View className="mt-5">
-          <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "700" }}>
-            Past / cancelled ({history.length})
-          </Text>
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[13px] text-ink-muted dark:text-ink-muted-dark" style={{ fontWeight: "700" }}>
+              Past / cancelled ({history.length})
+            </Text>
+            <Pressable
+              onPress={() => onDeleteHistory(history)}
+              disabled={deleting}
+              accessibilityRole="button"
+              accessibilityLabel="Delete all past appointments"
+              hitSlop={12}
+              className="active:opacity-70"
+              style={{ opacity: deleting ? 0.5 : 1 }}
+            >
+              <Text className="text-[12px] font-semibold" style={{ color: c.danger }}>
+                Delete all
+              </Text>
+            </Pressable>
+          </View>
           <View className="mt-2 gap-2">
             {history.map((a) => {
               const v = shortDate(dateOf(a.startTime));
               return (
-                <AppCard key={a.id} padded={false} className="flex-row items-center gap-3 px-4 py-3">
+                <AppCard key={a.id} padded={false} className="flex-row items-center">
+                <Pressable
+                  onPress={() => router.push({ pathname: "/(app)/appointment", params: { id: a.id } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open the appointment of ${v.day} ${v.mon}, ${a.reason}`}
+                  className="flex-1 flex-row items-center gap-3 py-3 pl-4 active:opacity-70"
+                >
                   <View
                     className="items-center justify-center rounded-lg px-2 py-1 bg-raised dark:bg-raised-dark"
                     style={{ minWidth: 44 }}
@@ -116,6 +147,16 @@ export function SessionsPanel({
                     </Text>
                   </View>
                   <StatusBadge status={a.status} />
+                </Pressable>
+                <Pressable
+                  onPress={() => onDeleteHistory([a])}
+                  disabled={deleting}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete the appointment of ${v.day} ${v.mon} from your history`}
+                  className="h-11 w-11 items-center justify-center active:opacity-60"
+                >
+                  <Trash2 size={16} color={c.inkMuted} />
+                </Pressable>
                 </AppCard>
               );
             })}

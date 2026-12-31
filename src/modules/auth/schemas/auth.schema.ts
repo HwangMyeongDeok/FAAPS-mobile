@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { passwordSchema } from "./register.schema";
+
 export const signInSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -65,18 +67,13 @@ export const forgotPasswordSchema = z.object({
 /**
  * Reset-password form — a new password plus its confirmation.
  *
- * The backend rule is 8–72 characters with at least one letter and one
- * number (`AuthPasswordService.PASSWORD`); the same rule is mirrored here
- * so the student learns about it before the round-trip.
+ * Register, change and reset share one backend rule (`PasswordPolicy`), so
+ * this reuses the register rule and the student learns about it before the
+ * round-trip.
  */
 export const resetPasswordSchema = z
   .object({
-    password: z
-      .string()
-      .regex(
-        /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/,
-        "Password must be 8-72 characters with at least one letter and one number",
-      ),
+    password: passwordSchema,
     confirmPassword: z.string().min(1, "Confirm your new password"),
   })
   .refine((data) => data.password === data.confirmPassword, {

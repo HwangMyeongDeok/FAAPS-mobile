@@ -10,7 +10,7 @@ export interface GroupedSemester {
   semester: number;
   totalCredits: number;
   earnedCredits: number;
-  status: "completed" | "in_progress" | "upcoming";
+  status: "completed" | "incomplete" | "in_progress" | "upcoming";
   courses: CurriculumCourse[];
 }
 
@@ -30,7 +30,8 @@ export function useCurriculumCourses() {
 }
 
 /**
- * The courses the student has already passed (or been exempted from).
+ * The courses the student has already passed (or been exempted from), plus the
+ * curriculum courses met by a declared substitute (same rule as web).
  *
  * The backend derives the completion state from the transcript records, so
  * the curriculum itself carries no "completed" flag.
@@ -41,23 +42,39 @@ export function useCompletedCourseIds() {
     queryFn: getTranscript,
     staleTime: 5 * 60_000,
   });
+  const { data: courses } = useCurriculumCourses();
 
   return useMemo(() => {
     const passed = new Set<string>();
+    for (const c of courses ?? []) if (c.satisfiedViaCode) passed.add(c.code);
     for (const row of transcript) {
       if (row.status === "PASSED" || row.status === "EXEMPTED") {
         passed.add(row.courseCode);
       }
     }
     return passed;
-  }, [transcript]);
+  }, [transcript, courses]);
+}
+
+/** The codes of the courses being studied now, from the transcript. */
+export function useStudyingCourseCodes() {
+  const { data } = useQuery({
+    queryKey: curriculumKeys.transcript(),
+    queryFn: getTranscript,
+    staleTime: 5 * 60_000,
+  });
+  return useMemo(
+    () => new Set((data ?? []).filter((r) => r.status === "IN_PROGRESS").map((r) => r.courseCode)),
+    [data],
+  );
 }
 
 /**
  * The curriculum grouped by semester, with the completion state merged in.
  *
- * `currentSemester` is the semester the student is currently taking; the
- * semesters before it are done and the ones after it are still to come.
+ * `currentSemester` is the semester the student is currently taking; the ones
+ * after it are still to come. An earlier semester is only done once every
+ * course in it is passed.
  */
 export function useGroupedCourses(currentSemester?: number | null) {
   const {
@@ -86,7 +103,9 @@ export function useGroupedCourses(currentSemester?: number | null) {
           .reduce((s, c) => s + c.credits, 0);
         const status: GroupedSemester["status"] =
           sem < current
-            ? "completed"
+            ? list.every((c) => completed.has(c.code))
+              ? "completed"
+              : "incomplete"
             : sem === current
               ? "in_progress"
               : "upcoming";

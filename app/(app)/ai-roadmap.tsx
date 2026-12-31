@@ -29,15 +29,17 @@ import { RoadmapTermCard } from "@/modules/study-journey/components/RoadmapTermC
 import {
   EmptyRoadmap,
   GenerationCard,
-  JourneyTabKind,
   RoadmapVersionHeader,
-  currentRoadmap,
-  roadmapOf,
-  shownVersion,
   useElapsed,
 } from "@/modules/study-journey/components/RoadmapVersionWorkspace";
 import { SendStudyPlanSheet } from "@/modules/study-journey/components/SendStudyPlanSheet";
 import { validateRoadmap } from "@/modules/study-journey/helpers/roadmapValidation";
+import {
+  currentRoadmap,
+  customTab,
+  shownVersion,
+  type JourneyTabKind,
+} from "@/modules/study-journey/helpers/roadmapVersions";
 import { useStudyJourney } from "@/modules/study-journey/hooks/useStudyJourney";
 import { useStudyJourneyView } from "@/modules/study-journey/store";
 
@@ -58,9 +60,8 @@ export default function StudyJourneyScreen() {
 
   const versions = versionsQuery.data;
   /** The tab shown: the student's choice, else the version they follow, else System. */
-  const tab: JourneyTabKind =
-    (viewKind === "CUSTOM" ? null : (viewKind as JourneyTabKind | null)) ??
-    (versions?.activeKind === "AI" ? "AI" : "SYSTEM");
+  const wantedKind = viewKind ?? versions?.activeKind ?? "SYSTEM";
+  const tab: JourneyTabKind = wantedKind === "CUSTOM" ? customTab(versions) : wantedKind;
   const kind = shownVersion(versions, tab);
   const roadmap = currentRoadmap(versions, tab);
 
@@ -95,12 +96,6 @@ export default function StudyJourneyScreen() {
 
   /** Customize always edits a copy of the version currently shown. */
   const startEditing = () => setEditing(true);
-
-  const baseForEdit = useMemo(() => {
-    if (!versions) return null;
-    const baseKind = versions.customBasedOn ?? tab;
-    return roadmapOf(versions, baseKind) ?? roadmapOf(versions, tab);
-  }, [versions, tab]);
 
   const initialOpen = useMemo(() => {
     const first = roadmap?.semesters.find((s) => s.status === "IN_PROGRESS") ?? roadmap?.semesters[0];
@@ -256,17 +251,18 @@ export default function StudyJourneyScreen() {
               </View>
             ) : null}
 
-            {editing && baseForEdit ? (
+            {editing && kind ? (
               <View className="px-5 pt-4">
                 <CustomRoadmapEditor
-                  base={baseForEdit}
+                  key={`${kind}-${roadmap.id}`}
+                  base={roadmap}
                   targetGpa={roadmap.goalCheck?.targetGpa ?? null}
                   saving={saveCustom.isPending}
                   passedCodes={passedCodes}
                   onCancel={() => setEditing(false)}
                   onSave={({ terms, targetGpa, courseTargetScores }) =>
                     saveCustom.mutate(
-                      { basedOn: versions?.customBasedOn ?? tab, terms, targetGpa, courseTargetScores },
+                      { basedOn: kind, terms, targetGpa, courseTargetScores },
                       {
                         onSuccess: () => {
                           setEditing(false);
@@ -338,7 +334,7 @@ export default function StudyJourneyScreen() {
         roadmap={roadmap}
         onOpenAdvising={() => {
           setSendOpen(false);
-          router.push("/(app)/(tabs)/advising");
+          router.push("/(app)/(tabs)/appointments?view=tickets");
         }}
       />
 

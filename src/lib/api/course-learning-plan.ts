@@ -16,6 +16,7 @@
  */
 import { http } from "@/lib/http";
 import type {
+  CourseGradeSheet,
   CourseLearningPlan,
   CreateCourseLearningPlanInput,
   ToggleCourseTaskInput,
@@ -91,4 +92,21 @@ export async function toggleCourseLearningTask(
     `/api/student/course-learning-plans/${planId}/tasks/${taskId}`,
     { completed: input.completed },
   );
+}
+
+/** `GET /api/student/course-grades/{courseId}` — one column per graded part of the syllabus. */
+export async function getCourseGrades(courseId: string): Promise<CourseGradeSheet> {
+  return http.get<CourseGradeSheet>(`/api/student/course-grades/${courseId}`);
+}
+
+/**
+ * `PUT /api/student/course-grades/{courseId}` — `null` = mark not entered.
+ * Once every column has a mark the backend writes the result to the transcript.
+ */
+export async function saveCourseGrades(
+  courseId: string,
+  scores: Record<string, number | null>,
+  block: string | null,
+): Promise<CourseGradeSheet> {
+  return http.put<CourseGradeSheet>(`/api/student/course-grades/${courseId}`, { scores, block });
 }

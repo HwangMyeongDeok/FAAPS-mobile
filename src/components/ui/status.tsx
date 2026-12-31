@@ -14,6 +14,7 @@ export function statusTone(status: string): BadgeTone {
     case "IN_PROGRESS":
     case "SCHEDULED":
     case "PLANNED":
+    case "AWAITING_REPORT":
       return "primary";
     case "ACCEPTED":
     case "RESOLVED":
@@ -26,6 +27,7 @@ export function statusTone(status: string): BadgeTone {
     case "REJECTED":
     case "CANCELLED":
     case "FAILED":
+    case "NO_SHOW":
       return "danger";
     default:
       return "neutral";
@@ -48,6 +50,9 @@ export const STATUS_TEXT: Record<string, string> = {
   WARNING: "Warning",
   PROBATION: "Probation",
   EXEMPTED: "Exempted",
+  AWAITING_REPORT: "Awaiting report",
+  NO_SHOW: "No-show",
+  EXPIRED: "Expired",
 };
 
 export function StatusBadge({ status }: { status: string }) {

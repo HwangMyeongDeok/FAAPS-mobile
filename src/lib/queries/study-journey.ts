@@ -15,6 +15,7 @@ import {
   generateAiRoadmap,
   generateSystemRoadmap,
   getAiRoadmapVersions,
+  getGraduationOutlook,
   getStudyJourneyGoal,
   saveAiCustomRoadmap,
   saveStudyJourneyGoal,
@@ -27,7 +28,6 @@ import { toast } from "@/lib/toast";
 import { curriculumKeys } from "@/modules/curriculum/hooks/useGroupedCourses";
 import { planningKeys } from "@/lib/queries/planning";
 import type {
-  AiRoadmap,
   AiRoadmapRequest,
   AiRoadmapVersionKind,
   AiRoadmapVersions,
@@ -39,6 +39,7 @@ export const studyJourneyKeys = {
   all: ["study-journey"] as const,
   goal: () => ["study-journey", "goal"] as const,
   versions: () => ["study-journey", "roadmap-versions"] as const,
+  outlook: () => ["study-journey", "graduation-outlook"] as const,
   blockConfig: () => ["study-journey", "academic-blocks"] as const,
 };
 
@@ -49,6 +50,14 @@ export function useStudyJourneyGoal() {
     queryFn: getStudyJourneyGoal,
     staleTime: 60_000,
     retry: false,
+  });
+}
+
+/** The graduation terms the roadmap planner can reach. */
+export function useGraduationOutlook() {
+  return useQuery({
+    queryKey: studyJourneyKeys.outlook(),
+    queryFn: getGraduationOutlook,
   });
 }
 
@@ -187,15 +196,4 @@ export function useSubmitRoadmapPlan() {
 export function isCancelled(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   return code === "CANCELED" || code === "ERR_CANCELED";
-}
-
-/** The version the student follows, or the first one that exists. */
-export function activeRoadmap(versions: AiRoadmapVersions | undefined): AiRoadmap | null {
-  if (!versions) return null;
-  const byKind: Record<AiRoadmapVersionKind, AiRoadmap | null> = {
-    SYSTEM: versions.system,
-    AI: versions.ai,
-    CUSTOM: versions.custom,
-  };
-  return (versions.activeKind ? byKind[versions.activeKind] : null) ?? versions.system ?? versions.ai ?? versions.custom;
 }

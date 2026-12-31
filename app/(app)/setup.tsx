@@ -149,10 +149,15 @@ export default function SetupScreen() {
   const serverStep = forcedStep ?? firstIncompleteStep(setupState);
   const activeStep: StepKey = step ?? serverStep;
 
+  const allLoaded = !!profile && !!flmQuery.data && !!transcriptQuery.data;
+
   /** Re-derive after a refetch (focus, retry, 409): never move the user backwards. */
   const resync = useCallback(() => {
     // Profile opened one step on purpose: stay on it.
     if (forcedStep) return;
+    // Half-loaded data looks like "nothing done yet" and would pin the wizard
+    // to step 1. Until all three answers are in, the derived step applies.
+    if (!allLoaded) return;
     const target = firstIncompleteStep(setupState);
     setStep((current) => {
       if (!current) return target;
@@ -160,7 +165,7 @@ export default function SetupScreen() {
       if (doneSteps.has(current)) return target;
       return stepIndexOf(target) > stepIndexOf(current) ? target : current;
     });
-  }, [setupState, doneSteps, forcedStep]);
+  }, [setupState, doneSteps, forcedStep, allLoaded]);
 
   /* ── Refetch on focus: finishing on web while the app is open ───────── */
   // The callback runs with a stale closure, so it calls the latest
@@ -172,9 +177,11 @@ export default function SetupScreen() {
   }, [resync]);
   useFocusEffect(
     useCallback(() => {
-      void profileQuery.refetch();
-      void flmQuery.refetch();
-      void transcriptQuery.refetch().then(() => resyncRef.current());
+      void Promise.all([
+        profileQuery.refetch(),
+        flmQuery.refetch(),
+        transcriptQuery.refetch(),
+      ]).then(() => resyncRef.current());
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );

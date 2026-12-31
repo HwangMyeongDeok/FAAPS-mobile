@@ -13,11 +13,16 @@ import { toast } from "@/lib/toast";
 
 import {
   createCourseLearningPlan,
+  getCourseGrades,
   getCourseLearningPlan,
   getCourseLearningPlanVersions,
   getCourseLearningPlans,
+  saveCourseGrades,
   toggleCourseLearningTask,
 } from "@/lib/api/course-learning-plan";
+import { profileKeys } from "@/lib/queries/profile";
+import { transcriptKeys } from "@/lib/queries/transcript";
+import { curriculumKeys } from "@/modules/curriculum/hooks/useGroupedCourses";
 import type {
   CourseLearningPlan,
   CreateCourseLearningPlanInput,
@@ -27,6 +32,7 @@ export const coursePlanKeys = {
   all: ["course-learning-plans"] as const,
   list: () => ["course-learning-plans", "list"] as const,
   detail: (planId: string) => ["course-learning-plans", "detail", planId] as const,
+  grades: (courseId: string) => ["course-learning-plans", "grades", courseId] as const,
   versions: (courseId: string) => ["course-learning-plans", "versions", courseId] as const,
 };
 
@@ -51,6 +57,30 @@ export function useCourseLearningPlan(planId: string | null) {
     queryFn: () => getCourseLearningPlan(planId!),
     enabled: !!planId,
     staleTime: 60_000,
+  });
+}
+
+/** The student's marks in one course. */
+export function useCourseGrades(courseId: string) {
+  return useQuery({
+    queryKey: coursePlanKeys.grades(courseId),
+    queryFn: () => getCourseGrades(courseId),
+  });
+}
+
+/** Saves the marks; a complete sheet also changes the transcript and all it feeds. */
+export function useSaveCourseGrades(courseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ scores, block }: { scores: Record<string, number | null>; block: string | null }) =>
+      saveCourseGrades(courseId, scores, block),
+    onSuccess: (sheet) => {
+      qc.setQueryData(coursePlanKeys.grades(courseId), sheet);
+      if (!sheet.syncedToTranscript) return;
+      for (const queryKey of [transcriptKeys.all, profileKeys.all, curriculumKeys.all]) {
+        void qc.invalidateQueries({ queryKey });
+      }
+    },
   });
 }
 
