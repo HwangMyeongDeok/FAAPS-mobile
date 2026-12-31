@@ -105,10 +105,11 @@ export default function AppLayout() {
       <Stack.Screen name="course-plan" />
       <Stack.Screen name="transcript" />
       <Stack.Screen name="advising" />
-      <Stack.Screen name="appointment" />
+      <Stack.Screen name="appointment-detail" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="ai-chat" />
       <Stack.Screen name="ai-roadmap" />
+      <Stack.Screen name="consultation" />
     </Stack>
   );
 }

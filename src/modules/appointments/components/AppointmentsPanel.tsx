@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/Text";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, router } from "expo-router";
 
 import { AppButton } from "@/components/ui/AppButton";
 import { AppCard } from "@/components/ui/AppCard";
@@ -49,6 +49,7 @@ import {
   type TimeWindow,
 } from "../slotFilter";
 import { useBookingAdvisor } from "../useBookingAdvisor";
+import { splitAppointments } from "../status";
 import { AdvisorStrip } from "./AdvisorStrip";
 import { MonthCalendar } from "./MonthCalendar";
 import { SlotsSection } from "./SlotsSection";
@@ -106,6 +107,7 @@ export function AppointmentsPanel({
   const [cancelTarget, setCancelTarget] = useState<BookedAppointment | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelCustom, setCancelCustom] = useState("");
+  const [rescheduleTarget, setRescheduleTarget] = useState<BookedAppointment | null>(null);
 
   /* ── Advisor ────────────────────────────────────────────────────────── */
   const booking = useBookingAdvisor(selectedDate, timeWindow);
@@ -150,19 +152,15 @@ export function AppointmentsPanel({
     isRefetching: apptsRefetching,
   } = useMyAppointments();
 
-  const upcoming = useMemo(
-    () =>
-      appointments.filter(
-        (a) => a.status === "PENDING" || a.status === "ACCEPTED" || a.status === "SCHEDULED",
-      ),
-    [appointments],
-  );
-  const history = useMemo(
-    () =>
-      appointments.filter(
-        (a) => a.status !== "PENDING" && a.status !== "ACCEPTED" && a.status !== "SCHEDULED",
-      ),
-    [appointments],
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const { upcoming } = useMemo(
+    () => splitAppointments(appointments, nowMs),
+    [appointments, nowMs],
   );
 
   useEffect(() => {
@@ -308,7 +306,6 @@ export function AppointmentsPanel({
   };
 
   /* ── Another time, and a tidy history ───────────────────────────────── */
-  const [moving, setMoving] = useState<BookedAppointment | null>(null);
   const removeHistory = useDeleteAppointmentHistory();
   const deleteHistory = async (items: BookedAppointment[]) => {
     const one = items.length === 1;
@@ -462,22 +459,30 @@ export function AppointmentsPanel({
         </View>
 
         <SessionsPanel
-          upcoming={upcoming}
-          history={history}
-          apptsLoading={apptsLoading}
-          apptsError={apptsError}
-          advisorName={selectedAdvisor?.fullName ?? assignedAdvisor?.fullName ?? "Advisor"}
+          appointments={appointments}
+          loading={apptsLoading}
+          error={apptsError}
           justBookedId={justBookedId}
-          isDark={false}
+          advisorName={selectedAdvisor?.fullName ?? assignedAdvisor?.fullName ?? "Advisor"}
+          onRetry={() => void refetchAppts()}
+          onViewDetails={(a) =>
+            router.push({ pathname: "/(app)/appointment-detail", params: { id: a.id } })
+          }
           onCancel={(a) => {
             setCancelTarget(a);
             setCancelReason("");
             setCancelCustom("");
           }}
-          onReschedule={setMoving}
+          onReschedule={setRescheduleTarget}
           onDeleteHistory={(items) => void deleteHistory(items)}
           deleting={removeHistory.isPending}
-          onRetry={() => void refetchAppts()}
+          onOpenConsultation={(a) =>
+            router.push({
+              // The chat has its own room; a Meet session is joined from its details.
+              pathname: a.consultationMode === "CHAT" ? "/(app)/consultation" : "/(app)/appointment-detail",
+              params: { id: a.id },
+            })
+          }
         />
       </ScrollView>
 
@@ -542,7 +547,13 @@ export function AppointmentsPanel({
         ) : null}
       </Sheet>
 
-      {moving ? <RescheduleSheet key={moving.id} item={moving} onClose={() => setMoving(null)} /> : null}
+      {rescheduleTarget ? (
+        <RescheduleSheet
+          key={rescheduleTarget.id}
+          item={rescheduleTarget}
+          onClose={() => setRescheduleTarget(null)}
+        />
+      ) : null}
 
       {warning ? <AppointmentToast message={warning} /> : null}
     </View>

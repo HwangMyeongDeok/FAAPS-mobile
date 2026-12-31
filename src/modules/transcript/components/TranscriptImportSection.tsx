@@ -559,6 +559,7 @@ export function TranscriptImportFab({ variant = "fab" }: TranscriptImportFabProp
           uri: asset.uri,
           name,
           mimeType: asset.mimeType ?? XLSX_MIME,
+          file: asset.file, 
         },
       });
       setPreview(data);

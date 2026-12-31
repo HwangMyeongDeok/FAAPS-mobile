@@ -61,6 +61,24 @@ export async function createAdvisingRequest(input: {
   );
 }
 
+/**
+ * `POST /api/student/advising-requests/{id}/messages`
+ *
+ * The current backend rejects student ticket messages with HTTP 400
+ * ("Tickets do not open a chat conversation"), so a send surfaces that
+ * message rather than silently doing nothing. Mirrors the web client's
+ * `studentService.sendAdvisingReply`.
+ */
+export async function sendAdvisingRequestMessage(
+  requestId: string,
+  content: string,
+): Promise<AdvisingDetail> {
+  return http.post<AdvisingDetail>(
+    `/api/student/advising-requests/${requestId}/messages`,
+    { content },
+  );
+}
+
 /** `PATCH /api/student/advising-requests/{id}/cancel` */
 export async function cancelAdvisingRequest(
   requestId: string,

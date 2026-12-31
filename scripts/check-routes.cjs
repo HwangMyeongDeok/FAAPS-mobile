@@ -75,6 +75,16 @@ function resolve(href) {
   return names;
 }
 
+/**
+ * A chain that ends on `+not-found` is a broken link, not a resolution:
+ * expo-router always has a catch-all screen, so a bogus href "resolves" to it
+ * and would otherwise be reported as OK (this hid a dead
+ * `/(app)/(tabs)/advising` push). Treat it as no match.
+ */
+function isNotFound(names) {
+  return names.length > 0 && names[names.length - 1] === "+not-found";
+}
+
 /** Collect every `href:` / `router.push("...")` literal in the project. */
 function collectHrefs() {
   const found = new Map(); // href -> [source]
@@ -109,7 +119,7 @@ function collectHrefs() {
 let failed = 0;
 for (const [href, sources] of collectHrefs()) {
   const names = resolve(href);
-  if (names && !names.includes("+not-found")) {
+  if (names && !isNotFound(names)) {
     console.log(`OK    ${href}  ->  ${names.join(" > ")}`);
   } else {
     failed += 1;

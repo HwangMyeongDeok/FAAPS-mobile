@@ -8,7 +8,9 @@ import {
   toggleContiguousShift,
   toggleContiguousSlot,
 } from "@/modules/appointments/slotFilter";
-import { canRate, chatWindow, feedbackOpen, meetJoinState, meetingUrl } from "@/modules/appointments/session";
+import { getChatWindowState, getRatingWindowState } from "@/modules/appointments/chatWindow";
+import { consultationActionLabel } from "@/modules/appointments/sessionAccess";
+import { meetJoinState, meetingUrl } from "@/modules/appointments/session";
 import { resolveServerRoute } from "@/lib/navigation";
 import type { AvailableSlot } from "@/types";
 
@@ -74,10 +76,10 @@ describe("inside a session", () => {
   const vn = (time: string, day = "2026-12-28") => Date.parse(`${day}T${time}:00+07:00`);
 
   test("the chat opens 5 minutes before and closes 15 minutes after", () => {
-    const open = (time: string) => chatWindow(session("ACCEPTED"), vn(time)).open;
+    const open = (time: string) => getChatWindowState(session("ACCEPTED"), vn(time)).enabled;
     expect([open("08:54"), open("08:55"), open("10:15"), open("10:16")]).toEqual([false, true, true, false]);
-    expect(chatWindow(session("PENDING"), vn("09:10"))).toMatchObject({ open: false });
-    expect(chatWindow(session("COMPLETED"), vn("09:10")).reason).toMatch(/read-only/);
+    expect(getChatWindowState(session("PENDING"), vn("09:10"))).toMatchObject({ enabled: false });
+    expect(getChatWindowState(session("COMPLETED"), vn("09:10")).reason).toMatch(/read-only/);
   });
 
   test("Google Meet opens 15 minutes before and closes 15 minutes after", () => {
@@ -88,11 +90,22 @@ describe("inside a session", () => {
   });
 
   test("report and rating follow the backend window", () => {
-    expect(feedbackOpen(session("ACCEPTED"), vn("08:59"))).toBe(false);
-    expect(feedbackOpen(session("ACCEPTED"), vn("09:00"))).toBe(true);
-    expect(feedbackOpen(session("CANCELLED"), vn("09:30"))).toBe(false);
-    expect(canRate(session("COMPLETED"), vn("09:59", "2027-01-04"))).toBe(true);
-    expect(canRate(session("COMPLETED"), vn("10:01", "2027-01-04"))).toBe(false);
+    expect(getRatingWindowState(session("ACCEPTED"), vn("08:59")).unlocked).toBe(false);
+    expect(getRatingWindowState(session("ACCEPTED"), vn("09:00")).unlocked).toBe(true);
+    expect(getRatingWindowState(session("CANCELLED"), vn("09:30")).unlocked).toBe(false);
+    expect(getRatingWindowState(session("COMPLETED"), vn("09:59", "2027-01-04")).expired).toBe(false);
+    expect(getRatingWindowState(session("COMPLETED"), vn("10:01", "2027-01-04")).expired).toBe(true);
+  });
+
+  test("the card offers Join only while the Meet room is open", () => {
+    const meet = { ...session("ACCEPTED"), consultationMode: "MEET", meetingLink: "https://meet.google.com/abc" };
+    expect(consultationActionLabel(meet, vn("08:44"))).toBeNull();
+    expect(consultationActionLabel(meet, vn("08:45"))).toBe("Join meeting");
+    expect(consultationActionLabel({ ...meet, meetingLink: null }, vn("08:45"))).toBeNull();
+    expect(consultationActionLabel({ ...meet, status: "COMPLETED" }, vn("09:10"))).toBeNull();
+    const chat = { ...session("ACCEPTED"), consultationMode: "CHAT" };
+    expect(consultationActionLabel(chat, vn("09:10"))).toBe("Open chat");
+    expect(consultationActionLabel({ ...chat, status: "COMPLETED" }, vn("09:10"))).toBe("View chat");
   });
 
   test("only web links open", () => {
@@ -104,7 +117,7 @@ describe("inside a session", () => {
   test("a notification opens the session it is about", () => {
     expect(resolveServerRoute("http://localhost:5174/student/appointments?appointment=ab-1")).toEqual({
       ok: true,
-      href: "/(app)/appointment?id=ab-1",
+      href: "/(app)/appointment-detail?id=ab-1",
     });
     expect(resolveServerRoute("/student/appointments")).toEqual({ ok: true, href: "/(app)/(tabs)/appointments" });
     expect(resolveServerRoute("//evil.example.com").ok).toBe(false);

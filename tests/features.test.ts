@@ -2,7 +2,7 @@
 import { activeImportId, type TranscriptImportHistoryEntry } from "@/lib/api/transcript-import";
 import type { BlockPlacement } from "@/lib/api/curriculum";
 import { rankAdvisors } from "@/modules/appointments/advisorList";
-import { canChange } from "@/modules/appointments/session";
+import { studentMayReschedule } from "@/modules/appointments/changeWindow";
 import {
   blockOf,
   buildDraftState,
@@ -21,9 +21,9 @@ test("only an unconfirmed session, more than 30 minutes ahead, can be changed", 
   // Vietnam wall-clock time: 09:00 there is 02:00 UTC.
   const s = { status: "PENDING", startTime: "2026-12-28T09:00:00" } as const;
   const at = (iso: string) => Date.parse(iso);
-  expect(canChange(s, at("2026-12-28T01:29:00Z"))).toBe(true);
-  expect(canChange(s, at("2026-12-28T01:30:00Z"))).toBe(false);
-  expect(canChange({ ...s, status: "ACCEPTED" }, at("2026-12-27T00:00:00Z"))).toBe(false);
+  expect(studentMayReschedule(s.status, s.startTime, at("2026-12-28T01:29:00Z"))).toBe(true);
+  expect(studentMayReschedule(s.status, s.startTime, at("2026-12-28T01:30:00Z"))).toBe(false);
+  expect(studentMayReschedule("ACCEPTED", s.startTime, at("2026-12-27T00:00:00Z"))).toBe(false);
 });
 
 test("the advisor list puts yours first, then the free ones, and finds names without accents", () => {

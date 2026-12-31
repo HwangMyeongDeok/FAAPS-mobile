@@ -10,6 +10,7 @@ import {
   getAdvisingRequests,
   getAdvisorAssignment,
   requestAdvisorAssignment,
+  sendAdvisingRequestMessage,
 } from "@/lib/api/advisor";
 import type { AdvisingRequest } from "@/types";
 
@@ -77,6 +78,22 @@ export function useCreateAdvisingRequest() {
       createAdvisingRequest(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: advisorKeys.requests() });
+    },
+  });
+}
+
+/** Send a written reply in an open advising ticket. */
+export function useSendAdvisingRequestMessage(requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (content: string) => sendAdvisingRequestMessage(requestId, content),
+    onSuccess: (data) => {
+      qc.setQueryData(advisorKeys.detail(requestId), data);
+      qc.invalidateQueries({ queryKey: advisorKeys.detail(requestId) });
+      qc.invalidateQueries({ queryKey: advisorKeys.requests() });
+    },
+    onError: () => {
+      qc.invalidateQueries({ queryKey: advisorKeys.detail(requestId) });
     },
   });
 }

@@ -13,6 +13,7 @@ import {
   deleteAppointmentHistory,
   getAvailability,
   getBookableAdvisors,
+  getMyAppointment,
   getMyAppointments,
   rescheduleAppointment,
 } from "@/lib/api/appointments";
@@ -21,21 +22,29 @@ import type { BookAppointmentInput } from "@/types";
 export const appointmentKeys = {
   all: ["appointments"] as const,
   mine: () => ["appointments", "mine"] as const,
+  detail: (id?: string | null) => ["appointments", "detail", id ?? null] as const,
   advisors: () => ["appointments", "bookable-advisors"] as const,
   slots: (date: string, advisorId?: string) =>
     ["appointments", "slots", date, advisorId ?? "assigned"] as const,
-  messages: (id: string) => ["appointment-session", id, "messages"] as const,
-  report: (id: string) => ["appointment-session", id, "report"] as const,
-  rating: (id: string) => ["appointment-session", id, "rating"] as const,
 };
 
-/** `pollMs` keeps the list fresh while one session is on screen. */
-export function useMyAppointments(pollMs?: number) {
+export function useMyAppointments() {
   return useQuery({
     queryKey: appointmentKeys.mine(),
     queryFn: getMyAppointments,
     staleTime: 30_000,
-    refetchInterval: pollMs ?? false,
+  });
+}
+
+/** One appointment, straight from `GET /student/appointments/{id}`. */
+export function useMyAppointmentDetail(id: string | null) {
+  return useQuery({
+    queryKey: appointmentKeys.detail(id),
+    queryFn: () => getMyAppointment(id as string),
+    enabled: !!id,
+    staleTime: 15_000,
+    // The advisor confirms, adds the link or closes the session elsewhere.
+    refetchInterval: 15_000,
   });
 }
 
@@ -85,6 +94,7 @@ export function useBookAppointment() {
   });
 }
 
+/** Moves a PENDING appointment to another free slot. */
 export function useRescheduleAppointment() {
   const qc = useQueryClient();
   return useMutation({

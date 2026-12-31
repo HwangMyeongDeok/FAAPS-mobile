@@ -57,7 +57,7 @@ export const UpcomingSection = memo(function UpcomingSection({
               title={`${shortDate(dateOf(next.startTime)).dow} · ${timeOf(next.startTime)}`}
               meta={next.reason || "Session with your advisor"}
               badge={<StatusBadge status={next.status} />}
-              onPress={() => router.push({ pathname: "/(app)/appointment", params: { id: next.id } })}
+              onPress={() => router.push({ pathname: "/(app)/appointment-detail", params: { id: next.id } })}
             />
           </View>
         ) : (
